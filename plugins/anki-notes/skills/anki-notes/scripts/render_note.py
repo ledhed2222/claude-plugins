@@ -13,8 +13,9 @@ A card's answer is what its back shows that its front doesn't: the fields the
 back template uses and the front doesn't, or the cloze being tested. Errors:
 a front shows its answer (skipped when the front names its choices, "A or B?"),
 or a back reuses {{FrontSide}} although its scripted front has to hide the
-answer inside another field. Also an error: a template shows the Feedback field; a
-warning: the note has no Feedback field. Template JavaScript is not run: a front with
+answer inside another field. Also errors: a template shows the Feedback field, or a
+front shows Source; warnings: the note has no Source or no Feedback field, or no back
+shows Source. Template JavaScript is not run: a front with
 <script> is warned about instead of checked, so preview it in Anki.
 Prints every card's front and back as text, for showing the user.
 """
@@ -25,6 +26,7 @@ import re
 import sys
 
 FEEDBACK = "Feedback"  # the reviewer's hidden note on every note type the skill creates (build_theme.py)
+SOURCE = "Source"  # where the fact came from, on every back of every note type the skill creates
 _TAG = re.compile(r"\{\{([#^/]?)\s*([^}]*?)\s*\}\}")
 
 
@@ -96,6 +98,15 @@ def check(templates, note):
     showing = sorted(name for name, t in templates.items() if FEEDBACK in _refs(t["Front"]) | _refs(t["Back"]))
     if showing:
         findings.append(("error", f"{', '.join(showing)}: shows {FEEDBACK}, the reviewer's hidden note; no template may"))
+    fronts = sorted(name for name, t in templates.items() if SOURCE in _refs(t["Front"]))
+    if fronts:
+        findings.append(("error", f"{', '.join(fronts)}: front shows {SOURCE}; it goes on the back"))
+    if SOURCE not in note:
+        findings.append(("warn", f"no {SOURCE} field: every note type the skill creates has one, shown on every back"))
+    else:
+        hidden = sorted(name for name, t in templates.items() if SOURCE not in _refs(t["Back"]))
+        if hidden:
+            findings.append(("warn", f"{', '.join(hidden)}: back doesn't show {SOURCE}"))
     if FEEDBACK not in note:
         findings.append(("warn", f"no {FEEDBACK} field: every note type the skill creates ends with one, in no template"))
     for label, n, ft, bt in _cards(templates, note):

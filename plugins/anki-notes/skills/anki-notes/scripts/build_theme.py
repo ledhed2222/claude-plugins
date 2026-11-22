@@ -29,8 +29,9 @@ Writes to <out dir>:
                 anki_note_types_create arguments for "<deck> · Basic" and
                 "<deck> · Cloze" ("kind": "cloze"), with the stock fields
                 (Front/Back, Text/Extra), so the skill fills them as before and
-                Change Note Type keeps review history, plus a last field,
-                Feedback, that no template shows
+                Change Note Type keeps review history, then Source, shown at
+                the end of the back when filled, and a last field, Feedback,
+                that no template shows
   theme.css     the stylesheet (also inside models.json)
   preview.html  a sample note, front and back, in light and night mode
   _<family>-<subset>-<weight>[-italic].woff2
@@ -146,6 +147,8 @@ def css(theme, files=()):
 }}
 .deck-label {{ font-family: {font_stack(accent, "var(--body-font)")}; font-size: 14px; color: var(--accent); margin-bottom: 1em; }}
 {stages}hr#answer {{ border: 0; border-top: 1px solid var(--rule); margin: 1em 0; }}
+.source {{ font-size: 14px; opacity: .75; margin-top: 1.5em; }}
+.source a {{ color: inherit; }}
 .answer b, .answer strong, .cloze {{ color: var(--accent); font-weight: 600; }}
 .answer[data-tags~="rescued"]::before {{
   content: "rescued"; display: table; font-family: {font_stack(accent, "var(--body-font)")};
@@ -157,20 +160,23 @@ def css(theme, files=()):
 
 # the reviewer's note on a badly made card; no template shows it, so it never reaches a card
 FEEDBACK = "Feedback"
+# where a card's fact came from; every back shows it, under the answer, only when it's filled
+SOURCE = "Source"
+SOURCE_LINE = '{{#Source}}<div class="source">Source: {{Source}}</div>{{/Source}}'
 LABEL = '<div class="deck-label" data-deck="{{Deck}}">{{Subdeck}}</div>'
 
 
 def models(theme, stylesheet):
     deck = theme["deck"]
     return [
-        {"model_name": f"{deck} · Basic", "in_order_fields": ["Front", "Back", FEEDBACK], "is_cloze": False, "css": stylesheet,
+        {"model_name": f"{deck} · Basic", "in_order_fields": ["Front", "Back", SOURCE, FEEDBACK], "is_cloze": False, "css": stylesheet,
          "card_templates": [{"Name": "Card 1",
                              "Front": LABEL + "\n<div class=\"question\">{{Front}}</div>",
-                             "Back": "{{FrontSide}}\n<hr id=\"answer\" />\n<div class=\"answer\" data-tags=\"{{Tags}}\">{{Back}}</div>"}]},
-        {"model_name": f"{deck} · Cloze", "in_order_fields": ["Text", "Extra", FEEDBACK], "is_cloze": True, "css": stylesheet,
+                             "Back": "{{FrontSide}}\n<hr id=\"answer\" />\n<div class=\"answer\" data-tags=\"{{Tags}}\">{{Back}}</div>\n" + SOURCE_LINE}]},
+        {"model_name": f"{deck} · Cloze", "in_order_fields": ["Text", "Extra", SOURCE, FEEDBACK], "is_cloze": True, "css": stylesheet,
          "card_templates": [{"Name": "Cloze",
                              "Front": LABEL + "\n<div class=\"question\">{{cloze:Text}}</div>",
-                             "Back": LABEL + "\n<div class=\"question\">{{cloze:Text}}</div>\n<hr id=\"answer\" />\n<div class=\"answer\" data-tags=\"{{Tags}}\">{{Extra}}</div>"}]},
+                             "Back": LABEL + "\n<div class=\"question\">{{cloze:Text}}</div>\n<hr id=\"answer\" />\n<div class=\"answer\" data-tags=\"{{Tags}}\">{{Extra}}</div>\n" + SOURCE_LINE}]},
     ]
 
 

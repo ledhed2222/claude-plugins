@@ -70,8 +70,8 @@ class ThemeTests(unittest.TestCase):
 
     def test_models_keep_stock_fields(self):
         basic, cloze = models(GOOD, "")
-        self.assertEqual(basic["in_order_fields"], ["Front", "Back", "Feedback"])
-        self.assertEqual(cloze["in_order_fields"], ["Text", "Extra", "Feedback"])
+        self.assertEqual(basic["in_order_fields"], ["Front", "Back", "Source", "Feedback"])
+        self.assertEqual(cloze["in_order_fields"], ["Text", "Extra", "Source", "Feedback"])
         self.assertTrue(cloze["is_cloze"])
         self.assertEqual(basic["model_name"], "Spanish · Basic")
 
@@ -80,6 +80,12 @@ class ThemeTests(unittest.TestCase):
             self.assertEqual(m["in_order_fields"][-1], "Feedback")
             for t in m["card_templates"]:
                 self.assertNotIn("Feedback", t["Front"] + t["Back"])
+
+    def test_source_only_on_the_back(self):
+        for m in models(GOOD, ""):
+            for t in m["card_templates"]:
+                self.assertNotIn("Source", t["Front"])
+                self.assertIn("{{#Source}}", t["Back"])
 
     def test_no_front_shows_the_answer(self):
         for m in models(GOOD, ""):

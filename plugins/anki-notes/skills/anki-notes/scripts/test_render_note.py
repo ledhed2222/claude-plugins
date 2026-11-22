@@ -63,6 +63,20 @@ class FeedbackFieldTests(unittest.TestCase):
         self.assertIn("warn", [s for s, m in findings if "Feedback" in m])
 
 
+class SourceFieldTests(unittest.TestCase):
+    def test_source_on_the_back_only(self):
+        note = {"Front": "Which tier is bottled?", "Back": "The solera", "Source": "Sherry, ch. 2", "Feedback": ""}
+        back = {"Card 1": {"Front": "{{Front}}", "Back": "{{FrontSide}}<hr id=answer>{{Back}}{{#Source}}{{Source}}{{/Source}}"}}
+        self.assertEqual(_errors(back, note), [])
+        front = {"Card 1": {"Front": "{{Front}} {{Source}}", "Back": "{{FrontSide}}<hr id=answer>{{Back}}"}}
+        self.assertTrue(any("Source" in m for m in _errors(front, note)))
+
+    def test_missing_or_hidden_source_is_a_warning(self):
+        warns = lambda t, n: [m for s, m in check(t, n)[0] if s == "warn" and "Source" in m]
+        self.assertTrue(warns(_BASIC, {"Front": "Q?", "Back": "A", "Feedback": ""}))
+        self.assertTrue(warns(_BASIC, {"Front": "Q?", "Back": "A", "Source": "", "Feedback": ""}))
+
+
 class RenderSavedTemplatesTests(unittest.TestCase):
     """render_note.py --templates with a saved note-type reply."""
 

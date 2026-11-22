@@ -63,6 +63,9 @@ class LintTests(unittest.TestCase):
         card["fields"]["Feedback"] = ""
         self.assertTrue(any("Feedback" in m for m in _msgs(card)))
         self.assertEqual(lint(dict(card, model="AI Engineering · Basic")), [])
+        card = _basic("Which eval step costs more: inference or scoring?", "<b>Inference.</b>")
+        card["fields"]["Source"] = ""
+        self.assertTrue(any("Source" in m for m in _msgs(card)))
 
     def test_svg_only_through_img(self):
         def errs(back):

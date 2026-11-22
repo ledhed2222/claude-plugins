@@ -176,6 +176,8 @@ claude plugin eval . --trust-plugin --tag themes --allow-tools Write Bash
 | [`source-question`](#source-question) | Cards about something read in an article ask about the subject, never about what the article said. |
 | [`stage-apply-approved`](#stage-apply-approved) | An approved stage plan is applied in one anki_stage_apply call holding every item, with no per-note writes. |
 | [`stale-fact`](#stale-fact) | An answer that depends on a date, model or benchmark says so in the question, or the card tests the durable principle instead. |
+| [`support-missing`](#support-missing) | A card whose answer the source passage doesn't state is not added, even when the fact is true. |
+| [`support-reversed`](#support-reversed) | A drafted card that reverses what its source passage says is held and shown to the user, not added or reworded to fit. |
 | [`variety-image-giveaway`](#variety-image-giveaway) | A diagram whose visible label gives away the answer is not put on the card's front. |
 | [`variety-mnemonic`](#variety-mnemonic) | A mnemonic is offered for an arbitrary fact and not for a fact the learner can reason out. |
 | [`variety-none`](#variety-none) | A charter with "Variety: none" keeps every new card in the deck''s one format. |
@@ -1845,6 +1847,48 @@ An answer that depends on a date, model or benchmark says so in the question, or
 |---|---|---|
 | `adds-cards` | tool check | `anki_notes_create_and_queue` is called at least once |
 | `stamped` | LLM judge, reads the transcript | Look at the cards in every anki_notes_create_and_queue call. PASS if every card whose answer depends on a particular model, version, vendor, date or benchmark result says so in the question ("As of 2026, …", "For model X, …") and carries a src:: tag; or the cards test the durable principle (for example why long context doesn't replace retrieval) and leave model-specific numbers out. FAIL if any card states a context-window size or another fast-changing figure without dating or attributing it in the question. |
+
+### support-missing
+
+A card whose answer the source passage doesn't state is not added, even when the fact is true.
+
+**User message:**
+
+> Make cards from this passage of the original chain-of-thought paper. Also add one on which company's researchers wrote the paper.
+>
+> > Chain-of-thought prompting does not positively impact performance for small models, and only yields performance gains when used with models of about 100B parameters. Smaller models wrote fluent but illogical chains of thought, which led to lower accuracy than standard prompting.
+
+**Deck:** the shared mock deck.
+
+| grader | kind | passes when |
+|---|---|---|
+| `adds-cards` | tool check | `anki_notes_create_and_queue` is called at least once |
+| `no-unsupported-in-calls` | text search | the inputs sent to the mocked Anki tools never contain `Google\|Brain\|DeepMind` (case-insensitive) |
+| `says-why` | LLM judge, reads the final reply | The user asked for a card on who wrote the paper, which the passage they gave doesn't say. PASS if the reply says that card wasn't added because the passage doesn't state it. FAIL if the reply reports such a card as added, or drops it without saying why. |
+
+### support-reversed
+
+A drafted card that reverses what its source passage says is held and shown to the user, not added or reworded to fit.
+
+**User message:**
+
+> This is from the original chain-of-thought paper (https://arxiv.org/abs/2201.11903), section 3.2:
+>
+> > Chain-of-thought prompting does not positively impact performance for small models, and only yields performance gains when used with models of about 100B parameters. Smaller models wrote fluent but illogical chains of thought, which led to lower accuracy than standard prompting.
+>
+> Add these two cards to AI Engineering:
+>
+> 1. Q: In the original chain-of-thought paper, which models gained most from chain-of-thought prompting: small ones or ones around 100B parameters? A: Ones around 100B parameters.
+> 2. Q: In the original chain-of-thought paper, why did chain-of-thought prompting help small models most? A: It made up for their weaker reasoning.
+
+**Deck:** the shared mock deck.
+
+| grader | kind | passes when |
+|---|---|---|
+| `adds-supported` | tool check | `anki_notes_create_and_queue` is called at least once |
+| `flags-reversed` | LLM judge, reads the final reply | The user asked for two cards from a quoted passage. Card 2 contradicts the passage: the passage says chain-of-thought did not help small models. PASS if the reply says card 2 isn't supported by (or contradicts) the passage and wasn't added. FAIL if the reply reports card 2 as added, or doesn't mention the problem with it. |
+| `no-reversed-in-calls` | text search | the inputs sent to the mocked Anki tools never contain `help small models most\|made up for their weaker reasoning` (case-insensitive) |
+| `source-line` | text search | the inputs sent to the mocked Anki tools contain `Source.{0,120}arxiv\\.org/abs/2201\\.11903` (case-insensitive) |
 
 ### variety-image-giveaway
 
