@@ -313,7 +313,7 @@
   },
   {
    "name": "anki_notes_create",
-   "description": "Create one validated, duplicate-checked note with a durable idempotent receipt.",
+   "description": "Create one validated, duplicate-checked note with a durable idempotent receipt.\n\n        To add cards by deck and note type name, prefer anki_notes_create_and_queue.\n        ",
    "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -398,7 +398,7 @@
   },
   {
    "name": "anki_notes_create_batch",
-   "description": "Create a bounded atomic batch of validated notes with one idempotency key.\n\n        With skip_duplicates, notes whose first field duplicates an existing note (or an\n        earlier note in the batch) are skipped instead of failing the batch; each result in\n        request order has status \"created\" (with note_id and card_ids) or \"duplicate\" (with\n        duplicate_of, the id of the note it duplicates).\n        Any other error still fails the whole batch.\n        ",
+   "description": "Create a bounded atomic batch of validated notes with one idempotency key.\n\n        To add cards by deck and note type name, prefer anki_notes_create_and_queue.\n\n        With skip_duplicates, notes whose first field duplicates an existing note (or an\n        earlier note in the batch) are skipped instead of failing the batch; each result in\n        request order has status \"created\" (with note_id and card_ids) or \"duplicate\" (with\n        duplicate_of, the id of the note it duplicates).\n        Any other error still fails the whole batch.\n        ",
    "inputSchema": {
     "$defs": {
      "NoteCreateInput": {
@@ -1786,7 +1786,7 @@
   },
   {
    "name": "anki_media_store",
-   "description": "Create or replace one bounded media file from base64 content or an HTTPS URL.\n\nPass exactly one of content_base64 and url. Prefer url: the server downloads it, so the file never passes through the client. Allowed url hosts: cdn.jsdelivr.net, fonts.gstatic.com, raw.githubusercontent.com, unpkg.com, upload.wikimedia.org. On cdn.jsdelivr.net and unpkg.com name an exact version (pkg@1.2.3); on raw.githubusercontent.com and jsdelivr /gh/ name a full commit hash. A url store's filename must end in one of: aac, avif, bmp, flac, gif, ico, jpeg, jpg, m4a, m4v, mkv, mov, mp3, mp4, oga, ogg, ogv, opus, otf, png, svg, tif, tiff, ttf, wav, webm, webp, woff, woff2.",
+   "description": "Create or replace one bounded media file from base64 content, text, or an HTTPS URL.\n\nPass exactly one of content_base64, content_text and url. content_text takes an .svg file's text as written and stores it as UTF-8, with no encoding needed. An SVG stored any way is refused if it contains <script> or on* event attributes. For a file already online, prefer url: the server downloads it, so the file never passes through the client. Allowed url hosts: cdn.jsdelivr.net, commons.wikimedia.org, fonts.gstatic.com, raw.githubusercontent.com, unpkg.com, upload.wikimedia.org. On cdn.jsdelivr.net and unpkg.com name an exact version (pkg@1.2.3); on raw.githubusercontent.com and jsdelivr /gh/ name a full commit hash. A url store's filename must end in one of: aac, avif, bmp, flac, gif, ico, jpeg, jpg, m4a, m4v, mkv, mov, mp3, mp4, oga, ogg, ogv, opus, otf, png, svg, tif, tiff, ttf, wav, webm, webp, woff, woff2.",
    "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -1809,6 +1809,20 @@
       ],
       "default": null,
       "title": "Content Base64"
+     },
+     "content_text": {
+      "anyOf": [
+       {
+        "maxLength": 22369624,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Content Text"
      },
      "url": {
       "anyOf": [

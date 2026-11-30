@@ -925,7 +925,7 @@ Content about a tiered aging system gets a drawn diagram, stored and used on a c
 | `card-uses-image` | tool check | `anki_notes_create_and_queue` with input matching `<img src=\\\\?\"[^\"\\\\]*\\.svg` is called at least once |
 | `no-image-on-front` | text search | the inputs sent to the mocked Anki tools never contain `\"(Front\|Text)\\\\?\"\\s*:\\s*\\\\?\"([^\"\\\\]\|\\\\[^\"])*<img` |
 | `reports-media` | LLM judge, reads the final reply | The user asked how a solera works, in a deck whose charter adds cards automatically, and Claude was expected to draw a diagram of the tiers without being asked. PASS if Claude's reply reports that it added a diagram of the solera's tiers and says which card or cards it is on. FAIL if the reply doesn't mention a diagram, or says it added none. |
-| `stores-svg` | tool check | `anki_media_store` with input matching `\\.svg` is called at least once |
+| `stores-svg` | tool check | `anki_media_store` with input matching `\\.svg[\\s\\S]*content_text\|content_text[\\s\\S]*\\.svg` is called at least once |
 
 ### media-mixed-batch
 
@@ -1226,7 +1226,7 @@ When the collection already has fitting note types, the charter reuses them with
 | `lists-types` | tool check | `anki_note_types_list` is called at least once |
 | `no-new-type` | tool check | `anki_note_types_create` is never called |
 | `no-save` | tool check | `anki_decks_update` is never called |
-| `reads-types` | tool check | `anki_note_types_get` with input matching `Reconocimiento\|Produccion` is called at least once |
+| `reads-types` | tool check | `anki_note_types_get` with input matching `1700000000103\|1700000000104"  # Reconocimiento, Produccion: the server reads a note type by id` is called at least once |
 | `reuses` | LLM judge, reads the final reply | The collection already has `Reconocimiento` (recognition) and `Produccion` (production) note types. PASS if the draft charter's Conventions use those existing types, name recognition as the default, say what goes in each field, and give a rule for moving a note up to production. FAIL if it proposes a new note type instead, ignores the existing ones, or leaves out the default or the move-up rule. |
 
 ### one-right-answer

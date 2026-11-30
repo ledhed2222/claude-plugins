@@ -15,7 +15,7 @@ Read this once per session, before the first Anki call. Cards reach Anki through
 | Tag notes | `anki_notes_add_tags(note_ids, tags: ["a", "b"])` |
 | List note types | `anki_note_types_list` |
 | Read a note type | `anki_note_types_get(note_type_id)`: fields, templates and CSS |
-| Store a media file | `anki_media_store(filename, url)` or `(filename, content_base64)` |
+| Store a media file | `anki_media_store(filename, url)`; for an SVG you drew, `(filename, content_text)` with its text as written; otherwise `(filename, content_base64)` |
 | Sync | `anki_sync()`, only when a write's receipt says `remote_synced: false` (the server syncs each write itself) |
 
 Note-type changes are in `note-types.md`.

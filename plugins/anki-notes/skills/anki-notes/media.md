@@ -31,7 +31,7 @@ Search with whatever web tool you have, through Commons' API, which returns each
 
 Files are SVG for diagrams, and JPEG or PNG for photos: the server accepts them and every Anki app shows them.
 
-For a Commons photo, `anki_media_store(filename, url, idempotency_key)` with the photo's URL: the server downloads it. For a diagram you drew, `anki_media_store(filename, content_base64, idempotency_key)` with the file's bytes as base64 (`base64 < file | tr -d '\n'`); an SVG is a few kilobytes, so that's quick. Never send a photo as base64: it takes minutes.
+For a Commons photo, `anki_media_store(filename, url, idempotency_key)` with the photo's URL: the server downloads it. For a diagram you drew, `anki_media_store(filename, content_text, idempotency_key)` with the SVG's text exactly as you wrote it: no file or shell is needed, so it works on claude.ai too. The server refuses an SVG with `<script>` or an `on*` attribute; a diagram never needs either. Use `content_base64` only for another file you made yourself, and never for a photo: it takes minutes.
 
 Then refer to it in a field as `<img src="solera-tiers.svg">`: an SVG only ever goes on a card through an `<img>` with a plain filename, never inline as `<svg>` and never through `<object>`, `<embed>`, `<iframe>` or a link, because those can run script in it. `lint_cards.py` and `apply_stage.py` refuse anything else, and no skip turns that off. Put it on the back, unless the card is a spotting card that shows the picture and asks what it is.
 
