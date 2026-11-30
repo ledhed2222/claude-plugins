@@ -2,6 +2,7 @@
 """Keep a history of eval runs in history.jsonl, and show what moved.
 
 Usage:
+  python3 -I record_run.py versions <results dir>
   python3 -I record_run.py add <result.json> [--commit SHA] [--note TEXT]
   python3 -I record_run.py diff [<result.json>]
   python3 -I record_run.py --check
@@ -11,9 +12,12 @@ file `claude plugin eval --json <file>` wrote.
 
 add appends one line per run (date, commit, Claude version, cost, arms, per-case
 scores and per-case versions) and prints what moved. A case's version is a hash
-of its own files and the suite's shared mocks, taken when the run is recorded,
-so record a run before changing its cases. The skill isn't hashed: it is what a
-run measures. --commit defaults to HEAD, marked "-dirty" when
+of its own files and the suite's shared mocks; the skill isn't hashed, since it
+is what a run measures. versions writes every case's version to
+<results dir>/case_versions.json, and `mise run eval` runs it just before the
+harness starts, so add reads the versions the run used from the file next to
+<result.json>. Without that file (a run started some other way), add hashes the
+cases as they are now and says so. --commit defaults to HEAD, marked "-dirty" when
 the plugin has uncommitted changes, since the run measured the working tree.
 diff compares a run, or the last recorded one, with the latest earlier score of
 each case: overall on the cases both have, and every case whose score changed.
@@ -76,6 +80,26 @@ async def _head_commit():
     if code:
         sys.exit(f"git rev-parse failed: {err}")
     return sha + ("-dirty" if dirty else "")
+
+
+_VERSIONS_FILE = "case_versions.json"
+
+
+def all_cases():
+    return sorted(p.parent.name for p in _HERE.glob("*/prompt.md"))
+
+
+async def _run_versions(result_path, names):
+    """The versions saved next to a result when its run started, else the cases' current versions."""
+    saved = Path(result_path).parent / _VERSIONS_FILE
+    try:
+        text = await asyncio.to_thread(saved.read_text)
+    except FileNotFoundError:
+        print(f"no {_VERSIONS_FILE} next to the result: using the cases' current versions, "
+              "which may differ from what the run used", file=sys.stderr)
+        return await asyncio.to_thread(case_versions, names)
+    versions = json.loads(text)
+    return {n: versions[n] for n in names if n in versions}
 
 
 def entry(result, commit, note, versions=None):
@@ -164,6 +188,13 @@ async def main():
         problems = check(history)
         print("\n".join(problems) or f"{len(history)} runs recorded")
         sys.exit(1 if problems else 0)
+    if args[:1] == ["versions"] and len(args) == 2:
+        out = Path(args[1])
+        await asyncio.to_thread(out.mkdir, parents=True, exist_ok=True)
+        versions = await asyncio.to_thread(case_versions, all_cases())
+        await asyncio.to_thread((out / _VERSIONS_FILE).write_text, json.dumps(versions, indent=1) + "\n")
+        print(f"wrote {len(versions)} case versions to {out / _VERSIONS_FILE}")
+        return
     if not args or args[0] not in ("add", "diff"):
         sys.exit(__doc__)
     opt = lambda name: args[args.index(name) + 1] if name in args else None  # noqa: E731
@@ -172,8 +203,7 @@ async def main():
             sys.exit(__doc__)
         commit = _given(opt("--commit")) if opt("--commit") else _head_commit()
         history, result, commit = await asyncio.gather(_load(), _read_result(args[1]), commit)
-        new = entry(result, commit, opt("--note") or "",
-                    await asyncio.to_thread(case_versions, [c["name"] for c in result["cases"]]))
+        new = entry(result, commit, opt("--note") or "", await _run_versions(args[1], [c["name"] for c in result["cases"]]))
         if any(h["started"] == new["started"] for h in history):
             sys.exit(f"run started {new['started']} is already recorded")
         print("\n".join(diff(new, history)))
@@ -184,7 +214,7 @@ async def main():
     else:
         history, result = await asyncio.gather(_load(), _read_result(args[1]) if len(args) > 1 else _given(None))
         if result is not None:
-            versions = await asyncio.to_thread(case_versions, [c["name"] for c in result["cases"]])
+            versions = await _run_versions(args[1], [c["name"] for c in result["cases"]])
             new, earlier = entry(result, "this run", "", versions), history
         elif history:
             new, earlier = history[-1], history[:-1]

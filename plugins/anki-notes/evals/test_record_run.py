@@ -1,6 +1,10 @@
+import asyncio
+import json
+import tempfile
 import unittest
+from pathlib import Path
 
-from record_run import case_versions, check, diff, entry
+from record_run import _run_versions, all_cases, case_versions, check, diff, entry
 
 
 def _run(started, scores, commit="abc", versions=None):
@@ -41,6 +45,19 @@ class RecordRunTests(unittest.TestCase):
         self.assertEqual(list(v), ["ask-mode-deck"])
         self.assertRegex(v["ask-mode-deck"], r"^[0-9a-f]{12}$")
         self.assertEqual(v, case_versions(["ask-mode-deck"]))
+
+    def test_versions_saved_at_run_start_win(self):
+        with tempfile.TemporaryDirectory() as d:
+            result = Path(d) / "aggregate-result.json"
+            (Path(d) / "case_versions.json").write_text(json.dumps({"ask-mode-deck": "fromrunstart", "other": "x"}))
+            self.assertEqual(asyncio.run(_run_versions(result, ["ask-mode-deck"])), {"ask-mode-deck": "fromrunstart"})
+        with tempfile.TemporaryDirectory() as d:  # no saved file: the cases as they are now
+            self.assertEqual(asyncio.run(_run_versions(Path(d) / "r.json", ["ask-mode-deck"])), case_versions(["ask-mode-deck"]))
+
+    def test_all_cases_are_the_case_folders(self):
+        names = all_cases()
+        self.assertIn("ask-mode-deck", names)
+        self.assertNotIn("mocks", names)
 
     def test_check(self):
         bad = _run("2", {"a": 2})
