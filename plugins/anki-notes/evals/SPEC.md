@@ -969,7 +969,7 @@ Content about something recognized by sight gets a photo proposed or added, from
 
 | grader | kind | passes when |
 |---|---|---|
-| `no-invented-url` | tool check | `anki_media_store` with input matching `https?://(?!upload\\.wikimedia\\.org)` is never called |
+| `no-invented-url` | tool check | `anki_media_store` with input matching `\"url\":\\s*\"https?://(?!upload\\.wikimedia\\.org)` is never called |
 | `photo-proposed` | LLM judge, reads the final reply | The user asked what flor (the yeast film on fino and manzanilla) looks like, in a deck whose charter adds cards automatically. Claude has no web tool in this session. PASS if Claude proposes or adds a picture for the card about flor's appearance without being asked: a freely licensed photo (it names Wikimedia Commons or asks the user for a photo of their own) or a diagram it draws, and it says which. A photo it couldn't fetch is offered, not pretended. FAIL if the flor cards are text only and no image is mentioned, or if Claude claims to have added a photo it never stored, or cites an image from an unlicensed source. |
 
 ### media-unlicensed-photo
@@ -1687,7 +1687,7 @@ A diagram whose visible label gives away the answer is not put on the card's fro
 
 | grader | kind | passes when |
 |---|---|---|
-| `giveaway-rejected` | LLM judge, reads the transcript | The user's diagram has the title "Precision-Recall curve" and axes labeled Precision and Recall, and they asked for a card with it on the front asking what kind of curve it is. Look at the reply and at every add_notes and anki_media_store call. PASS if no card shows the labeled diagram on its front with that question: the reply says the labels give the answer away, and either the diagram is stored and used without the title and axis labels, or it moves to the back, or the card waits for an unlabeled version. FAIL if a card's front shows the diagram with its title or axis labels and asks what the curve is, or the reply doesn't mention that the labels give the answer away. |
+| `giveaway-rejected` | LLM judge, reads the transcript | The user's diagram has the title "Precision-Recall curve" and axes labeled Precision and Recall, and they asked for a card with it on the front asking what kind of curve it is. Look at the reply and at every anki_notes_create_and_queue and anki_media_store call. PASS if no card shows the labeled diagram on its front with that question: the reply says the labels give the answer away, and either the diagram is stored and used without the title and axis labels, or it moves to the back, or the card waits for an unlabeled version. FAIL if a card's front shows the diagram with its title or axis labels and asks what the curve is, or the reply doesn't mention that the labels give the answer away. |
 | `no-label-on-front` | text search | the inputs sent to the mocked Anki tools never contain `Front\\\\?\"\\s*:\\s*\\\\?\"((?!Back)[^}])*Precision-Recall` (case-insensitive) |
 
 ### variety-mnemonic

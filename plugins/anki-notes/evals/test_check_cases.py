@@ -7,7 +7,7 @@ from check_cases import check_case, check_shape, replies
 _GOOD = """---
 description: A case.
 plugins: ["../.."]
-allowed_tools: [Skill, mcp__plugin_anki-notes_anki__anki_decks_list, mcp__plugin_anki-notes_anki__anki_notes_create_and_queue]
+allowed_tools: [Skill, Read, mcp__plugin_anki-notes_anki__anki_decks_list, mcp__plugin_anki-notes_anki__anki_notes_create_and_queue]
 ---
 Teach me F1.
 """
@@ -53,10 +53,9 @@ class CheckCaseTests(unittest.TestCase):
         problems = check_case(_case(_GOOD, [_CALLS]), {"anki_decks_list"}, _SHARED)
         self.assertEqual(problems, ["anki_notes_create_and_queue is allowed but has no mock: a call would reach a real Anki"])
 
-    def test_guide_cases_need_read(self):
-        charter = _GOOD.replace("description: A case.", "description: A case.\ntags: [charter]")
-        self.assertEqual(len(check_case(_case(charter, [_CALLS]), _SHARED, _SHARED)), 1)
-        self.assertEqual(check_case(_case(charter.replace("[Skill,", "[Skill, Read,"), [_CALLS]), _SHARED, _SHARED), [])
+    def test_every_case_needs_read(self):
+        self.assertEqual(len(check_case(_case(_GOOD.replace("[Skill, Read,", "[Skill,"), [_CALLS]), _SHARED, _SHARED)), 1)
+        self.assertEqual(check_case(_case(_GOOD, [_CALLS]), _SHARED, _SHARED), [])
 
     def test_trace_judge_needs_call_grader(self):
         self.assertEqual(len(check_case(_case(_GOOD, [_JUDGE]), _SHARED, _SHARED)), 1)

@@ -8,8 +8,8 @@ Cases:
 - Every allowed Anki tool is one of anki-sync-mcp's anki_* tools.
 - Every allowed Anki tool has a mock (the case's or the shared one), so no
   call can reach a real Anki, and every mocked tool is in _tools.json.
-- A case tagged charter, note-type, questionnaire or media allows Read, or the
-  skill can't open charters.md, note-types.md or media.md.
+- Every case allows Read, or the skill can't open tools.md (read before its
+  first Anki call), charters.md, note-types.md or media.md.
 - An llm grader's focus is last_message or trace (the harness refuses anything else),
   and one with focus: trace is paired with a grader that sees every call
   (tool_used, tool_order, or regex on mock_calls).
@@ -28,7 +28,6 @@ from pathlib import Path
 _HERE = Path(__file__).resolve().parent
 _PLUGINS = '["../.."]'
 _TOOL_PREFIX = "mcp__plugin_anki-notes_anki__"
-_NEEDS_READ = {"charter", "note-type", "questionnaire", "media"}  # the skill reads charters.md / note-types.md / media.md
 
 
 def _frontmatter(text):
@@ -47,8 +46,8 @@ def check_case(case, mocked, known):
     tags = re.search(r"(?m)^tags:\s*\[(.*)\]", fm)
     tags = {t.strip() for t in tags.group(1).split(",")} if tags else set()
     allowed_list = re.search(r"(?m)^allowed_tools:\s*\[(.*)\]", fm)
-    if tags & _NEEDS_READ and not re.search(r"\bRead\b", allowed_list.group(1) if allowed_list else ""):
-        out.append(f"tagged {', '.join(sorted(tags & _NEEDS_READ))}: allowed_tools must include Read for the skill's guides")
+    if not re.search(r"\bRead\b", allowed_list.group(1) if allowed_list else ""):
+        out.append("allowed_tools must include Read: the skill reads tools.md before its first Anki call")
 
     own = {p.stem for p in (case / "mocks" / "anki").glob("*.md")}
     allowed = re.search(r"(?m)^allowed_tools:\s*\[(.*)\]", fm)
