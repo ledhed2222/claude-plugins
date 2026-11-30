@@ -1,11 +1,14 @@
 import unittest
 
-from record_run import check, diff, entry
+from record_run import case_versions, check, diff, entry
 
 
-def _run(started, scores, commit="abc"):
-    return {"started": started, "commit": commit, "claude": "2", "cost_usd": 1.0, "partial": False,
-            "arms": "with", "runs_per_case": 3, "scores": scores, "note": ""}
+def _run(started, scores, commit="abc", versions=None):
+    run = {"started": started, "commit": commit, "claude": "2", "cost_usd": 1.0, "partial": False,
+           "arms": "with", "runs_per_case": 3, "scores": scores, "note": ""}
+    if versions is not None:
+        run["case_versions"] = versions
+    return run
 
 
 class RecordRunTests(unittest.TestCase):
@@ -24,6 +27,20 @@ class RecordRunTests(unittest.TestCase):
         self.assertIn("(was old)", lines[1])
         self.assertTrue(lines[1].lstrip().startswith("b "))
         self.assertIn("c", lines[2])
+
+    def test_changed_cases_are_not_compared(self):
+        history = [_run("1", {"a": 0.5, "b": 0.5}, "old", {"a": "v1", "b": "v1"}), _run("2", {"c": 1.0}, "legacy")]
+        lines = diff(_run("3", {"a": 1.0, "b": 1.0, "c": 0.0}, versions={"a": "v1", "b": "v2", "c": "v1"}), history)
+        self.assertEqual(lines[0], "overall on 1 shared cases: 0.500 -> 1.000; passing 0 -> 1")
+        self.assertIn("not compared: 2 case(s)", "\n".join(lines))
+        self.assertTrue(any(l.split()[0] == "b" and "was 0.50 at old" in l for l in lines))
+        self.assertTrue(any(l.split()[0] == "c" and "legacy" in l for l in lines))  # no version recorded: not compared
+
+    def test_case_versions_hash_real_cases(self):
+        v = case_versions(["ask-mode-deck", "no-such-case"])
+        self.assertEqual(list(v), ["ask-mode-deck"])
+        self.assertRegex(v["ask-mode-deck"], r"^[0-9a-f]{12}$")
+        self.assertEqual(v, case_versions(["ask-mode-deck"]))
 
     def test_check(self):
         bad = _run("2", {"a": 2})
