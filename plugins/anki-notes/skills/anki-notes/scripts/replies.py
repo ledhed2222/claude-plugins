@@ -1,21 +1,17 @@
 # pyright: basic
-"""Read saved Anki tool replies from either server, and build tool calls for it.
+"""Read saved anki-sync-mcp tool replies, and build tool calls for it.
 
 The scripts never reach Anki themselves: Claude makes every call through the
-connected `anki` MCP server and saves each reply's JSON to a scratch file. Two
-servers are supported, told apart by their tool names:
-
-  local   the AnkiMCP add-on inside Anki Desktop (list_decks, find_notes, ...)
-  remote  anki-sync-mcp (anki_decks_list, anki_notes_search, ...)
+connected `anki` MCP server and saves the replies' JSON to a scratch file. A
+file may hold several replies one after another (every page of a search, say),
+and the path "-" reads them from stdin.
 
 Standard library only (Python 3.9+), so it runs in any sandbox.
 """
 import asyncio
 import hashlib
 import json
-
-LOCAL, REMOTE = "local", "remote"
-SERVERS = (LOCAL, REMOTE)
+import sys
 
 
 class ReplyError(Exception):
@@ -23,7 +19,7 @@ class ReplyError(Exception):
 
 
 def error_code(error):
-    """The remote server's error code ("DUPLICATE_NOTE", "MEDIA_SYNC_IN_PROGRESS", ...) and details, or (None, {})."""
+    """The server's error code ("DUPLICATE_NOTE", "MEDIA_SYNC_IN_PROGRESS", ...) and details, or (None, {})."""
     text = str(error)
     start = text.find("{")
     try:
@@ -48,23 +44,35 @@ def unwrap(obj):
     return obj
 
 
+def parse(text):
+    """Every JSON value in text, one after another, with or without whitespace between them."""
+    decoder, out, i = json.JSONDecoder(), [], 0
+    while True:
+        while i < len(text) and text[i].isspace():
+            i += 1
+        if i == len(text):
+            return out
+        value, i = decoder.raw_decode(text, i)
+        out.append(value)
+
+
 async def read(paths, errors=False):
-    """The payload of each saved reply file, in order. errors: return a tool error as a ReplyError instead of raising it."""
-    def _read(path):
+    """The payload of every saved reply, in order, across files. errors: return a tool error as a ReplyError instead of raising it."""
+    def _text(path):
+        if path == "-":
+            return sys.stdin.read()
         with open(path) as f:
-            raw = json.load(f)
+            return f.read()
+
+    def _payload(raw):
         try:
             return unwrap(raw)
         except ReplyError as e:
             if errors:
                 return e
             raise
-    return list(await asyncio.gather(*(asyncio.to_thread(_read, p) for p in paths)))
-
-
-def server_of(payload):
-    """Which server wrote a reply, from its shape."""
-    return REMOTE if isinstance(payload, dict) and ("items" in payload or "note_type_id" in payload) else LOCAL
+    texts = await asyncio.gather(*(asyncio.to_thread(_text, p) for p in paths))
+    return [_payload(raw) for t in texts for raw in parse(t)]
 
 
 def note_type_names(payloads):
@@ -73,22 +81,15 @@ def note_type_names(payloads):
 
 
 def notes(payloads, type_names=None):
-    """Note rows {"id", "model", "tags", "fields": {name: value}} from search or note-info replies.
+    """Note rows {"id", "model", "tags", "fields": {name: value}} from anki_notes_search pages or anki_notes_get.
 
-    Summary search replies give only the first field, under the name "", and no model on local;
-    a remote search with include_fields: true gives every field and the note type's name.
+    A summary search gives only the first field, under the name ""; with include_fields: true
+    it gives every field and the note type's name.
     """
     type_names = type_names or {}
     out = []
     for p in payloads:
-        if "noteLabels" in p:  # local find_notes with include_first_field
-            out += [{"id": n["noteId"], "model": "", "tags": [], "fields": {"": n["firstField"]}} for n in p["noteLabels"]]
-        elif "notes" in p:  # local notes_info
-            for n in p["notes"]:
-                fields = sorted((n.get("fields") or {}).items(), key=lambda kv: kv[1].get("order", 0))
-                out.append({"id": n["noteId"], "model": n.get("modelName", ""), "tags": n.get("tags", []),
-                            "fields": {k: v.get("value", "") for k, v in fields}})
-        elif "items" in p:  # remote anki_notes_search
+        if "items" in p:  # anki_notes_search
             for n in p["items"]:
                 if isinstance(n.get("fields"), list):  # include_fields: true, each item as anki_notes_get returns it
                     out.append({"id": n["id"], "model": n.get("note_type_name", ""), "tags": n.get("tags", []),
@@ -96,7 +97,7 @@ def notes(payloads, type_names=None):
                 elif "note_type_id" in n:  # a summary: the first field only; servers before 47c5699 name the type only by id
                     out.append({"id": n["id"], "model": n.get("note_type_name") or type_names.get(n["note_type_id"], ""), "tags": n.get("tags", []),
                                 "fields": {"": n.get("first_field", "")}})
-        elif "note_type_id" in p:  # remote anki_notes_get
+        elif "note_type_id" in p:  # anki_notes_get
             out.append({"id": p["id"], "model": p.get("note_type_name", ""), "tags": p.get("tags", []),
                         "fields": {f["name"]: f["value"] for f in p.get("fields", [])}})
     return out
@@ -107,35 +108,25 @@ def first_field(note):
 
 
 def decks(payloads):
-    """{deck name: id} from list_decks or anki_decks_list pages (local ids may be absent)."""
-    out = {}
-    for p in payloads:
-        for d in p.get("decks", p.get("items", [])):
-            out[d["name"]] = d.get("id", d.get("deck_id"))
-    return out
+    """{deck name: id} from anki_decks_list pages."""
+    return {d["name"]: d["id"] for p in payloads for d in p.get("items", [])}
 
 
 def description(payload):
-    """(deck name, description) from get_deck_description or anki_decks_get."""
+    """(deck name, description) from anki_decks_get."""
     return payload.get("name", ""), payload.get("description") or ""
 
 
 def templates(payload):
-    """{card name: {"Front", "Back"}} from model_templates or anki_note_types_get."""
-    t = payload["templates"]
-    if isinstance(t, dict):
-        return t
-    return {x["name"]: {"Front": x["question_format"], "Back": x["answer_format"]} for x in t}
+    """{card name: {"Front", "Back"}} from anki_note_types_get."""
+    return {x["name"]: {"Front": x["question_format"], "Back": x["answer_format"]} for x in payload["templates"]}
 
 
 def card_ids(payloads):
-    """{note id: sorted card ids} from notes_info, anki_cards_search pages or remote create and batch receipts."""
+    """{note id: sorted card ids} from anki_cards_search pages or create receipts."""
     out = {}
     for p in payloads:
-        if "notes" in p and isinstance(p["notes"], list):  # local notes_info
-            for n in p["notes"]:
-                out[n["noteId"]] = sorted(n.get("cards", []))
-        for c in p.get("items", []):  # remote anki_cards_search
+        for c in p.get("items", []):  # anki_cards_search
             if "note_id" in c and "deck_id" in c:
                 out.setdefault(c["note_id"], []).append(c["id"])
         r = p.get("result") if isinstance(p.get("result"), dict) else {}

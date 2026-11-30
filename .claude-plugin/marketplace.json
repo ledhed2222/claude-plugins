@@ -13,7 +13,7 @@
     {
       "name": "anki-notes",
       "source": "./plugins/anki-notes",
-      "description": "Turns what Claude teaches you into staged Anki flashcards, with per-deck charters, through the owner's hosted Anki MCP server or a local AnkiMCP add-on."
+      "description": "Turns what Claude teaches you into staged Anki flashcards, with per-deck charters, through the owner's hosted Anki MCP server (anki-sync-mcp)."
     }
   ]
 }

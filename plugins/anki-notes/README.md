@@ -7,17 +7,16 @@ When Claude teaches you something, this plugin turns it into Anki flashcards: on
 - **Makes cards while you learn.** Ask for them ("make a card for that"), or let a deck opt in to getting cards automatically whenever Claude explains something in its subject.
 - **Keeps subjects apart.** Each top-level deck is one subject (AI Engineering, Spanish, ...) with a short **charter** that says what belongs in it.
 - **Teaches in order.** A deck is split into numbered stages (`01 Basics`, `02 ...`), and a card is only placed after the cards it depends on.
-- **Works with a hosted or a local Anki server.** The plugin connects to a hosted [anki-sync-mcp](https://github.com/ledhed2222/anki-sync-mcp) server, which syncs with AnkiWeb and works from claude.ai and your phone too. In Claude Code you can use the AnkiMCP add-on inside Anki Desktop instead.
+- **Works anywhere Claude does.** The plugin connects to a hosted [anki-sync-mcp](https://github.com/ledhed2222/anki-sync-mcp) server, which syncs with AnkiWeb, so it works from Claude Code, claude.ai and your phone without Anki open.
 
 ## How it works
 
 ```
-Claude Code ──▶ AnkiMCP add-on (local, Anki open) ──▶ Anki ──▶ AnkiWeb
 Claude Code ─┐
-claude.ai  ──┴▶ anki-sync-mcp (remote, always on) ──▶ AnkiWeb ──▶ your devices
+claude.ai  ──┴▶ anki-sync-mcp (always on) ──▶ AnkiWeb ──▶ your devices
 ```
 
-The skill tells the two servers apart by their tools and uses the right calls for each. If neither is reachable, it says so, shows the drafted cards in the chat and saves nothing. Once the server is back ("I've restarted Anki"), it checks those drafts against the deck and adds them.
+Claude checks its drafts with the skill's scripts, then adds a batch in one call: the server resolves the deck and note type, skips duplicates, queues cards in order and syncs. If the server can't be reached, Claude says so, shows the drafted cards in the chat and saves nothing. Once it's back ("try again"), Claude checks those drafts against the deck and adds them.
 
 ## Setup
 
@@ -41,8 +40,9 @@ Connectors are per account, so this works on web, desktop and mobile once it's d
 
 ### Your own server
 
-- **Remote:** run your own anki-sync-mcp at a public HTTPS URL. In claude.ai, add it under **Customize → Connectors** as a custom connector. In Claude Code, `claude mcp add --transport http anki <url>`. Deck themes and note-type changes need `admin` in its `MCP_SCOPES` and its `ANKI_ALLOW_SCHEMA_CHANGES` setting (and `ANKI_ALLOW_FULL_SYNC` for field changes); without them the skill still adds cards and saves charters.
-- **Local (Claude Code only):** [Anki](https://apps.ankiweb.net) 25.07 or newer, with the [AnkiMCP](https://ankimcp.ai) add-on (Tools → Add-ons → Get Add-ons, code `124672614`), then `claude mcp add --transport http anki http://127.0.0.1:3141/`. Works while Anki is open. For deck themes with their own fonts, add `"font/woff2"` to the add-on's `media_allowed_types` (Tools → Add-ons → AnkiMCP → Config, then restart Anki); without it, themed decks show your system font.
+Run your own anki-sync-mcp at a public HTTPS URL. In claude.ai, add it under **Customize → Connectors** as a custom connector. In Claude Code, `claude mcp add --transport http anki <url>`. Deck themes and note-type changes need `admin` in its `MCP_SCOPES` and its `ANKI_ALLOW_SCHEMA_CHANGES` setting (and `ANKI_ALLOW_FULL_SYNC` for field changes); without them the skill still adds cards and saves charters.
+
+**0.8.0 drops the AnkiMCP add-on.** Earlier versions also worked with the local AnkiMCP add-on inside Anki Desktop. It can't be reached from claude.ai or a phone, and keeping two servers meant two copies of every workflow, so the skill now needs anki-sync-mcp. If you used the add-on, self-host anki-sync-mcp (it can sync with your existing AnkiWeb account), or stay on 0.7.0.
 
 ## Charters
 
@@ -67,7 +67,7 @@ If Anki can't be reached, Claude shows the approved charter in the chat and save
 - **Ask for cards:** "make a card for that", "add this to anki".
 - **Automatic decks:** cards are added as you go, and Claude reports them in one line.
 - **Ask decks:** Claude ends with a one-line offer ("2 possible cards for Spanish: … — add them?") and adds them only if you say yes.
-- **Anki unreachable:** Claude says it couldn't reach Anki, that nothing was saved, and shows the drafted cards. Say "I've restarted Anki" (or "try again") and it adds them.
+- **Anki unreachable:** Claude says it couldn't reach Anki, that nothing was saved, and shows the drafted cards. Say "try again" once it's back and it adds them.
 
 **Feedback on a card:** every note type the plugin creates has a `Feedback` field that never shows on a card. When a card is badly made, edit the note during review (on desktop or phone) and type why in that field; search `Feedback:_*` in Anki's browser to see them all. A later version will let Claude go through them with you and improve the deck's charter.
 
@@ -75,17 +75,16 @@ Claude never deletes cards. Cards that should go are tagged `to-delete`; search 
 
 ## Rebuilding a whole stage
 
-For a big cleanup, Claude writes the stage as a plan file (every card's current text and what will change) for you to review, then applies it with `skills/anki-notes/scripts/apply_stage.py`, which plans the calls for whichever server is connected.
+For a big cleanup, Claude writes the stage as a plan file (every card's current text and what will change) for you to review, then applies it with `skills/anki-notes/scripts/apply_stage.py`, which plans the calls.
 
-The same folder holds the other checks Claude runs instead of applying rules by eye: a card linter, a duplicate finder, a charter linter and section editor, and a note-type leak check. None of them talks to Anki: Claude makes the calls and hands the scripts the replies, so they run anywhere Python does.
+The same folder holds the other checks Claude runs instead of applying rules by eye: `cards.py check` (card lint, close matches in the deck and the deck's format mix, in one step), a charter linter and section editor, and a note-type leak check. None of them talks to Anki: Claude makes the calls and hands the scripts the replies, so they run anywhere Python does.
 
 ## Evals
 
-`evals/` holds a [`claude plugin eval`](https://code.claude.com/docs/en/plugin-evals.md) suite against a mocked local server: one case per mistake the skill must not make, each run with and without the plugin, so your real Anki is never touched. `evals-remote/` holds a smaller one against a mocked anki-sync-mcp, for what differs there. Each folder's `SPEC.md` lists what its cases test and what counts as passing. From the root of this repo:
+`evals/` holds a [`claude plugin eval`](https://code.claude.com/docs/en/plugin-evals.md) suite against a mocked anki-sync-mcp: one case per mistake the skill must not make, each run with and without the plugin, so your real Anki is never touched. `SPEC.md` lists what its cases test and what counts as passing. From the root of this repo:
 
 ```
 claude plugin eval . --trust-plugin
-claude plugin eval . --trust-plugin --eval-dir plugins/anki-notes/evals-remote
 ```
 
 Add `--model <model>` to compare models, or `--case <name>` to run one case. The `themes` cases need extra tool grants; `evals/SPEC.md` has the command.
@@ -94,7 +93,7 @@ Add `--model <model>` to compare models, or `--case <name>` to run one case. The
 
 Not built yet.
 
-- **Native pronunciation audio.** For language decks, attach a recording of each word or phrase as spoken by a native speaker. The charter decides whether a deck gets audio and which accent (for example `Audio: es-MX for every target-language word`). Anki plays a `[sound:…]` file stored in its media folder, and both servers can store one, so the open questions are which speech service sounds native enough, and what it costs.
+- **Native pronunciation audio.** For language decks, attach a recording of each word or phrase as spoken by a native speaker. The charter decides whether a deck gets audio and which accent (for example `Audio: es-MX for every target-language word`). Anki plays a `[sound:…]` file stored in its media folder, and the server can store one, so the open questions are which speech service sounds native enough, and what it costs.
 - **Validate the LLM graders.** Run each `llm` grader over cards that were already reviewed by hand, and check it agrees on both the good cards and the bad ones before trusting its scores.
 - **Pick the model by eval.** Run the suite once per candidate model with `--model`, then pin the cheapest one that clears the bar in a card-writing subagent. claude.ai ignores plugin agents, so the skill still works there on its own.
 - **Learn from real use.** Track, per batch of cards (their `src::` tag), how many get suspended, tagged `to-delete` or keep being failed, and feed the patterns back into the rules and charters.
@@ -103,8 +102,8 @@ Not built yet.
 
 | what you see | why |
 |---|---|
-| Claude says it couldn't reach Anki | Local: Anki is closed, or the AnkiMCP add-on isn't running. Remote: your server is down or `/mcp` isn't signed in. Fix it, then say "try again": the drafts are in the chat. |
-| No Anki tools in claude.ai | Add your anki-sync-mcp server as a custom connector there. The local add-on can't be reached from claude.ai. |
-| Claude says it can't change a note type | Remote: the server's schema tools are off. Include `admin` in `MCP_SCOPES` and set `ANKI_ALLOW_SCHEMA_CHANGES=true` (and `ANKI_ALLOW_FULL_SYNC=true` for field changes). |
-| Claude gives steps to change a note type in Anki Desktop | Remote: that change forces a full sync, and this app can't show the server's approval prompt. Follow the steps. |
+| Claude says it couldn't reach Anki | The server is down or `/mcp` isn't signed in. Fix it, then say "try again": the drafts are in the chat. |
+| No Anki tools in claude.ai | Connect `anki` on the plugin's Connectors tab, or add your own anki-sync-mcp as a custom connector. |
+| Claude says it can't change a note type | The server's schema tools are off. Include `admin` in `MCP_SCOPES` and set `ANKI_ALLOW_SCHEMA_CHANGES=true` (and `ANKI_ALLOW_FULL_SYNC=true` for field changes). |
+| Claude gives steps to change a note type in Anki Desktop | That change forces a full sync, and this app can't show the server's approval prompt. Follow the steps. |
 | Stages come up out of order in Anki | In the deck's options, set **Display Order → New card gather order** to **Deck**. |

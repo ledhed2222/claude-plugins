@@ -3,9 +3,9 @@
 
 Usage: python3 -I find_dupes.py <cards.json> <search-reply.json>... [--threshold 0.5]
 
-The replies are the saved pages of a search for the subject deck, every note
-type: find_notes with query deck:"<subject>" and include_first_field: true
-(local), or anki_notes_search with the same query (remote). Prints, per draft,
+The replies are the saved pages of anki_notes_search for deck:"<subject>",
+every note type, in one file or several. cards.py check runs this along with
+the other checks. Prints, per draft,
 the deck's notes worded most like it, and the earlier drafts in the batch
 ("draft #n"). It only lists candidates: Claude decides what is a repeat, a near
 neighbor or unrelated. A score of 1.00 is the same first field, which the

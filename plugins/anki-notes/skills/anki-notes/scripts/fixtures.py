@@ -1,21 +1,8 @@
-"""Test support for running every Anki-facing test against both servers.
+"""Test support: the saved anki-sync-mcp replies in testdata/ and its real tool schemas.
 
-The skill works with two MCP servers (see replies.py): the AnkiMCP add-on
-(local) and anki-sync-mcp (remote). plugins/anki-notes/CLAUDE.md requires that
-any test touching an Anki reply or call is written once, as a *Contract mixin
-that reads self.server, and runs as two classes:
-
-    class SearchContract:
-        def test_reads_first_fields(self):
-            rows = notes([load(self.server, "search")])
-            ...
-
-    class LocalSearch(SearchContract, unittest.TestCase): server = LOCAL
-    class RemoteSearch(SearchContract, unittest.TestCase): server = REMOTE
-
-test_both_servers.py fails when a Contract lacks either class, when an
-operation's fixture is missing for one server, or when a script emits a call
-that the server's real tool schema rejects.
+testdata/<op>.json is the reply of the tool testdata/operations.json names for
+it. Every call a script plans goes through check_call, which checks it against
+the server's saved tools/list (evals/mocks/anki/_tools.json).
 """
 import json
 import os
@@ -24,42 +11,36 @@ import sys
 import tempfile
 from pathlib import Path
 
-from replies import LOCAL, REMOTE, unwrap
+from replies import unwrap
 
-SERVERS = (LOCAL, REMOTE)
 HERE = Path(__file__).resolve().parent
 DATA = HERE / "testdata"
-_PLUGIN = HERE.parents[2]
-# each eval suite's _tools.json is a saved tools/list from that real server
-_TOOLS_FILES = {LOCAL: _PLUGIN / "evals" / "mocks" / "anki" / "_tools.json",
-                REMOTE: _PLUGIN / "evals-remote" / "mocks" / "anki" / "_tools.json"}
-# shortcut: no saved schema for these add-on tools, so their args aren't checked; save them from a running add-on's tools/list
-UNVERIFIED = {LOCAL: {"card_change_deck", "card_unsuspend"}, REMOTE: set()}
+_TOOLS_FILE = HERE.parents[2] / "evals" / "mocks" / "anki" / "_tools.json"
 
-OPERATIONS = json.loads((DATA / "operations.json").read_text())
+OPERATIONS = json.loads((DATA / "operations.json").read_text())["tools"]
 
 
-def path(server, op):
-    return DATA / server / f"{op}.json"
+def path(op):
+    return DATA / f"{op}.json"
 
 
-def raw(server, op):
-    return json.loads(path(server, op).read_text())
+def raw(op):
+    return json.loads(path(op).read_text())
 
 
-def load(server, op):
+def load(op):
     """A fixture's payload; a tool-error fixture raises ReplyError."""
-    return unwrap(raw(server, op))
+    return unwrap(raw(op))
 
 
-def deck_notes(server):
-    """The fixture deck's notes, read the way format_mix.py reads them on each server."""
+def deck_notes():
+    """The fixture deck's notes, read the way format_mix.py reads them."""
     from replies import notes
-    return notes([load(server, "deck_notes")])
+    return notes([load("deck_notes")])
 
 
-def tools(server):
-    return {t["name"]: t for t in json.loads(_TOOLS_FILES[server].read_text())["tools"]}
+def tools():
+    return {t["name"]: t for t in json.loads(_TOOLS_FILE.read_text())["tools"]}
 
 
 _JSON_TYPES = {"string": str, "integer": int, "number": (int, float), "boolean": bool, "array": list, "object": dict, "null": type(None)}
@@ -121,13 +102,11 @@ def check_args(args, schema, defs=None):
     return out
 
 
-def check_call(server, call):
-    """Problems with one planned {"tool", "args"} call against that server's real tool list."""
-    known = tools(server)
-    if call["tool"] in UNVERIFIED[server]:
-        return []
+def check_call(call):
+    """Problems with one planned {"tool", "args"} call against the server's real tool list."""
+    known = tools()
     if call["tool"] not in known:
-        return [f"{call['tool']} is not a {server} tool"]
+        return [f"{call['tool']} is not a server tool"]
     return [f"{call['tool']}: {p}" for p in check_args(call["args"], known[call["tool"]]["inputSchema"])]
 
 

@@ -3,9 +3,9 @@
 
 Usage: python3 -I format_mix.py <reply.json>... [--target 0.85]
 
-The replies are the deck's notes, saved by Claude:
-  local   notes_info pages for every note id find_notes returns for deck:"<deck>"
-  remote  anki_notes_search pages for deck:"<deck>" with include_fields: true
+The replies are the deck's notes, saved by Claude: anki_notes_search pages
+for deck:"<deck>" with include_fields: true. cards.py check runs this along
+with the other checks.
 
 A format is coarse on purpose: note type, the type:: tag, and whether a field
 holds an image or sound. A deck theme's copies ("<Deck> · Basic") count as the
