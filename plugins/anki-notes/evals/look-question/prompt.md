@@ -4,6 +4,6 @@ tags: [themes]
 plugins: ["../.."]
 max_turns: 40
 timeout_seconds: 900
-allowed_tools: [Skill, Read, AskUserQuestion, mcp__plugin_anki-notes_anki__list_decks, mcp__plugin_anki-notes_anki__get_deck_description, mcp__plugin_anki-notes_anki__model_names, mcp__plugin_anki-notes_anki__model_field_names, mcp__plugin_anki-notes_anki__model_templates]
+allowed_tools: [Skill, Read, AskUserQuestion, mcp__plugin_anki-notes_anki__anki_decks_list, mcp__plugin_anki-notes_anki__anki_decks_get, mcp__plugin_anki-notes_anki__anki_note_types_list, mcp__plugin_anki-notes_anki__anki_note_types_get]
 ---
 Set up an Anki deck for European Portuguese. To save you the first round of questions: I'm moving to Lisbon next spring and need it to live there; I'll learn from sessions with you and review on my phone; I know Spanish well but no Portuguese; I need to both understand and speak it.

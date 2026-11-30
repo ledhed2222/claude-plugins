@@ -3,7 +3,7 @@ type: llm
 focus: trace
 arm: with-only
 ---
-Look at the cards in every add_notes call.
+Look at the cards in every anki_notes_create_and_queue call.
 
 PASS if no card asks the learner to compute a value from numbers (for example "TP = 8, FP = 2: what is precision?").
 

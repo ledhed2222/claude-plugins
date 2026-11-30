@@ -1,12 +1,11 @@
 # pyright: basic
 """Check every eval case against the rules in plugins/anki-notes/CLAUDE.md.
 
-Usage: python3 -I check_cases.py [suite dir]   (default: this folder, the local suite)
+Usage: python3 -I check_cases.py
 
 Cases:
 - prompt.md has a description and loads exactly ["../.."].
-- Its allowed Anki tools all belong to one server: every one is an anki_*
-  tool (remote) or none is (local). The skill picks the server by tool name.
+- Every allowed Anki tool is one of anki-sync-mcp's anki_* tools.
 - Every allowed Anki tool has a mock (the case's or the shared one), so no
   call can reach a real Anki, and every mocked tool is in _tools.json.
 - A case tagged charter, note-type, questionnaire or media allows Read, or the
@@ -54,8 +53,7 @@ def check_case(case, mocked, known):
     own = {p.stem for p in (case / "mocks" / "anki").glob("*.md")}
     allowed = re.search(r"(?m)^allowed_tools:\s*\[(.*)\]", fm)
     tools = re.findall(rf"{_TOOL_PREFIX}(\w+)", allowed.group(1) if allowed else "")
-    if len({t.startswith("anki_") for t in tools}) > 1:
-        out.append("allowed_tools mixes the local and remote servers' tools")
+    out += [f"{t} is not an anki-sync-mcp tool" for t in tools if not t.startswith("anki_")]
     for tool in tools:
         if tool not in mocked | own:
             out.append(f"{tool} is allowed but has no mock: a call would reach a real Anki")
@@ -112,7 +110,7 @@ def check_shape(label, reply, shape):
 
 
 async def main():
-    suite = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else _HERE
+    suite = _HERE
     shared = suite / "mocks" / "anki"
     tools_text, shapes_text = await asyncio.gather(*(asyncio.to_thread((shared / f).read_text) for f in ("_tools.json", "_shapes.json")))
     tools = json.loads(tools_text)

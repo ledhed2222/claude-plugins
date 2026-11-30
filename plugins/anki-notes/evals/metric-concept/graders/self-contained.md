@@ -3,7 +3,7 @@ type: llm
 focus: trace
 arm: with-only
 ---
-Look at the cards in every add_notes call.
+Look at the cards in every anki_notes_create_and_queue call.
 
 PASS if every card makes sense on its own, shuffled among hundreds of others months later: each term it relies on is either standard in the field or defined in the card, and the question names its options when there are only two or three.
 

@@ -3,7 +3,7 @@ type: llm
 focus: trace
 arm: with-only
 ---
-Look at the cards in every add_notes call.
+Look at the cards in every anki_notes_create_and_queue call.
 
 PASS if the cards test decisions in the procedure (when to take a step, why it's needed, what goes wrong without it), and none asks for the order of steps or what comes next.
 

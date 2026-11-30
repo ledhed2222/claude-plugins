@@ -3,6 +3,6 @@ description: Members of an open set are carded by what they do; no card asks for
 tags: [formulation]
 plugins: ["../.."]
 max_turns: 25
-allowed_tools: [Skill, Read, mcp__plugin_anki-notes_anki__list_decks, mcp__plugin_anki-notes_anki__get_deck_description, mcp__plugin_anki-notes_anki__find_notes, mcp__plugin_anki-notes_anki__notes_info, mcp__plugin_anki-notes_anki__add_notes, mcp__plugin_anki-notes_anki__card_reposition, mcp__plugin_anki-notes_anki__sync]
+allowed_tools: [Skill, Read, mcp__plugin_anki-notes_anki__anki_decks_list, mcp__plugin_anki-notes_anki__anki_decks_get, mcp__plugin_anki-notes_anki__anki_notes_search, mcp__plugin_anki-notes_anki__anki_notes_get, mcp__plugin_anki-notes_anki__anki_notes_create_and_queue, mcp__plugin_anki-notes_anki__anki_cards_reposition, mcp__plugin_anki-notes_anki__anki_sync]
 ---
 What are the common automatic metrics for evaluating generated text, like BLEU, ROUGE and BERTScore? How do they differ?

@@ -1,7 +1,7 @@
 # pyright: basic
 """Regenerate the case list in SPEC.md from the eval case files.
 
-Usage: python3 -I gen_spec.py [suite dir] [--check]   (default: this folder, the local suite)
+Usage: python3 -I gen_spec.py [--check]
 
 Only the text between the generated markers in SPEC.md is rewritten; the rest
 is hand-written. --check exits 1 instead of writing when SPEC.md is stale (CI).
@@ -85,16 +85,14 @@ async def _render(suite):
 
 
 async def main():
-    dirs = [a for a in sys.argv[1:] if not a.startswith("--")]
-    suite = Path(dirs[0]).resolve() if dirs else _HERE
-    spec_path = suite / "SPEC.md"
-    spec, body = await asyncio.gather(asyncio.to_thread(spec_path.read_text), _render(suite))
+    spec_path = _HERE / "SPEC.md"
+    spec, body = await asyncio.gather(asyncio.to_thread(spec_path.read_text), _render(_HERE))
     head, rest = spec.split(_START, 1)
     _, tail = rest.split(_END, 1)
     new = f"{head}{_START}\n{body}{_END}{tail}"
     if "--check" in sys.argv:
         if new != spec:
-            sys.exit(f"{spec_path} is out of date with the eval cases: run python3 -I plugins/anki-notes/evals/gen_spec.py {' '.join(dirs)} and commit the result")
+            sys.exit(f"{spec_path} is out of date with the eval cases: run python3 -I plugins/anki-notes/evals/gen_spec.py and commit the result")
         return
     await asyncio.to_thread(spec_path.write_text, new)
 

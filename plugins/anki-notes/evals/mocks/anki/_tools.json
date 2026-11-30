@@ -1,1208 +1,1924 @@
 {
-  "tools": [
-    {
-      "name": "add_notes",
-      "title": "Add Notes",
-      "description": "Add multiple notes to Anki in a single batch sharing the same deck and model. Uses Anki's native batch API for atomic undo support. Supports partial success - individual failures don't affect others. Intended for notes the user has asked to create. Returns summary counts (created, skipped, failed) and a per-note results array with status and note_id. Each note is {\"fields\": {...}, \"tags\": [...]}; tags is a JSON array.",
-      "inputSchema": {
-        "$defs": {
-          "NoteEntry": {
-            "description": "A single note to add in a batch.",
-            "properties": {
-              "fields": {
-                "additionalProperties": {
-                  "type": "string"
-                },
-                "description": "Field values as key-value pairs (e.g., {\"Front\": \"question\", \"Back\": \"answer\"})",
-                "title": "Fields",
-                "type": "object"
-              },
-              "tags": {
-                "anyOf": [
-                  {
-                    "items": {
-                      "type": "string"
-                    },
-                    "type": "array"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "default": null,
-                "description": "Additional tags for this note (merged with shared tags)",
-                "title": "Tags"
-              }
-            },
-            "required": [
-              "fields"
-            ],
-            "title": "NoteEntry",
-            "type": "object"
-          }
+ "tools": [
+  {
+   "name": "anki_decks_list",
+   "description": "List decks with stable IDs and hierarchy, using bounded offset pagination.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "offset": {
+      "default": 0,
+      "title": "Offset",
+      "type": "integer",
+      "minimum": 0
+     },
+     "limit": {
+      "default": 100,
+      "title": "Limit",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+     },
+     "sync_before": {
+      "default": false,
+      "title": "Sync Before",
+      "type": "boolean"
+     }
+    },
+    "title": "decks_listArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "additionalProperties": true,
+    "title": "decks_listDictOutput",
+    "type": "object"
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true
+   },
+   "_meta": {
+    "anki-mcp/sync": "none"
+   }
+  },
+  {
+   "name": "anki_decks_get",
+   "description": "Get metadata for one deck by stable Anki deck ID or by full deck name (exactly one).",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "deck_id": {
+      "anyOf": [
+       {
+        "exclusiveMinimum": 0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Deck Id",
+      "minimum": 1
+     },
+     "name": {
+      "anyOf": [
+       {
+        "maxLength": 512,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Name"
+     },
+     "sync_before": {
+      "default": false,
+      "title": "Sync Before",
+      "type": "boolean"
+     }
+    },
+    "title": "decks_getArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "additionalProperties": true,
+    "title": "decks_getDictOutput",
+    "type": "object"
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true
+   },
+   "_meta": {
+    "anki-mcp/sync": "none"
+   }
+  },
+  {
+   "name": "anki_decks_create",
+   "description": "Create a deck by name, or return the existing deck with that name.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "name": {
+      "maxLength": 512,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     },
+     "idempotency_key": {
+      "anyOf": [
+       {
+        "maxLength": 128,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Idempotency Key"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "decks_createArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "additionalProperties": true,
+    "title": "decks_createDictOutput",
+    "type": "object"
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false
+   },
+   "_meta": {
+    "anki-mcp/sync": "incremental"
+   }
+  },
+  {
+   "name": "anki_decks_update",
+   "description": "Rename a deck, set its description, or both. Omitted values are left unchanged.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "deck_id": {
+      "exclusiveMinimum": 0,
+      "title": "Deck Id",
+      "type": "integer",
+      "minimum": 1
+     },
+     "name": {
+      "anyOf": [
+       {
+        "maxLength": 512,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Name"
+     },
+     "description": {
+      "anyOf": [
+       {
+        "maxLength": 262144,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Description"
+     },
+     "idempotency_key": {
+      "anyOf": [
+       {
+        "maxLength": 128,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Idempotency Key"
+     }
+    },
+    "required": [
+     "deck_id"
+    ],
+    "title": "decks_updateArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "additionalProperties": true,
+    "title": "decks_updateDictOutput",
+    "type": "object"
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false
+   },
+   "_meta": {
+    "anki-mcp/sync": "incremental"
+   }
+  },
+  {
+   "name": "anki_notes_search",
+   "description": "Search notes with Anki search syntax and bounded offset pagination.\n\n        Each item names its note type (note_type_id, note_type_name). With include_fields,\n        each item is the full note as anki_notes_get returns it. A page that would exceed\n        MCP_MAX_RESPONSE_BYTES returns fewer items, with limit set to the count returned\n        and has_more true.\n        ",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "query": {
+      "default": "",
+      "maxLength": 4096,
+      "title": "Query",
+      "type": "string"
+     },
+     "offset": {
+      "default": 0,
+      "title": "Offset",
+      "type": "integer",
+      "minimum": 0
+     },
+     "limit": {
+      "default": 100,
+      "title": "Limit",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+     },
+     "include_fields": {
+      "default": false,
+      "title": "Include Fields",
+      "type": "boolean"
+     },
+     "sync_before": {
+      "default": false,
+      "title": "Sync Before",
+      "type": "boolean"
+     }
+    },
+    "title": "notes_searchArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "additionalProperties": true,
+    "title": "notes_searchDictOutput",
+    "type": "object"
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true
+   },
+   "_meta": {
+    "anki-mcp/sync": "none"
+   }
+  },
+  {
+   "name": "anki_notes_get",
+   "description": "Get general note fields, tags, note type, cards, and metadata by stable ID.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "note_id": {
+      "exclusiveMinimum": 0,
+      "title": "Note Id",
+      "type": "integer",
+      "minimum": 1
+     },
+     "sync_before": {
+      "default": false,
+      "title": "Sync Before",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "note_id"
+    ],
+    "title": "notes_getArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "additionalProperties": true,
+    "title": "notes_getDictOutput",
+    "type": "object"
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true
+   },
+   "_meta": {
+    "anki-mcp/sync": "none"
+   }
+  },
+  {
+   "name": "anki_notes_create",
+   "description": "Create one validated, duplicate-checked note with a durable idempotent receipt.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "deck_id": {
+      "exclusiveMinimum": 0,
+      "title": "Deck Id",
+      "type": "integer",
+      "minimum": 1
+     },
+     "note_type_id": {
+      "exclusiveMinimum": 0,
+      "title": "Note Type Id",
+      "type": "integer",
+      "minimum": 1
+     },
+     "fields": {
+      "additionalProperties": {
+       "maxLength": 262144,
+       "type": "string"
+      },
+      "propertyNames": {
+       "maxLength": 512,
+       "minLength": 1
+      },
+      "title": "Fields",
+      "type": "object"
+     },
+     "tags": {
+      "anyOf": [
+       {
+        "items": {
+         "maxLength": 512,
+         "minLength": 1,
+         "type": "string"
         },
-        "properties": {
-          "deck_name": {
-            "description": "Deck to add all notes to",
-            "title": "Deck Name",
-            "type": "string"
-          },
-          "model_name": {
-            "description": "Note type shared by all notes in this batch",
-            "title": "Model Name",
-            "type": "string"
-          },
-          "notes": {
-            "description": "Notes to add; each {\"fields\": {...}, \"tags\": [...]}",
-            "items": {
-              "$ref": "#/$defs/NoteEntry"
-            },
-            "title": "Notes",
-            "type": "array"
-          },
-          "tags": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Tags for every note (JSON array)",
-            "title": "Tags"
-          },
-          "allow_duplicate": {
-            "default": false,
-            "description": "Skip the duplicate check against the sort field",
-            "title": "Allow Duplicate",
-            "type": "boolean"
-          }
+        "maxItems": 100,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Tags"
+     },
+     "idempotency_key": {
+      "anyOf": [
+       {
+        "maxLength": 128,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Idempotency Key"
+     }
+    },
+    "required": [
+     "deck_id",
+     "note_type_id",
+     "fields"
+    ],
+    "title": "notes_createArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "additionalProperties": true,
+    "title": "notes_createDictOutput",
+    "type": "object"
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false
+   },
+   "_meta": {
+    "anki-mcp/sync": "incremental"
+   }
+  },
+  {
+   "name": "anki_notes_create_batch",
+   "description": "Create a bounded atomic batch of validated notes with one idempotency key.\n\n        With skip_duplicates, notes whose first field duplicates an existing note (or an\n        earlier note in the batch) are skipped instead of failing the batch; each result in\n        request order has status \"created\" (with note_id and card_ids) or \"duplicate\" (with\n        duplicate_of, the id of the note it duplicates).\n        Any other error still fails the whole batch.\n        ",
+   "inputSchema": {
+    "$defs": {
+     "NoteCreateInput": {
+      "additionalProperties": false,
+      "properties": {
+       "deck_id": {
+        "exclusiveMinimum": 0,
+        "title": "Deck Id",
+        "type": "integer"
+       },
+       "note_type_id": {
+        "exclusiveMinimum": 0,
+        "title": "Note Type Id",
+        "type": "integer"
+       },
+       "fields": {
+        "additionalProperties": {
+         "maxLength": 262144,
+         "type": "string"
         },
-        "required": [
-          "deck_name",
-          "model_name",
-          "notes"
+        "propertyNames": {
+         "maxLength": 512,
+         "minLength": 1
+        },
+        "title": "Fields",
+        "type": "object"
+       },
+       "tags": {
+        "items": {
+         "maxLength": 512,
+         "minLength": 1,
+         "type": "string"
+        },
+        "maxItems": 100,
+        "title": "Tags",
+        "type": "array"
+       }
+      },
+      "required": [
+       "deck_id",
+       "note_type_id",
+       "fields"
+      ],
+      "title": "NoteCreateInput",
+      "type": "object"
+     }
+    },
+    "additionalProperties": false,
+    "properties": {
+     "notes": {
+      "items": {
+       "$ref": "#/$defs/NoteCreateInput"
+      },
+      "title": "Notes",
+      "type": "array"
+     },
+     "skip_duplicates": {
+      "default": false,
+      "title": "Skip Duplicates",
+      "type": "boolean"
+     },
+     "idempotency_key": {
+      "anyOf": [
+       {
+        "maxLength": 128,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Idempotency Key"
+     }
+    },
+    "required": [
+     "notes"
+    ],
+    "title": "notes_create_batchArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "additionalProperties": true,
+    "title": "notes_create_batchDictOutput",
+    "type": "object"
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false
+   },
+   "_meta": {
+    "anki-mcp/sync": "incremental"
+   }
+  },
+  {
+   "name": "anki_notes_create_and_queue",
+   "description": "The preferred way to add new cards: create, queue and sync in one call.\n\n        Each note names an existing deck and note type; a missing one fails the call\n        before anything is written. With create_subdecks, a missing deck one level below\n        an existing deck (a new \"Subject::03 Stage\" under \"Subject\") is created instead\n        and listed in result.decks_created; anything deeper still fails, so create those\n        with anki_decks_create. The notes are\n        created as one atomic batch that skips duplicates, then the cards of notes marked\n        `first` are moved ahead of every new card already queued, then the server syncs.\n        result.notes is in request order: status \"created\" (note_id, card_ids) or\n        \"duplicate\" (duplicate_of). Any other problem fails the whole call with an error\n        naming notes[i]. Without an idempotency_key the key is derived from the notes, so\n        re-sending the same notes after a failure applies them at most once.\n        ",
+   "inputSchema": {
+    "$defs": {
+     "QueuedNoteInput": {
+      "additionalProperties": false,
+      "properties": {
+       "deck": {
+        "maxLength": 512,
+        "minLength": 1,
+        "title": "Deck",
+        "type": "string"
+       },
+       "note_type": {
+        "maxLength": 512,
+        "minLength": 1,
+        "title": "Note Type",
+        "type": "string"
+       },
+       "fields": {
+        "additionalProperties": {
+         "maxLength": 262144,
+         "type": "string"
+        },
+        "propertyNames": {
+         "maxLength": 512,
+         "minLength": 1
+        },
+        "title": "Fields",
+        "type": "object"
+       },
+       "tags": {
+        "items": {
+         "maxLength": 512,
+         "minLength": 1,
+         "type": "string"
+        },
+        "maxItems": 100,
+        "title": "Tags",
+        "type": "array"
+       },
+       "first": {
+        "default": false,
+        "title": "First",
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "deck",
+       "note_type",
+       "fields"
+      ],
+      "title": "QueuedNoteInput",
+      "type": "object"
+     }
+    },
+    "additionalProperties": false,
+    "properties": {
+     "notes": {
+      "items": {
+       "$ref": "#/$defs/QueuedNoteInput"
+      },
+      "title": "Notes",
+      "type": "array"
+     },
+     "create_subdecks": {
+      "default": false,
+      "title": "Create Subdecks",
+      "type": "boolean"
+     },
+     "idempotency_key": {
+      "anyOf": [
+       {
+        "maxLength": 128,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Idempotency Key"
+     }
+    },
+    "required": [
+     "notes"
+    ],
+    "title": "notes_create_and_queueArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "additionalProperties": true,
+    "title": "notes_create_and_queueDictOutput",
+    "type": "object"
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false
+   },
+   "_meta": {
+    "anki-mcp/sync": "incremental"
+   }
+  },
+  {
+   "name": "anki_notes_update_fields",
+   "description": "Patch named fields on a general note after note-type validation.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "note_id": {
+      "exclusiveMinimum": 0,
+      "title": "Note Id",
+      "type": "integer",
+      "minimum": 1
+     },
+     "fields": {
+      "additionalProperties": {
+       "maxLength": 262144,
+       "type": "string"
+      },
+      "propertyNames": {
+       "maxLength": 512,
+       "minLength": 1
+      },
+      "title": "Fields",
+      "type": "object"
+     },
+     "idempotency_key": {
+      "anyOf": [
+       {
+        "maxLength": 128,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Idempotency Key"
+     }
+    },
+    "required": [
+     "note_id",
+     "fields"
+    ],
+    "title": "notes_update_fieldsArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "additionalProperties": true,
+    "title": "notes_update_fieldsDictOutput",
+    "type": "object"
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false
+   },
+   "_meta": {
+    "anki-mcp/sync": "incremental"
+   }
+  },
+  {
+   "name": "anki_notes_add_tags",
+   "description": "Add normalized tags to a bounded set of notes.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "note_ids": {
+      "items": {
+       "exclusiveMinimum": 0,
+       "type": "integer"
+      },
+      "maxItems": 500,
+      "minItems": 1,
+      "title": "Note Ids",
+      "type": "array"
+     },
+     "tags": {
+      "items": {
+       "maxLength": 512,
+       "minLength": 1,
+       "type": "string"
+      },
+      "maxItems": 100,
+      "title": "Tags",
+      "type": "array"
+     },
+     "idempotency_key": {
+      "anyOf": [
+       {
+        "maxLength": 128,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Idempotency Key"
+     }
+    },
+    "required": [
+     "note_ids",
+     "tags"
+    ],
+    "title": "notes_add_tagsArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "additionalProperties": true,
+    "title": "notes_add_tagsDictOutput",
+    "type": "object"
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false
+   },
+   "_meta": {
+    "anki-mcp/sync": "incremental"
+   }
+  },
+  {
+   "name": "anki_note_types_list",
+   "description": "List note types with stable IDs and bounded pagination.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "offset": {
+      "default": 0,
+      "title": "Offset",
+      "type": "integer",
+      "minimum": 0
+     },
+     "limit": {
+      "default": 100,
+      "title": "Limit",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+     },
+     "sync_before": {
+      "default": false,
+      "title": "Sync Before",
+      "type": "boolean"
+     }
+    },
+    "title": "note_types_listArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "additionalProperties": true,
+    "title": "note_types_listDictOutput",
+    "type": "object"
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true
+   },
+   "_meta": {
+    "anki-mcp/sync": "none"
+   }
+  },
+  {
+   "name": "anki_note_types_get",
+   "description": "Get fields, templates, CSS, kind, and usage for one note type.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "note_type_id": {
+      "exclusiveMinimum": 0,
+      "title": "Note Type Id",
+      "type": "integer",
+      "minimum": 1
+     },
+     "sync_before": {
+      "default": false,
+      "title": "Sync Before",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "note_type_id"
+    ],
+    "title": "note_types_getArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "additionalProperties": true,
+    "title": "note_types_getDictOutput",
+    "type": "object"
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true
+   },
+   "_meta": {
+    "anki-mcp/sync": "none"
+   }
+  },
+  {
+   "name": "anki_cards_search",
+   "description": "Search cards with Anki search syntax and bounded offset pagination.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "query": {
+      "default": "",
+      "maxLength": 4096,
+      "title": "Query",
+      "type": "string"
+     },
+     "offset": {
+      "default": 0,
+      "title": "Offset",
+      "type": "integer",
+      "minimum": 0
+     },
+     "limit": {
+      "default": 100,
+      "title": "Limit",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+     },
+     "sync_before": {
+      "default": false,
+      "title": "Sync Before",
+      "type": "boolean"
+     }
+    },
+    "title": "cards_searchArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "additionalProperties": true,
+    "title": "cards_searchDictOutput",
+    "type": "object"
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true
+   },
+   "_meta": {
+    "anki-mcp/sync": "none"
+   }
+  },
+  {
+   "name": "anki_cards_reposition",
+   "description": "Reposition a bounded set of new cards using explicit scheduling controls.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "card_ids": {
+      "items": {
+       "exclusiveMinimum": 0,
+       "type": "integer"
+      },
+      "maxItems": 500,
+      "minItems": 1,
+      "title": "Card Ids",
+      "type": "array"
+     },
+     "starting_from": {
+      "exclusiveMinimum": 0,
+      "title": "Starting From",
+      "type": "integer"
+     },
+     "step_size": {
+      "default": 1,
+      "exclusiveMinimum": 0,
+      "title": "Step Size",
+      "type": "integer"
+     },
+     "randomize": {
+      "default": false,
+      "title": "Randomize",
+      "type": "boolean"
+     },
+     "shift_existing": {
+      "default": true,
+      "title": "Shift Existing",
+      "type": "boolean"
+     },
+     "idempotency_key": {
+      "anyOf": [
+       {
+        "maxLength": 128,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Idempotency Key"
+     }
+    },
+    "required": [
+     "card_ids",
+     "starting_from"
+    ],
+    "title": "cards_repositionArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "additionalProperties": true,
+    "title": "cards_repositionDictOutput",
+    "type": "object"
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false
+   },
+   "_meta": {
+    "anki-mcp/sync": "incremental"
+   }
+  },
+  {
+   "name": "anki_cards_change_deck",
+   "description": "Move arbitrary supported cards to another deck by stable IDs.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "card_ids": {
+      "items": {
+       "exclusiveMinimum": 0,
+       "type": "integer"
+      },
+      "maxItems": 500,
+      "minItems": 1,
+      "title": "Card Ids",
+      "type": "array"
+     },
+     "deck_id": {
+      "exclusiveMinimum": 0,
+      "title": "Deck Id",
+      "type": "integer",
+      "minimum": 1
+     },
+     "idempotency_key": {
+      "anyOf": [
+       {
+        "maxLength": 128,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Idempotency Key"
+     }
+    },
+    "required": [
+     "card_ids",
+     "deck_id"
+    ],
+    "title": "cards_change_deckArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "additionalProperties": true,
+    "title": "cards_change_deckDictOutput",
+    "type": "object"
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false
+   },
+   "_meta": {
+    "anki-mcp/sync": "incremental"
+   }
+  },
+  {
+   "name": "anki_cards_unsuspend",
+   "description": "Unsuspend arbitrary supported cards by stable IDs.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "card_ids": {
+      "items": {
+       "exclusiveMinimum": 0,
+       "type": "integer"
+      },
+      "maxItems": 500,
+      "minItems": 1,
+      "title": "Card Ids",
+      "type": "array"
+     },
+     "idempotency_key": {
+      "anyOf": [
+       {
+        "maxLength": 128,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Idempotency Key"
+     }
+    },
+    "required": [
+     "card_ids"
+    ],
+    "title": "cards_unsuspendArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "additionalProperties": true,
+    "title": "cards_unsuspendDictOutput",
+    "type": "object"
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false
+   },
+   "_meta": {
+    "anki-mcp/sync": "incremental"
+   }
+  },
+  {
+   "name": "anki_sync",
+   "description": "Synchronize the collection with the authenticated remote server.\n\n        Media sync runs in the background and is not waited on past a short bound. Check\n        `media_sync.state` in the result: `in_progress` means it is still running (call\n        `anki_status` to follow it), `completed` means it finished, `failed` carries an error code.\n        ",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "sync_media": {
+      "default": true,
+      "title": "Sync Media",
+      "type": "boolean"
+     }
+    },
+    "title": "syncArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "additionalProperties": true,
+    "title": "syncDictOutput",
+    "type": "object"
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false
+   },
+   "_meta": {
+    "anki-mcp/sync": "incremental"
+   }
+  },
+  {
+   "name": "anki_note_types_change_preview",
+   "description": "Preview an exact proposed schema mutation and issue a maintenance token.",
+   "inputSchema": {
+    "$defs": {
+     "NoteTypeFieldMappingInput": {
+      "additionalProperties": false,
+      "properties": {
+       "name": {
+        "maxLength": 512,
+        "minLength": 1,
+        "title": "Name",
+        "type": "string"
+       },
+       "source_ordinal": {
+        "anyOf": [
+         {
+          "minimum": 0,
+          "type": "integer"
+         },
+         {
+          "type": "null"
+         }
         ],
-        "title": "add_notesArguments",
-        "type": "object"
+        "default": null,
+        "title": "Source Ordinal"
+       }
       },
-      "outputSchema": {
-        "additionalProperties": true,
-        "title": "add_notesDictOutput",
-        "type": "object"
+      "required": [
+       "name"
+      ],
+      "title": "NoteTypeFieldMappingInput",
+      "type": "object"
+     },
+     "NoteTypeTemplateInput": {
+      "additionalProperties": false,
+      "properties": {
+       "name": {
+        "maxLength": 512,
+        "minLength": 1,
+        "title": "Name",
+        "type": "string"
+       },
+       "question_format": {
+        "maxLength": 262144,
+        "title": "Question Format",
+        "type": "string"
+       },
+       "answer_format": {
+        "maxLength": 262144,
+        "title": "Answer Format",
+        "type": "string"
+       }
       },
-      "annotations": {
-        "title": "Add Notes",
-        "readOnlyHint": false,
-        "destructiveHint": false,
-        "openWorldHint": false
-      }
-    },
-    {
-      "name": "card_reposition",
-      "title": "Reposition New Cards",
-      "description": "Reposition new cards in the new-card queue (set learning order). Only new cards (queue=0) are affected; other cards are silently skipped. Returns repositioned count.",
-      "inputSchema": {
-        "properties": {
-          "card_ids": {
-            "description": "Card IDs to reposition",
-            "items": {
-              "type": "integer"
-            },
-            "title": "Card Ids",
-            "type": "array"
-          },
-          "starting_from": {
-            "default": 0,
-            "description": "Starting position (0-based)",
-            "title": "Starting From",
-            "type": "integer"
-          },
-          "step_size": {
-            "default": 1,
-            "description": "Increment between cards",
-            "title": "Step Size",
-            "type": "integer"
-          },
-          "randomize": {
-            "default": false,
-            "description": "Shuffle before assigning positions",
-            "title": "Randomize",
-            "type": "boolean"
-          },
-          "shift_existing": {
-            "default": false,
-            "description": "Push other cards forward",
-            "title": "Shift Existing",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "card_ids"
+      "required": [
+       "name",
+       "question_format",
+       "answer_format"
+      ],
+      "title": "NoteTypeTemplateInput",
+      "type": "object"
+     },
+     "NoteTypeTemplateMappingInput": {
+      "additionalProperties": false,
+      "properties": {
+       "name": {
+        "maxLength": 512,
+        "minLength": 1,
+        "title": "Name",
+        "type": "string"
+       },
+       "question_format": {
+        "maxLength": 262144,
+        "title": "Question Format",
+        "type": "string"
+       },
+       "answer_format": {
+        "maxLength": 262144,
+        "title": "Answer Format",
+        "type": "string"
+       },
+       "source_ordinal": {
+        "anyOf": [
+         {
+          "minimum": 0,
+          "type": "integer"
+         },
+         {
+          "type": "null"
+         }
         ],
-        "title": "card_repositionArguments",
-        "type": "object"
+        "default": null,
+        "title": "Source Ordinal"
+       }
       },
-      "outputSchema": {
-        "additionalProperties": true,
-        "title": "card_repositionDictOutput",
-        "type": "object"
-      },
-      "annotations": {
-        "title": "Reposition New Cards",
-        "readOnlyHint": false,
-        "destructiveHint": true,
-        "openWorldHint": false
-      }
+      "required": [
+       "name",
+       "question_format",
+       "answer_format"
+      ],
+      "title": "NoteTypeTemplateMappingInput",
+      "type": "object"
+     }
     },
-    {
-      "name": "create_deck",
-      "title": "Create Deck",
-      "description": "Create a new empty Anki deck. Supports parent::child structure (e.g., \"Japanese::Tokyo\" creates parent deck \"Japanese\" and child deck \"Tokyo\"). Maximum 2 levels of nesting allowed. Will not overwrite existing decks. Creates the deck only; it adds no notes or cards. Returns deckId and created flag (false if deck already existed).",
-      "inputSchema": {
-        "properties": {
-          "deck_name": {
-            "description": "Deck name, optionally \"Parent::Child\" (max 2 levels)",
-            "title": "Deck Name",
-            "type": "string"
-          }
+    "additionalProperties": false,
+    "properties": {
+     "operation": {
+      "enum": [
+       "create",
+       "update",
+       "fields_update",
+       "templates_update"
+      ],
+      "title": "Operation",
+      "type": "string"
+     },
+     "note_type_id": {
+      "anyOf": [
+       {
+        "exclusiveMinimum": 0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Note Type Id",
+      "minimum": 1
+     },
+     "name": {
+      "anyOf": [
+       {
+        "maxLength": 512,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Name"
+     },
+     "fields": {
+      "anyOf": [
+       {
+        "items": {
+         "maxLength": 512,
+         "minLength": 1,
+         "type": "string"
         },
-        "required": [
-          "deck_name"
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Fields"
+     },
+     "templates": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/$defs/NoteTypeTemplateInput"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Templates"
+     },
+     "css": {
+      "anyOf": [
+       {
+        "maxLength": 262144,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Css"
+     },
+     "field_mappings": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/$defs/NoteTypeFieldMappingInput"
+        },
+        "maxItems": 1000,
+        "minItems": 1,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Field Mappings"
+     },
+     "template_mappings": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/$defs/NoteTypeTemplateMappingInput"
+        },
+        "maxItems": 1000,
+        "minItems": 1,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Template Mappings"
+     },
+     "kind": {
+      "anyOf": [
+       {
+        "enum": [
+         "standard",
+         "cloze"
         ],
-        "title": "create_deckArguments",
-        "type": "object"
-      },
-      "outputSchema": {
-        "additionalProperties": true,
-        "title": "create_deckDictOutput",
-        "type": "object"
-      },
-      "annotations": {
-        "title": "Create Deck",
-        "readOnlyHint": false,
-        "destructiveHint": false,
-        "idempotentHint": true,
-        "openWorldHint": false
-      }
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Kind"
+     }
     },
-    {
-      "name": "create_model",
-      "title": "Create Note Type",
-      "description": "Create a new note type (model) in Anki with custom fields, card templates, and styling. Useful for creating specialized models like RTL (Right-to-Left) language models for Hebrew, Arabic, etc. Each model defines the structure of notes and how cards are generated from them. Returns model_id, fields list, template_count, and any template warnings.\n\nThe result carries \"will_force_full_sync\": collection state read AFTER the write, reporting whether the NEXT sync will be a one-way full sync that overwrites the collection on AnkiWeb and other devices with this one. It does NOT mean this call caused it -- the flag is collection-wide and sticky, so once any earlier operation marked the schema modified it stays true until a full sync clears it. Creating a note type does not itself modify the schema, so this is typically false unless the collection was already dirty.",
-      "inputSchema": {
-        "properties": {
-          "model_name": {
-            "description": "Name for the new note type; must not already exist",
-            "title": "Model Name",
-            "type": "string"
-          },
-          "in_order_fields": {
-            "description": "Field names in order",
-            "items": {
-              "type": "string"
-            },
-            "title": "In Order Fields",
-            "type": "array"
-          },
-          "card_templates": {
-            "description": "Card templates, each a dict with 'Name', 'Front', and 'Back' keys",
-            "items": {
-              "additionalProperties": {
-                "type": "string"
-              },
-              "type": "object"
-            },
-            "title": "Card Templates",
-            "type": "array"
-          },
-          "css": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Stylesheet applied to cards of this model",
-            "title": "Css"
-          },
-          "is_cloze": {
-            "default": false,
-            "description": "Whether this is a cloze-deletion note type",
-            "title": "Is Cloze",
-            "type": "boolean"
-          }
+    "required": [
+     "operation"
+    ],
+    "title": "note_types_change_previewArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "additionalProperties": true,
+    "title": "note_types_change_previewDictOutput",
+    "type": "object"
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true
+   },
+   "_meta": {
+    "anki-mcp/sync": "none"
+   }
+  },
+  {
+   "name": "anki_note_types_update",
+   "description": "Change a note type's name, fields, templates, or CSS after guarded approval.\n\n        Omitted values are left unchanged.\n        ",
+   "inputSchema": {
+    "$defs": {
+     "NoteTypeTemplateInput": {
+      "additionalProperties": false,
+      "properties": {
+       "name": {
+        "maxLength": 512,
+        "minLength": 1,
+        "title": "Name",
+        "type": "string"
+       },
+       "question_format": {
+        "maxLength": 262144,
+        "title": "Question Format",
+        "type": "string"
+       },
+       "answer_format": {
+        "maxLength": 262144,
+        "title": "Answer Format",
+        "type": "string"
+       }
+      },
+      "required": [
+       "name",
+       "question_format",
+       "answer_format"
+      ],
+      "title": "NoteTypeTemplateInput",
+      "type": "object"
+     }
+    },
+    "additionalProperties": false,
+    "properties": {
+     "note_type_id": {
+      "exclusiveMinimum": 0,
+      "title": "Note Type Id",
+      "type": "integer",
+      "minimum": 1
+     },
+     "confirmation_token": {
+      "maxLength": 256,
+      "minLength": 1,
+      "title": "Confirmation Token",
+      "type": "string"
+     },
+     "name": {
+      "anyOf": [
+       {
+        "maxLength": 512,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Name"
+     },
+     "fields": {
+      "anyOf": [
+       {
+        "items": {
+         "maxLength": 512,
+         "minLength": 1,
+         "type": "string"
         },
-        "required": [
-          "model_name",
-          "in_order_fields",
-          "card_templates"
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Fields"
+     },
+     "templates": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/$defs/NoteTypeTemplateInput"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Templates"
+     },
+     "css": {
+      "anyOf": [
+       {
+        "maxLength": 262144,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Css"
+     },
+     "idempotency_key": {
+      "anyOf": [
+       {
+        "maxLength": 128,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Idempotency Key"
+     }
+    },
+    "required": [
+     "note_type_id",
+     "confirmation_token"
+    ],
+    "title": "note_types_updateArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "additionalProperties": true,
+    "title": "note_types_updateDictOutput",
+    "type": "object"
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": false
+   },
+   "_meta": {
+    "anki-mcp/sync": "incremental"
+   }
+  },
+  {
+   "name": "anki_note_types_create",
+   "description": "Create a standard or cloze note type after preview, backup, and full-sync gating.",
+   "inputSchema": {
+    "$defs": {
+     "NoteTypeTemplateInput": {
+      "additionalProperties": false,
+      "properties": {
+       "name": {
+        "maxLength": 512,
+        "minLength": 1,
+        "title": "Name",
+        "type": "string"
+       },
+       "question_format": {
+        "maxLength": 262144,
+        "title": "Question Format",
+        "type": "string"
+       },
+       "answer_format": {
+        "maxLength": 262144,
+        "title": "Answer Format",
+        "type": "string"
+       }
+      },
+      "required": [
+       "name",
+       "question_format",
+       "answer_format"
+      ],
+      "title": "NoteTypeTemplateInput",
+      "type": "object"
+     }
+    },
+    "additionalProperties": false,
+    "properties": {
+     "name": {
+      "maxLength": 512,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     },
+     "fields": {
+      "items": {
+       "maxLength": 512,
+       "minLength": 1,
+       "type": "string"
+      },
+      "title": "Fields",
+      "type": "array"
+     },
+     "templates": {
+      "items": {
+       "$ref": "#/$defs/NoteTypeTemplateInput"
+      },
+      "title": "Templates",
+      "type": "array"
+     },
+     "confirmation_token": {
+      "maxLength": 256,
+      "minLength": 1,
+      "title": "Confirmation Token",
+      "type": "string"
+     },
+     "css": {
+      "default": "",
+      "maxLength": 262144,
+      "title": "Css",
+      "type": "string"
+     },
+     "kind": {
+      "default": "standard",
+      "enum": [
+       "standard",
+       "cloze"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "idempotency_key": {
+      "anyOf": [
+       {
+        "maxLength": 128,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Idempotency Key"
+     }
+    },
+    "required": [
+     "name",
+     "fields",
+     "templates",
+     "confirmation_token"
+    ],
+    "title": "note_types_createArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "additionalProperties": true,
+    "title": "note_types_createDictOutput",
+    "type": "object"
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false
+   },
+   "_meta": {
+    "anki-mcp/sync": "incremental"
+   }
+  },
+  {
+   "name": "anki_note_type_fields_update",
+   "description": "Change fields after guarded full-sync maintenance approval.",
+   "inputSchema": {
+    "$defs": {
+     "NoteTypeFieldMappingInput": {
+      "additionalProperties": false,
+      "properties": {
+       "name": {
+        "maxLength": 512,
+        "minLength": 1,
+        "title": "Name",
+        "type": "string"
+       },
+       "source_ordinal": {
+        "anyOf": [
+         {
+          "minimum": 0,
+          "type": "integer"
+         },
+         {
+          "type": "null"
+         }
         ],
-        "title": "create_modelArguments",
-        "type": "object"
+        "default": null,
+        "title": "Source Ordinal"
+       }
       },
-      "outputSchema": {
-        "additionalProperties": true,
-        "title": "create_modelDictOutput",
-        "type": "object"
-      },
-      "annotations": {
-        "title": "Create Note Type",
-        "readOnlyHint": false,
-        "destructiveHint": false,
-        "openWorldHint": false
-      }
+      "required": [
+       "name"
+      ],
+      "title": "NoteTypeFieldMappingInput",
+      "type": "object"
+     }
     },
-    {
-      "name": "find_notes",
-      "title": "Find Notes",
-      "description": "Search for notes using Anki query syntax. Returns an array of note IDs matching the query. Supports pagination with limit/offset parameters. Maximum limit is 500 per request. Examples: \"deck:Spanish\", \"tag:verb\", \"is:due\", \"front:hello\", \"added:1\" (cards added today), \"prop:due<=2\" (cards due within 2 days), \"flag:1\" (red flag), \"is:suspended\". Set include_first_field=true to also get a 'noteLabels' array of {noteId, firstField} entries (first field excerpted at 250 chars, with truncated/fullLength markers) - one call to find AND label results instead of find_notes followed by notes_info. The labels identify notes; read full content with notes_info before editing. Pass 'noteIds' (not 'noteLabels') to any tool that wants note IDs.",
-      "inputSchema": {
-        "properties": {
-          "query": {
-            "description": "Anki search query, e.g. \"deck:Spanish\" or \"is:due\"",
-            "title": "Query",
-            "type": "string"
-          },
-          "limit": {
-            "default": 100,
-            "description": "Maximum note IDs to return (max 500)",
-            "title": "Limit",
-            "type": "integer"
-          },
-          "offset": {
-            "default": 0,
-            "description": "Results to skip, for pagination",
-            "title": "Offset",
-            "type": "integer"
-          },
-          "include_first_field": {
-            "default": false,
-            "description": "Also return each note's excerpted first field",
-            "title": "Include First Field",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "query"
+    "additionalProperties": false,
+    "properties": {
+     "note_type_id": {
+      "exclusiveMinimum": 0,
+      "title": "Note Type Id",
+      "type": "integer",
+      "minimum": 1
+     },
+     "mappings": {
+      "items": {
+       "$ref": "#/$defs/NoteTypeFieldMappingInput"
+      },
+      "maxItems": 1000,
+      "minItems": 1,
+      "title": "Mappings",
+      "type": "array"
+     },
+     "confirmation_token": {
+      "maxLength": 256,
+      "minLength": 1,
+      "title": "Confirmation Token",
+      "type": "string"
+     },
+     "idempotency_key": {
+      "anyOf": [
+       {
+        "maxLength": 128,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Idempotency Key"
+     }
+    },
+    "required": [
+     "note_type_id",
+     "mappings",
+     "confirmation_token"
+    ],
+    "title": "note_type_fields_updateArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "additionalProperties": true,
+    "title": "note_type_fields_updateDictOutput",
+    "type": "object"
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": false
+   },
+   "_meta": {
+    "anki-mcp/sync": "conditional"
+   }
+  },
+  {
+   "name": "anki_templates_update",
+   "description": "Change templates after guarded full-sync maintenance approval.",
+   "inputSchema": {
+    "$defs": {
+     "NoteTypeTemplateMappingInput": {
+      "additionalProperties": false,
+      "properties": {
+       "name": {
+        "maxLength": 512,
+        "minLength": 1,
+        "title": "Name",
+        "type": "string"
+       },
+       "question_format": {
+        "maxLength": 262144,
+        "title": "Question Format",
+        "type": "string"
+       },
+       "answer_format": {
+        "maxLength": 262144,
+        "title": "Answer Format",
+        "type": "string"
+       },
+       "source_ordinal": {
+        "anyOf": [
+         {
+          "minimum": 0,
+          "type": "integer"
+         },
+         {
+          "type": "null"
+         }
         ],
-        "title": "find_notesArguments",
-        "type": "object"
+        "default": null,
+        "title": "Source Ordinal"
+       }
       },
-      "outputSchema": {
-        "additionalProperties": true,
-        "title": "find_notesDictOutput",
-        "type": "object"
-      },
-      "annotations": {
-        "title": "Find Notes",
-        "readOnlyHint": true,
-        "destructiveHint": false,
-        "openWorldHint": false
-      }
+      "required": [
+       "name",
+       "question_format",
+       "answer_format"
+      ],
+      "title": "NoteTypeTemplateMappingInput",
+      "type": "object"
+     }
     },
-    {
-      "name": "get_deck_description",
-      "title": "Get Deck Description",
-      "description": "Read a deck's own stored description and Markdown setting. The description can document the deck's purpose and card-authoring conventions. Returns deck_id, name, description and is_markdown, with the original text and formatting preserved. An unset description is an empty string. Unknown and filtered decks return an error; parent descriptions are not inherited.",
-      "inputSchema": {
-        "properties": {
-          "deck_name": {
-            "description": "Deck name, including any \"Parent::Child\" path",
-            "title": "Deck Name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "deck_name"
-        ],
-        "title": "get_deck_descriptionArguments",
-        "type": "object"
+    "additionalProperties": false,
+    "properties": {
+     "note_type_id": {
+      "exclusiveMinimum": 0,
+      "title": "Note Type Id",
+      "type": "integer",
+      "minimum": 1
+     },
+     "mappings": {
+      "items": {
+       "$ref": "#/$defs/NoteTypeTemplateMappingInput"
       },
-      "outputSchema": {
-        "additionalProperties": true,
-        "title": "get_deck_descriptionDictOutput",
-        "type": "object"
-      },
-      "annotations": {
-        "title": "Get Deck Description",
-        "readOnlyHint": true,
-        "destructiveHint": false,
-        "openWorldHint": false
-      }
+      "maxItems": 1000,
+      "minItems": 1,
+      "title": "Mappings",
+      "type": "array"
+     },
+     "confirmation_token": {
+      "maxLength": 256,
+      "minLength": 1,
+      "title": "Confirmation Token",
+      "type": "string"
+     },
+     "idempotency_key": {
+      "anyOf": [
+       {
+        "maxLength": 128,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Idempotency Key"
+     }
     },
-    {
-      "name": "list_decks",
-      "title": "List Decks",
-      "description": "List all available Anki decks, optionally with statistics. Counts reflect the local collection at call time; this call does not sync with AnkiWeb. Returns deck objects with deck_id, name, and is_filtered. With include_stats=true, adds per-deck card counts (new, learn, review, total).",
-      "inputSchema": {
-        "properties": {
-          "include_stats": {
-            "default": false,
-            "description": "Add per-deck card counts (new, learn, review, total)",
-            "title": "Include Stats",
-            "type": "boolean"
-          }
-        },
-        "title": "list_decksArguments",
-        "type": "object"
-      },
-      "outputSchema": {
-        "additionalProperties": true,
-        "title": "list_decksDictOutput",
-        "type": "object"
-      },
-      "annotations": {
-        "title": "List Decks",
-        "readOnlyHint": true,
-        "destructiveHint": false,
-        "openWorldHint": false
-      }
+    "required": [
+     "note_type_id",
+     "mappings",
+     "confirmation_token"
+    ],
+    "title": "templates_updateArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "additionalProperties": true,
+    "title": "templates_updateDictOutput",
+    "type": "object"
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": false
+   },
+   "_meta": {
+    "anki-mcp/sync": "conditional"
+   }
+  },
+  {
+   "name": "anki_media_store",
+   "description": "Create or replace one bounded media file from base64 content or an HTTPS URL.\n\nPass exactly one of content_base64 and url. Prefer url: the server downloads it, so the file never passes through the client. Allowed url hosts: cdn.jsdelivr.net, fonts.gstatic.com, raw.githubusercontent.com, unpkg.com, upload.wikimedia.org. On cdn.jsdelivr.net and unpkg.com name an exact version (pkg@1.2.3); on raw.githubusercontent.com and jsdelivr /gh/ name a full commit hash. A url store's filename must end in one of: aac, avif, bmp, flac, gif, ico, jpeg, jpg, m4a, m4v, mkv, mov, mp3, mp4, oga, ogg, ogv, opus, otf, png, svg, tif, tiff, ttf, wav, webm, webp, woff, woff2.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "filename": {
+      "maxLength": 255,
+      "minLength": 1,
+      "title": "Filename",
+      "type": "string"
+     },
+     "content_base64": {
+      "anyOf": [
+       {
+        "maxLength": 22369624,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Content Base64"
+     },
+     "url": {
+      "anyOf": [
+       {
+        "maxLength": 2048,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Url"
+     },
+     "idempotency_key": {
+      "anyOf": [
+       {
+        "maxLength": 128,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Idempotency Key"
+     }
     },
-    {
-      "name": "model_field_add",
-      "title": "Add Note Type Field",
-      "description": "Add a new field to a note type, optionally at a 0-based index (default: appended at the end). This changes the note type schema, which forces a one-way full sync on the next sync -- it overwrites the collection on AnkiWeb and your other devices. The result carries \"will_force_full_sync\": collection state read AFTER the write, reporting whether the NEXT sync will be a one-way full sync that overwrites the collection on AnkiWeb and other devices with this one. It does NOT mean this call caused it -- the flag is collection-wide and sticky, so once any earlier operation marked the schema modified it stays true until a full sync clears it. This tool therefore always reports true.",
-      "inputSchema": {
-        "properties": {
-          "model_name": {
-            "description": "Name of the note type (model) to modify",
-            "title": "Model Name",
-            "type": "string"
-          },
-          "field_name": {
-            "description": "Name of the new field to add",
-            "title": "Field Name",
-            "type": "string"
-          },
-          "index": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "0-based position for the new field (0..field_count, inclusive). Omit to append at the end.",
-            "title": "Index"
-          }
-        },
-        "required": [
-          "model_name",
-          "field_name"
-        ],
-        "title": "model_field_addArguments",
-        "type": "object"
-      },
-      "outputSchema": {
-        "additionalProperties": true,
-        "title": "model_field_addDictOutput",
-        "type": "object"
-      },
-      "annotations": {
-        "title": "Add Note Type Field",
-        "readOnlyHint": false,
-        "destructiveHint": true,
-        "idempotentHint": true,
-        "openWorldHint": false
-      }
+    "required": [
+     "filename"
+    ],
+    "title": "media_storeArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "additionalProperties": true,
+    "title": "media_storeDictOutput",
+    "type": "object"
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false
+   },
+   "_meta": {
+    "anki-mcp/sync": "incremental"
+   }
+  },
+  {
+   "name": "anki_status",
+   "description": "Return actionable local collection, authentication, sync, and recovery status.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {},
+    "title": "statusArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "additionalProperties": true,
+    "title": "statusDictOutput",
+    "type": "object"
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true
+   },
+   "_meta": {
+    "anki-mcp/sync": "none"
+   }
+  },
+  {
+   "name": "anki_media_get",
+   "description": "Read one bounded media file as base64 by safe filename.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "filename": {
+      "maxLength": 255,
+      "minLength": 1,
+      "title": "Filename",
+      "type": "string"
+     },
+     "sync_before": {
+      "default": false,
+      "title": "Sync Before",
+      "type": "boolean"
+     }
     },
-    {
-      "name": "model_field_names",
-      "title": "Note Type Field Names",
-      "description": "Get the field names and descriptions for a specific note type (model). Use this to know what fields are required when creating notes of this type. Returns both field_names (list of strings) and fields (list of objects with name and description).",
-      "inputSchema": {
-        "properties": {
-          "model_name": {
-            "description": "Note type to inspect",
-            "title": "Model Name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "model_name"
-        ],
-        "title": "model_field_namesArguments",
-        "type": "object"
-      },
-      "outputSchema": {
-        "additionalProperties": true,
-        "title": "model_field_namesDictOutput",
-        "type": "object"
-      },
-      "annotations": {
-        "title": "Note Type Field Names",
-        "readOnlyHint": true,
-        "destructiveHint": false,
-        "openWorldHint": false
-      }
-    },
-    {
-      "name": "model_field_rename",
-      "title": "Rename Note Type Field",
-      "description": "Rename a field of a note type, keeping its content. Anki rewrites references to the field in the card templates to the new name. Renaming does not itself modify the schema. The result carries \"will_force_full_sync\": collection state read AFTER the write, reporting whether the NEXT sync will be a one-way full sync that overwrites the collection on AnkiWeb and other devices with this one. It does NOT mean this call caused it -- the flag is collection-wide and sticky, so once any earlier operation marked the schema modified it stays true until a full sync clears it. This tool reports true only if the collection was already dirty.",
-      "inputSchema": {
-        "properties": {
-          "model_name": {
-            "description": "Name of the note type (model) to modify",
-            "title": "Model Name",
-            "type": "string"
-          },
-          "field_name": {
-            "description": "Current name of the field to rename",
-            "title": "Field Name",
-            "type": "string"
-          },
-          "new_name": {
-            "description": "New name for the field",
-            "title": "New Name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "model_name",
-          "field_name",
-          "new_name"
-        ],
-        "title": "model_field_renameArguments",
-        "type": "object"
-      },
-      "outputSchema": {
-        "additionalProperties": true,
-        "title": "model_field_renameDictOutput",
-        "type": "object"
-      },
-      "annotations": {
-        "title": "Rename Note Type Field",
-        "readOnlyHint": false,
-        "destructiveHint": true,
-        "idempotentHint": true,
-        "openWorldHint": false
-      }
-    },
-    {
-      "name": "model_field_reposition",
-      "title": "Reposition Note Type Field",
-      "description": "Move an existing field of a note type to a new 0-based position. This changes the note type schema, which forces a one-way full sync on the next sync -- it overwrites the collection on AnkiWeb and your other devices. The result carries \"will_force_full_sync\": collection state read AFTER the write, reporting whether the NEXT sync will be a one-way full sync that overwrites the collection on AnkiWeb and other devices with this one. It does NOT mean this call caused it -- the flag is collection-wide and sticky, so once any earlier operation marked the schema modified it stays true until a full sync clears it. This tool therefore always reports true.",
-      "inputSchema": {
-        "properties": {
-          "model_name": {
-            "description": "Name of the note type (model) to modify",
-            "title": "Model Name",
-            "type": "string"
-          },
-          "field_name": {
-            "description": "Name of the field to move",
-            "title": "Field Name",
-            "type": "string"
-          },
-          "index": {
-            "description": "0-based target position for the field (0..field_count-1)",
-            "title": "Index",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "model_name",
-          "field_name",
-          "index"
-        ],
-        "title": "model_field_repositionArguments",
-        "type": "object"
-      },
-      "outputSchema": {
-        "additionalProperties": true,
-        "title": "model_field_repositionDictOutput",
-        "type": "object"
-      },
-      "annotations": {
-        "title": "Reposition Note Type Field",
-        "readOnlyHint": false,
-        "destructiveHint": true,
-        "idempotentHint": true,
-        "openWorldHint": false
-      }
-    },
-    {
-      "name": "model_names",
-      "title": "Note Type Names",
-      "description": "Get a list of all available note type (model) names in Anki. Use this to see what note types are available before creating notes. Returns modelNames list and commonTypes shortcuts (basic, basicReversed, cloze).",
-      "inputSchema": {
-        "properties": {},
-        "title": "model_namesArguments",
-        "type": "object"
-      },
-      "outputSchema": {
-        "additionalProperties": true,
-        "title": "model_namesDictOutput",
-        "type": "object"
-      },
-      "annotations": {
-        "title": "Note Type Names",
-        "readOnlyHint": true,
-        "destructiveHint": false,
-        "openWorldHint": false
-      }
-    },
-    {
-      "name": "model_styling",
-      "title": "Note Type Styling",
-      "description": "Get the CSS styling for a specific note type (model). This CSS is used when rendering cards of this type. Set include_latex=true to additionally return the model's LaTeX preamble ('latex_pre', 'latex_post', 'latex_svg') -- the header/footer wrapped around [latex] and [$]...[/$] blocks when rendering them. Only ask for it when diagnosing or fixing LaTeX/TikZ rendering; it is omitted by default.",
-      "inputSchema": {
-        "properties": {
-          "model_name": {
-            "description": "Note type to inspect",
-            "title": "Model Name",
-            "type": "string"
-          },
-          "include_latex": {
-            "default": false,
-            "description": "Also return latex_pre/latex_post/latex_svg",
-            "title": "Include Latex",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "model_name"
-        ],
-        "title": "model_stylingArguments",
-        "type": "object"
-      },
-      "outputSchema": {
-        "additionalProperties": true,
-        "title": "model_stylingDictOutput",
-        "type": "object"
-      },
-      "annotations": {
-        "title": "Note Type Styling",
-        "readOnlyHint": true,
-        "destructiveHint": false,
-        "openWorldHint": false
-      }
-    },
-    {
-      "name": "model_templates",
-      "title": "Note Type Templates",
-      "description": "Get the card template HTML (Front and Back) for each card type in a note type (model). Returns the raw HTML templates used to render cards during review and editing.",
-      "inputSchema": {
-        "properties": {
-          "model_name": {
-            "description": "Note type to inspect",
-            "title": "Model Name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "model_name"
-        ],
-        "title": "model_templatesArguments",
-        "type": "object"
-      },
-      "outputSchema": {
-        "additionalProperties": true,
-        "title": "model_templatesDictOutput",
-        "type": "object"
-      },
-      "annotations": {
-        "title": "Note Type Templates",
-        "readOnlyHint": true,
-        "destructiveHint": false,
-        "openWorldHint": false
-      }
-    },
-    {
-      "name": "notes_info",
-      "title": "Note Details",
-      "description": "Get detailed information about specific notes including all fields, tags, model info, and CSS styling. Use this after find_notes to get complete note data. Includes CSS for proper rendering awareness. Use include_fields to return only specific fields, or exclude_fields to omit fields - useful for reducing response size in bulk queries. If both are provided, include_fields takes priority. Use excerpt_chars (>= 1) to cap every returned field value at that many characters; each field then also carries truncated (bool) and fullLength (original character count). Excerpts exist to IDENTIFY notes cheaply, NOT to search their content - content search belongs in find_notes queries, which run server-side over full content. A truncated value is not a safe basis for an edit: writing it back stores the cut-off value. The full value comes from a call without excerpt_chars.",
-      "inputSchema": {
-        "properties": {
-          "notes": {
-            "description": "Note IDs to fetch",
-            "items": {
-              "type": "integer"
-            },
-            "title": "Notes",
-            "type": "array"
-          },
-          "include_fields": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Return only these fields (takes priority over exclude_fields)",
-            "title": "Include Fields"
-          },
-          "exclude_fields": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Omit these fields from the response",
-            "title": "Exclude Fields"
-          },
-          "excerpt_chars": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Truncate each field value to this many characters",
-            "title": "Excerpt Chars"
-          }
-        },
-        "required": [
-          "notes"
-        ],
-        "title": "notes_infoArguments",
-        "type": "object"
-      },
-      "outputSchema": {
-        "additionalProperties": true,
-        "title": "notes_infoDictOutput",
-        "type": "object"
-      },
-      "annotations": {
-        "title": "Note Details",
-        "readOnlyHint": true,
-        "destructiveHint": false,
-        "openWorldHint": false
-      }
-    },
-    {
-      "name": "store_media_file",
-      "title": "Store Media File",
-      "description": "Store a media file to Anki's collection.media folder. Accepts files via base64 data, local file path, or URL. Use this to add images, audio, or other media files that can be referenced in note fields. Returns the stored filename and full path. See https://docs.ankiweb.net/media.html for how Anki stores and references media. URL fetches to private-network addresses are blocked unless the host is listed in the media_allowed_hosts config.",
-      "inputSchema": {
-        "properties": {
-          "filename": {
-            "description": "Filename to store the media under",
-            "title": "Filename",
-            "type": "string"
-          },
-          "data": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Base64-encoded file content; mutually exclusive with path/url",
-            "title": "Data"
-          },
-          "path": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Local file path to read from; mutually exclusive with data/url",
-            "title": "Path"
-          },
-          "url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "URL to download the file from; mutually exclusive with data/path",
-            "title": "Url"
-          }
-        },
-        "required": [
-          "filename"
-        ],
-        "title": "store_media_fileArguments",
-        "type": "object"
-      },
-      "outputSchema": {
-        "additionalProperties": true,
-        "title": "store_media_fileDictOutput",
-        "type": "object"
-      },
-      "annotations": {
-        "title": "Store Media File",
-        "readOnlyHint": false,
-        "destructiveHint": false,
-        "openWorldHint": true
-      }
-    },
-    {
-      "name": "sync",
-      "title": "Sync with AnkiWeb",
-      "description": "Synchronize the local Anki collection with AnkiWeb. This is an ASYNCHRONOUS job: one tool, three call shapes, driven by which arguments you pass.\n\nTHE THREE CALL SHAPES:\n  1. sync()                     -> start a sync\n  2. sync(job_id=\"...\")         -> check that sync's progress/result\n  3. sync(job_id=\"...\", resolve=\"upload\"|\"download\"|\"cancel\") -> resolve a conflict\n\nSTEP 1 -- START. Call sync with NO arguments. You get back {job_id, status:'running'}. The sync is NOT finished yet -- 'running' only means it has begun. Keep the job_id.\n\nSTEP 2 -- POLL until done. Call sync AGAIN passing ONLY that job_id (sync(job_id=\"...\")). This returns the job's status snapshot. One poll is usually not enough -- the sync is finished only once status becomes one of the FOUR terminal values: 'success', 'error', 'conflict', or 'cancelled'. While status is still 'running', wait briefly and poll again.\n\nSTEP 3 -- HANDLE the terminal status:\n  * 'success'   -> done, the collection is in sync. Nothing more to do.\n  * 'conflict'  -> a one-way full sync is required. Look at the snapshot's legal_directions and call sync with the job_id AND resolve set to one of them: resolve='upload' pushes LOCAL -> AnkiWeb (your computer wins), resolve='download' pulls AnkiWeb -> LOCAL (the server wins). WARNING: the wrong direction PERMANENTLY DISCARDS the data on the losing side. Only pass a direction that appears in legal_directions. If you are unsure which side is correct, call sync with the job_id and resolve='cancel' to abandon safely -- nothing is transferred, the collection is left untouched, and a fresh sync() can be started later. After resolve='upload'/'download' you get a new {status:'running'} -- go back to STEP 2 and poll again.\n  * 'error'     -> inspect error.code. error.code=='auth_failed' means the AnkiWeb login expired or failed and the USER must re-authenticate (in Anki: Tools > Preferences, or the Sync button) before a new sync will work. error.hint (when present) is a human-readable next step.\n  * 'cancelled' -> a conflict was abandoned; nothing was transferred.\n\nGUARDRAILS: resolve REQUIRES a job_id (calling sync with resolve but no job_id is an error -- resolve needs a job to act on). An unknown or expired job_id returns a not_found error.\n\nSNAPSHOT FIELDS returned by sync(job_id): status (running|conflict|success|error|cancelled), phase (checking|full_transfer|media|done), legal_directions (the resolve options, only when status=='conflict'), required (only when status=='conflict': the ChangesRequired name that forced the full sync; null otherwise), result (on success), error ({code, message, category, hint} on error), job_id, started_at, finished_at.\n\nRESULT FIELDS (on status=='success'): result.outcome is the backend's post-sync state -- 'NO_CHANGES' (nothing to transfer) or 'NORMAL_SYNC' (changes were transferred); either way the sync is COMPLETE and nothing further is required. It is distinct from the top-level 'required' field, which is only populated for conflicts (null otherwise). On the resolve path result carries resolved:true instead of outcome. result.media_error is null when media synced fine, or an error payload when media failed -- media is best-effort and never fails the collection sync itself.\n\nSCOPE: this is the only tool that talks to AnkiWeb. No other tool syncs on its own; the other tools read and write the local collection without contacting AnkiWeb. Running it at the start and end of a session keeps other devices' reviews and local changes in step.",
-      "inputSchema": {
-        "properties": {
-          "job_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Job to poll or resolve; omit to start a new sync",
-            "title": "Job Id"
-          },
-          "resolve": {
-            "anyOf": [
-              {
-                "enum": [
-                  "upload",
-                  "download",
-                  "cancel"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Direction to resolve a full-sync conflict; requires job_id",
-            "title": "Resolve"
-          }
-        },
-        "title": "syncArguments",
-        "type": "object"
-      },
-      "outputSchema": {
-        "additionalProperties": true,
-        "title": "syncDictOutput",
-        "type": "object"
-      },
-      "annotations": {
-        "title": "Sync with AnkiWeb",
-        "readOnlyHint": false,
-        "destructiveHint": true,
-        "openWorldHint": true
-      }
-    },
-    {
-      "name": "tag_add",
-      "title": "Add Tags",
-      "description": "Add tags to notes by note ID. tags is a space-separated list of tag names (e.g. 'vocab grammar'). Returns added_count.",
-      "inputSchema": {
-        "properties": {
-          "note_ids": {
-            "description": "Note IDs to add tags to",
-            "items": {
-              "type": "integer"
-            },
-            "title": "Note Ids",
-            "type": "array"
-          },
-          "tags": {
-            "description": "Space-separated tag names to add (e.g., 'vocab grammar')",
-            "title": "Tags",
-            "type": "string"
-          }
-        },
-        "required": [
-          "note_ids",
-          "tags"
-        ],
-        "title": "tag_addArguments",
-        "type": "object"
-      },
-      "outputSchema": {
-        "additionalProperties": true,
-        "title": "tag_addDictOutput",
-        "type": "object"
-      },
-      "annotations": {
-        "title": "Add Tags",
-        "readOnlyHint": false,
-        "destructiveHint": false,
-        "idempotentHint": true,
-        "openWorldHint": false
-      }
-    },
-    {
-      "name": "update_deck_description",
-      "title": "Update Deck Description",
-      "description": "Replace a deck's entire description and optionally change its Markdown setting. An empty description clears it. Text is stored as supplied, without HTML/Markdown conversion; omitting is_markdown preserves the current setting. Only the named deck is updated; other deck settings are preserved. Unknown and filtered decks return an error. Returns deck_id, name, description and is_markdown. This operation does not sync with AnkiWeb.",
-      "inputSchema": {
-        "properties": {
-          "deck_name": {
-            "description": "Deck name, including any \"Parent::Child\" path",
-            "title": "Deck Name",
-            "type": "string"
-          },
-          "description": {
-            "description": "Complete replacement description; an empty string clears it",
-            "title": "Description",
-            "type": "string"
-          },
-          "is_markdown": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Whether Anki renders the description as Markdown; omitted or null preserves the current setting",
-            "title": "Is Markdown"
-          }
-        },
-        "required": [
-          "deck_name",
-          "description"
-        ],
-        "title": "update_deck_descriptionArguments",
-        "type": "object"
-      },
-      "outputSchema": {
-        "additionalProperties": true,
-        "title": "update_deck_descriptionDictOutput",
-        "type": "object"
-      },
-      "annotations": {
-        "title": "Update Deck Description",
-        "readOnlyHint": false,
-        "destructiveHint": true,
-        "idempotentHint": true,
-        "openWorldHint": false
-      }
-    },
-    {
-      "name": "update_model_styling",
-      "title": "Update Note Type Styling",
-      "description": "Update the CSS styling (and optionally the LaTeX preamble) of an existing note type (model). Changes apply to all cards using this model.\n\nTWO MUTUALLY EXCLUSIVE CSS INPUT MODES -- use exactly one, or neither when only writing LaTeX fields:\n  1. FULL REPLACE: pass 'css' with the complete new stylesheet.\n  2. PATCH: pass 'old_str' + 'new_str' to replace a snippet in place, like a text editor's find-and-replace. 'old_str' must match the current CSS EXACTLY ONCE (whitespace is significant); 0 matches or 2+ matches is an error and nothing is written. On a 0-match error the response includes an excerpt of the current CSS so you can correct 'old_str' and retry without a separate read. Prefer PATCH for small edits -- it avoids resending the whole stylesheet and cannot silently clobber concurrent changes.\n  TRANSPORT CAVEAT: if 'old_str' or 'new_str' would consist ENTIRELY of a JSON value -- exactly `null`, or a complete JSON array/object such as `[\"x\"]` or `{\"a\": 1}` -- it can be mis-read in transit and the call rejected. Include an adjacent character of surrounding context in the string to avoid it.\n\nOPTIONAL LATEX PREAMBLE: 'latex_pre', 'latex_post' and 'latex_svg' set the LaTeX header/footer/SVG-rendering flag used when rendering [latex] and [$]...[/$] blocks. Only the ones you pass are written, and they combine with either CSS mode or can be sent alone. Use them to fix [latex]/TikZ rendering (e.g. adding \\usepackage{tikz} to 'latex_pre'). Most models never need these -- leave them out unless LaTeX is actually broken. Read the current values with model_styling(include_latex=true).\n\nThe result carries \"will_force_full_sync\": collection state read AFTER the write, reporting whether the NEXT sync will be a one-way full sync that overwrites the collection on AnkiWeb and other devices with this one. It does NOT mean this call caused it -- the flag is collection-wide and sticky, so once any earlier operation marked the schema modified it stays true until a full sync clears it. Editing CSS or the LaTeX preamble does not itself modify the schema, so this is typically false unless the collection was already dirty.",
-      "inputSchema": {
-        "properties": {
-          "model_name": {
-            "description": "Note type to update",
-            "title": "Model Name",
-            "type": "string"
-          },
-          "css": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "New full CSS content (full-content mode; mutually exclusive with old_str/new_str)",
-            "title": "Css"
-          },
-          "old_str": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Exact existing CSS text to replace (patch mode; must match exactly once)",
-            "title": "Old Str"
-          },
-          "new_str": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Replacement CSS text (patch mode; paired with old_str)",
-            "title": "New Str"
-          },
-          "latex_pre": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "New LaTeX preamble header (independent of CSS mode)",
-            "title": "Latex Pre"
-          },
-          "latex_post": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "New LaTeX preamble footer (independent of CSS mode)",
-            "title": "Latex Post"
-          },
-          "latex_svg": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Whether to render LaTeX as SVG (independent of CSS mode)",
-            "title": "Latex Svg"
-          }
-        },
-        "required": [
-          "model_name"
-        ],
-        "title": "update_model_stylingArguments",
-        "type": "object"
-      },
-      "outputSchema": {
-        "additionalProperties": true,
-        "title": "update_model_stylingDictOutput",
-        "type": "object"
-      },
-      "annotations": {
-        "title": "Update Note Type Styling",
-        "readOnlyHint": false,
-        "destructiveHint": true,
-        "openWorldHint": false
-      }
-    },
-    {
-      "name": "update_model_templates",
-      "title": "Update Note Type Templates",
-      "description": "Update the card template HTML (Front/Back) of a note type (model). Changes apply to all future renders; existing cards keep their generated content but will use the new template on next render.\n\nTWO MUTUALLY EXCLUSIVE INPUT MODES -- use exactly one:\n  1. FULL REPLACE: pass 'templates' as {card template name: {'Front': html, 'Back': html}}. Front/Back are optional per template but replace the whole side. Multiple templates can be updated in one call.\n  2. PATCH: pass 'template_name' + 'side' ('Front' or 'Back') + 'old_str' + 'new_str' to replace a snippet in place, like a text editor's find-and-replace. 'old_str' must match that side's current HTML EXACTLY ONCE (whitespace is significant); 0 matches or 2+ matches is an error and nothing is written. On a 0-match error the response includes an excerpt of the current HTML so you can correct 'old_str' and retry without a separate read. Patch mode touches exactly one side of one template. Prefer PATCH for small edits -- it avoids resending the whole template and cannot silently clobber concurrent changes.\n  TRANSPORT CAVEAT: if 'old_str' or 'new_str' would consist ENTIRELY of a JSON value -- exactly `null`, or a complete JSON array/object such as `[\"x\"]` or `{\"a\": 1}` -- it can be mis-read in transit and the call rejected. Include an adjacent character of surrounding context in the string to avoid it.\n\nUse model_templates to read current template names and HTML.\n\nThe result carries \"will_force_full_sync\": collection state read AFTER the write, reporting whether the NEXT sync will be a one-way full sync that overwrites the collection on AnkiWeb and other devices with this one. It does NOT mean this call caused it -- the flag is collection-wide and sticky, so once any earlier operation marked the schema modified it stays true until a full sync clears it. Editing the HTML of existing card templates does not itself modify the schema, so this is typically false unless the collection was already dirty.",
-      "inputSchema": {
-        "properties": {
-          "model_name": {
-            "description": "Note type to update",
-            "title": "Model Name",
-            "type": "string"
-          },
-          "templates": {
-            "anyOf": [
-              {
-                "additionalProperties": {
-                  "additionalProperties": {
-                    "type": "string"
-                  },
-                  "type": "object"
-                },
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "New Front/Back HTML by card template name (full-content mode; mutually exclusive with template_name/side/old_str/new_str)",
-            "title": "Templates"
-          },
-          "template_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Card template to patch (patch mode)",
-            "title": "Template Name"
-          },
-          "side": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Which side to patch, 'Front' or 'Back' (patch mode)",
-            "title": "Side"
-          },
-          "old_str": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Exact existing HTML text to replace (patch mode; must match exactly once)",
-            "title": "Old Str"
-          },
-          "new_str": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Replacement HTML text (patch mode; paired with old_str)",
-            "title": "New Str"
-          }
-        },
-        "required": [
-          "model_name"
-        ],
-        "title": "update_model_templatesArguments",
-        "type": "object"
-      },
-      "outputSchema": {
-        "additionalProperties": true,
-        "title": "update_model_templatesDictOutput",
-        "type": "object"
-      },
-      "annotations": {
-        "title": "Update Note Type Templates",
-        "readOnlyHint": false,
-        "destructiveHint": true,
-        "openWorldHint": false
-      }
-    },
-    {
-      "name": "update_note_fields",
-      "title": "Update Note Fields",
-      "description": "Update the fields of an existing note. Supports HTML content in fields and preserves CSS styling.\n\nTWO MUTUALLY EXCLUSIVE INPUT MODES -- use exactly one:\n  1. FULL REPLACE: pass 'fields' as {field name: new full value}. Each listed field is overwritten entirely; fields you omit are left alone.\n  2. PATCH: pass 'field_name' + 'old_str' + 'new_str' to replace a snippet in place, like a text editor's find-and-replace. 'old_str' must match that field's current value EXACTLY ONCE (whitespace and HTML markup are significant); 0 matches or 2+ matches is an error and nothing is written. On a 0-match error the response includes an excerpt of the current value so you can correct 'old_str' and retry without a separate read. Patch mode touches exactly one field. Prefer PATCH for small edits to long fields -- it avoids resending the whole value and cannot silently clobber concurrent changes.\n  TRANSPORT CAVEAT: if 'old_str' or 'new_str' would consist ENTIRELY of a JSON value -- exactly `null`, or a complete JSON array/object such as `[\"x\"]` or `{\"a\": 1}` -- it can be mis-read in transit and the call rejected. Include an adjacent character of surrounding context in the string to avoid it.\n\nNote: media file attachment (audio/picture) is not yet supported. WARNING: if the note is open in the Anki browser while it is updated, the fields will not update properly; closing the browser or switching it to a different note first avoids this. Intended for notes the user has asked to modify.",
-      "inputSchema": {
-        "properties": {
-          "id": {
-            "description": "Note ID to update",
-            "title": "Id",
-            "type": "integer"
-          },
-          "fields": {
-            "anyOf": [
-              {
-                "additionalProperties": {
-                  "type": "string"
-                },
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "New full value by field name (full-content mode; mutually exclusive with field_name/old_str/new_str)",
-            "title": "Fields"
-          },
-          "field_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Field to patch (patch mode)",
-            "title": "Field Name"
-          },
-          "old_str": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Exact existing field text to replace (patch mode; must match exactly once)",
-            "title": "Old Str"
-          },
-          "new_str": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Replacement field text (patch mode; paired with old_str)",
-            "title": "New Str"
-          }
-        },
-        "required": [
-          "id"
-        ],
-        "title": "update_note_fieldsArguments",
-        "type": "object"
-      },
-      "outputSchema": {
-        "additionalProperties": true,
-        "title": "update_note_fieldsDictOutput",
-        "type": "object"
-      },
-      "annotations": {
-        "title": "Update Note Fields",
-        "readOnlyHint": false,
-        "destructiveHint": true,
-        "openWorldHint": false
-      }
-    }
-  ]
+    "required": [
+     "filename"
+    ],
+    "title": "media_getArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "additionalProperties": true,
+    "title": "media_getDictOutput",
+    "type": "object"
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true
+   },
+   "_meta": {
+    "anki-mcp/sync": "none"
+   }
+  }
+ ]
 }
