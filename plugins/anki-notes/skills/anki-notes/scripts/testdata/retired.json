@@ -1,0 +1,14 @@
+{
+ "idempotency_key": "be29a421-b000-4961-a077-9fa4e643af64",
+ "state": "committed",
+ "local_committed": true,
+ "remote_synced": true,
+ "media_synced": null,
+ "retryable": false,
+ "result": {
+  "note_ids": [
+   1796087108254
+  ],
+  "suspended_cards": 1
+ }
+}

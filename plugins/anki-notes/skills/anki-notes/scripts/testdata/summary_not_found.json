@@ -1,0 +1,9 @@
+{
+ "content": [
+  {
+   "type": "text",
+   "text": "Error executing tool anki_notes_summary: {\"code\":\"NOT_FOUND\",\"message\":\"deck 'No Such Deck' not found\",\"correlation_id\":\"a4a3b210-86ce-4dee-a32a-b959c88f05d8\"}"
+  }
+ ],
+ "isError": true
+}

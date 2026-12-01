@@ -1,0 +1,9 @@
+{
+ "content": [
+  {
+   "type": "text",
+   "text": "Error executing tool anki_decks_setup: {\"code\":\"INVALID_ARGUMENT\",\"message\":\"deck 'Plugin Test' already exists with a different charter; read it with anki_decks_get and change it with anki_decks_update\",\"correlation_id\":\"7aa9e2d1-8239-41d3-9416-673c98923e9f\"}"
+  }
+ ],
+ "isError": true
+}

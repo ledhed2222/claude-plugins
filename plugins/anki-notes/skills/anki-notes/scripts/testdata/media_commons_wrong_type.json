@@ -1,0 +1,9 @@
+{
+ "content": [
+  {
+   "type": "text",
+   "text": "Error executing tool anki_media_store: {\"code\":\"MEDIA_TYPE_NOT_ALLOWED\",\"message\":\"Commons serves 'Example.jpg' as image/jpeg; name the file with .jpg\",\"correlation_id\":\"ee7f8e8d-83e4-445b-b7d2-f53bc83b7bc7\"}"
+  }
+ ],
+ "isError": true
+}

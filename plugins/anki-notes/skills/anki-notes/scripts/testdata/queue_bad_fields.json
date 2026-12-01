@@ -1,0 +1,9 @@
+{
+ "content": [
+  {
+   "type": "text",
+   "text": "Error executing tool anki_notes_create_and_queue: {\"code\":\"INVALID_ARGUMENT\",\"message\":\"notes[2]: fields must exactly match note type fields: ['Text', 'Extra']\",\"correlation_id\":\"262ee9f3-da44-4f8e-b537-7f5fc9ee76e2\"}"
+  }
+ ],
+ "isError": true
+}

@@ -1,0 +1,41 @@
+{
+ "deck": "Plugin Test",
+ "items": [
+  {
+   "id": 1796087099971,
+   "note_type": "Basic",
+   "first_field": "Plugin Test: which shape in the probe diagram is blue?",
+   "first_field_truncated": false,
+   "type": "type::application",
+   "media": true
+  },
+  {
+   "id": 1796087099972,
+   "note_type": "Basic",
+   "first_field": "Plugin Test: what is this deck for?",
+   "first_field_truncated": false,
+   "type": "type::definition",
+   "media": false
+  },
+  {
+   "id": 1796087099973,
+   "note_type": "Cloze",
+   "first_field": "Plugin Test: a probe note has {{c1::one}} or {{c2::two}} cards.",
+   "first_field_truncated": false,
+   "type": "type::formula",
+   "media": false
+  },
+  {
+   "id": 1796087108254,
+   "note_type": "Basic",
+   "first_field": "Plugin Test: a stage that doesn't exist yet?",
+   "first_field_truncated": false,
+   "type": "type::definition",
+   "media": false
+  }
+ ],
+ "offset": 0,
+ "limit": 4,
+ "total": 4,
+ "has_more": false
+}
