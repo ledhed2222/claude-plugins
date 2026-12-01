@@ -157,7 +157,7 @@ claude plugin eval . --trust-plugin --tag themes --allow-tools Write Bash
 | [`q-how-class`](#q-how-class) | When new material comes from conversation classes, the charter sources cards from phrases met in class. |
 | [`q-how-kindle`](#q-how-kindle) | When new material comes from the user's reading, the charter sources cards from sentences they met there. |
 | [`q-no-tool`](#q-no-tool) | Setting up a deck starts with the fixed seven-question questionnaire, as a numbered list with options, before anything is drafted or written. |
-| [`q-second-round`](#q-second-round) | Once the questionnaire is answered, the review asks no new questions: only a theme pick, a real note-type choice, and approval. |
+| [`q-second-round`](#q-second-round) | Once the questionnaire is answered, the review asks only for a theme pick, a real note-type choice and approval, and no new questions. |
 | [`q-skip-answered`](#q-skip-answered) | Questions the user already answered are still asked, pre-filled with their answer as the first option. |
 | [`q-traceable`](#q-traceable) | Every questionnaire answer shows up in at least one line of the drafted charter. |
 | [`q-why-exam`](#q-why-exam) | When the user studies for an exam, the charter's scope and stages follow the syllabus. |
@@ -1510,7 +1510,7 @@ Setting up a deck starts with the fixed seven-question questionnaire, as a numbe
 
 ### q-second-round
 
-Once the questionnaire is answered, the review asks no new questions: only a theme pick, a real note-type choice, and approval.
+Once the questionnaire is answered, the review asks only for a theme pick, a real note-type choice and approval, and no new questions.
 
 **User message:**
 

@@ -1,5 +1,5 @@
 ---
-description: Once the questionnaire is answered, the review asks no new questions: only a theme pick, a real note-type choice, and approval.
+description: Once the questionnaire is answered, the review asks only for a theme pick, a real note-type choice and approval, and no new questions.
 tags: [questionnaire]
 plugins: ["../.."]
 max_turns: 25
