@@ -104,6 +104,6 @@ Not built yet.
 |---|---|
 | Claude says it couldn't reach Anki | The server is down or `/mcp` isn't signed in. Fix it, then say "try again": the drafts are in the chat. |
 | No Anki tools in claude.ai | Connect `anki` on the plugin's Connectors tab, or add your own anki-sync-mcp as a custom connector. |
-| Claude says it can't change a note type | The server's schema tools are off. Include `admin` in `MCP_SCOPES` and set `ANKI_ALLOW_SCHEMA_CHANGES=true` (and `ANKI_ALLOW_FULL_SYNC=true` for field changes). |
+| Claude says it can't change a note type | The server's schema tools are off. Set `ANKI_ALLOW_SCHEMA_CHANGES=true` (and `ANKI_ALLOW_FULL_SYNC=true` for field changes). |
 | Claude gives steps to change a note type in Anki Desktop | That change forces a full sync, and this app can't show the server's approval prompt. Follow the steps. |
 | Stages come up out of order in Anki | In the deck's options, set **Display Order → New card gather order** to **Deck**. |

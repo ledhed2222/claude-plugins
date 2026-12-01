@@ -1215,7 +1215,7 @@
   },
   {
    "name": "anki_note_types_update",
-   "description": "Change a note type's name, fields, templates, or CSS after guarded approval.\n\n        Omitted values are left unchanged.\n        ",
+   "description": "Change a note type's name, fields, templates, or CSS after guarded approval.\n\nOmitted values are left unchanged.\n",
    "inputSchema": {
     "$defs": {
      "NoteTypeTemplateInput": {
