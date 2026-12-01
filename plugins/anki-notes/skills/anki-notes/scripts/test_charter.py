@@ -58,6 +58,12 @@ class CharterLintTests(unittest.TestCase):
         self.assertTrue(any("not 01..n" in x for x in _msgs(_GOOD.replace("`02 Present", "`03 Present"))))
         self.assertEqual(_msgs(_GOOD.replace("`02 Present", "`00 Present")), [])
 
+    def test_new_deck_names_its_theme(self):
+        self.assertTrue(any("theme note type" in x for x in _msgs(_GOOD, themed_deck="Spanish")))
+        themed = _GOOD.replace("- Tags:", "- `Spanish · Basic` and `Spanish · Cloze`.\n- Tags:")
+        self.assertEqual(_msgs(themed, themed_deck="Spanish"), [])
+        self.assertEqual(_msgs(_GOOD.replace("- Tags:", "- `Spanish · Cloze` only.\n- Tags:"), themed_deck="Spanish"), [])
+
 
 class EvalCaseTests(unittest.TestCase):
     """Eval cases from the formulation PR that a script can grade without an LLM."""

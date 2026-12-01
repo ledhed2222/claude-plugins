@@ -117,6 +117,13 @@ class ThemeModelsTests(unittest.TestCase):
         self.assertEqual(len(calls), 4)
         self.assertEqual([p for c in calls for p in check_call(c)], [])
 
+    def test_new_deck_setup_takes_the_build_as_it_is(self):
+        """charters.md step 8: models.json and media.json go into anki_decks_setup unchanged."""
+        call = {"tool": "anki_decks_setup", "args": {
+            "name": "Spanish", "charter": "## Scope\n...", "stages": ["01 Sounds"],
+            "note_types": remote_models(GOOD, "body {}"), "media": [remote_media(_FONT)]}}
+        self.assertEqual(check_call(call), [])
+
     def test_media_calls_match_the_schema(self):
         self.assertEqual(check_call({"tool": "anki_media_store", "args": remote_media(_FONT)}), [])
 
