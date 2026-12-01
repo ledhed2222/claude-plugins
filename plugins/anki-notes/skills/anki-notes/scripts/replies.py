@@ -1,5 +1,5 @@
 # pyright: basic
-"""Read saved anki-sync-mcp tool replies, and build tool calls for it.
+"""Read saved anki-notes-mcp-server tool replies, and build tool calls for it.
 
 The scripts never reach Anki themselves: Claude makes every call through the
 connected `anki` MCP server and saves the replies' JSON to a scratch file. A

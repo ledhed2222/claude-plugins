@@ -169,10 +169,10 @@ class ThemeModelsTests(unittest.TestCase):
         self.assertEqual(kinds, {"Spanish · Basic": "standard", "Spanish · Cloze": "cloze"})
 
     def test_cloze_copy_has_one_cloze_template(self):
-        """anki-sync-mcp refuses a cloze type without exactly one template using {{cloze:<field>}}."""
+        """anki-notes-mcp-server refuses a cloze type without exactly one template using {{cloze:<field>}}."""
         cloze = next(m for m in remote_models(GOOD, "") if m["kind"] == "cloze")
         self.assertEqual(len(cloze["templates"]), 1)
-        # the literal form only (anki-sync-mcp#30): a filter chain like {{text:cloze:Text}} is refused
+        # the literal form only (anki-notes-mcp-server#30): a filter chain like {{text:cloze:Text}} is refused
         named = re.findall(r"\{\{cloze:([^}:]+)\}\}", cloze["templates"][0]["question_format"])
         self.assertTrue(named)
         self.assertTrue(set(named) <= set(cloze["fields"]))

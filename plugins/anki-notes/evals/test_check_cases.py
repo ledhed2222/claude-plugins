@@ -47,7 +47,7 @@ class CheckCaseTests(unittest.TestCase):
     def test_only_remote_tools(self):
         local = _GOOD.replace("]\n---", ", mcp__plugin_anki-notes_anki__list_decks]\n---", 1)
         known = _SHARED | {"list_decks"}
-        self.assertEqual(check_case(_case(local, [_CALLS]), known, known), ["list_decks is not an anki-sync-mcp tool"])
+        self.assertEqual(check_case(_case(local, [_CALLS]), known, known), ["list_decks is not an anki-notes-mcp-server tool"])
 
     def test_unmocked_tool_would_reach_anki(self):
         problems = check_case(_case(_GOOD, [_CALLS]), {"anki_decks_list"}, _SHARED)

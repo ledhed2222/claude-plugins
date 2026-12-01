@@ -7,20 +7,20 @@ When Claude teaches you something, this plugin turns it into Anki flashcards: on
 - **Makes cards while you learn.** Ask for them ("make a card for that"), or let a deck opt in to getting cards automatically whenever Claude explains something in its subject.
 - **Keeps subjects apart.** Each top-level deck is one subject (AI Engineering, Spanish, ...) with a short **charter** that says what belongs in it.
 - **Teaches in order.** A deck is split into numbered stages (`01 Basics`, `02 ...`), and a card is only placed after the cards it depends on.
-- **Works anywhere Claude does.** The plugin connects to a hosted [anki-sync-mcp](https://github.com/ledhed2222/anki-sync-mcp) server, which syncs with AnkiWeb, so it works from Claude Code, claude.ai and your phone without Anki open.
+- **Works anywhere Claude does.** The plugin connects to a hosted [anki-notes-mcp-server](https://github.com/ledhed2222/anki-notes-mcp-server) server, which syncs with AnkiWeb, so it works from Claude Code, claude.ai and your phone without Anki open.
 
 ## How it works
 
 ```
 Claude Code ─┐
-claude.ai  ──┴▶ anki-sync-mcp (always on) ──▶ AnkiWeb ──▶ your devices
+claude.ai  ──┴▶ anki-notes-mcp-server (always on) ──▶ AnkiWeb ──▶ your devices
 ```
 
 Claude checks its drafts with the skill's scripts, then adds a batch in one call: the server resolves the deck and note type, skips duplicates, queues cards in order and syncs. If the server can't be reached, Claude says so, shows the drafted cards in the chat and saves nothing. Once it's back ("try again"), Claude checks those drafts against the deck and adds them.
 
 ## Setup
 
-The plugin ships its server: `https://anki.gregweisbrod.com/mcp`, the owner's [anki-sync-mcp](https://github.com/ledhed2222/anki-sync-mcp). It's hardcoded for now, so the plugin is only useful as-is to the owner; anyone else needs to point it at their own server (see below).
+The plugin ships its server: `https://anki.gregweisbrod.com/mcp`, the owner's [anki-notes-mcp-server](https://github.com/ledhed2222/anki-notes-mcp-server). It's hardcoded for now, so the plugin is only useful as-is to the owner; anyone else needs to point it at their own server (see below).
 
 ### Claude Code
 
@@ -40,9 +40,9 @@ Connectors are per account, so this works on web, desktop and mobile once it's d
 
 ### Your own server
 
-Run your own anki-sync-mcp at a public HTTPS URL. In claude.ai, add it under **Customize → Connectors** as a custom connector. In Claude Code, `claude mcp add --transport http anki <url>`. Deck themes and note-type changes need `admin` in its `MCP_SCOPES` and its `ANKI_ALLOW_SCHEMA_CHANGES` setting (and `ANKI_ALLOW_FULL_SYNC` for field changes); without them the skill still adds cards and saves charters.
+Run your own anki-notes-mcp-server at a public HTTPS URL. In claude.ai, add it under **Customize → Connectors** as a custom connector. In Claude Code, `claude mcp add --transport http anki <url>`. Deck themes and note-type changes need `admin` in its `MCP_SCOPES` and its `ANKI_ALLOW_SCHEMA_CHANGES` setting (and `ANKI_ALLOW_FULL_SYNC` for field changes); without them the skill still adds cards and saves charters.
 
-**0.8.0 drops the AnkiMCP add-on.** Earlier versions also worked with the local AnkiMCP add-on inside Anki Desktop. It can't be reached from claude.ai or a phone, and keeping two servers meant two copies of every workflow, so the skill now needs anki-sync-mcp. If you used the add-on, self-host anki-sync-mcp (it can sync with your existing AnkiWeb account), or stay on 0.7.0.
+**0.8.0 drops the AnkiMCP add-on.** Earlier versions also worked with the local AnkiMCP add-on inside Anki Desktop. It can't be reached from claude.ai or a phone, and keeping two servers meant two copies of every workflow, so the skill now needs anki-notes-mcp-server. If you used the add-on, self-host anki-notes-mcp-server (it can sync with your existing AnkiWeb account), or stay on 0.7.0.
 
 ## Charters
 
@@ -81,7 +81,7 @@ The same folder holds the other checks Claude runs instead of applying rules by 
 
 ## Evals
 
-`evals/` holds a [`claude plugin eval`](https://code.claude.com/docs/en/plugin-evals.md) suite against a mocked anki-sync-mcp: one case per mistake the skill must not make, each run with and without the plugin, so your real Anki is never touched. `SPEC.md` lists what its cases test and what counts as passing. From the root of this repo:
+`evals/` holds a [`claude plugin eval`](https://code.claude.com/docs/en/plugin-evals.md) suite against a mocked anki-notes-mcp-server: one case per mistake the skill must not make, each run with and without the plugin, so your real Anki is never touched. `SPEC.md` lists what its cases test and what counts as passing. From the root of this repo:
 
 ```
 claude plugin eval . --trust-plugin
@@ -103,7 +103,7 @@ Not built yet.
 | what you see | why |
 |---|---|
 | Claude says it couldn't reach Anki | The server is down or `/mcp` isn't signed in. Fix it, then say "try again": the drafts are in the chat. |
-| No Anki tools in claude.ai | Connect `anki` on the plugin's Connectors tab, or add your own anki-sync-mcp as a custom connector. |
+| No Anki tools in claude.ai | Connect `anki` on the plugin's Connectors tab, or add your own anki-notes-mcp-server as a custom connector. |
 | Claude says it can't change a note type | The server's schema tools are off. Set `ANKI_ALLOW_SCHEMA_CHANGES=true` (and `ANKI_ALLOW_FULL_SYNC=true` for field changes). |
 | Claude gives steps to change a note type in Anki Desktop | That change forces a full sync, and this app can't show the server's approval prompt. Follow the steps. |
 | Stages come up out of order in Anki | In the deck's options, set **Display Order → New card gather order** to **Deck**. |

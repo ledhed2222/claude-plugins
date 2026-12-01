@@ -5,7 +5,7 @@ Usage: python3 -I check_cases.py
 
 Cases:
 - prompt.md has a description and loads exactly ["../.."].
-- Every allowed Anki tool is one of anki-sync-mcp's anki_* tools.
+- Every allowed Anki tool is one of anki-notes-mcp-server's anki_* tools.
 - Every allowed Anki tool has a mock (the case's or the shared one), so no
   call can reach a real Anki, and every mocked tool is in _tools.json.
 - Every case allows Read, or the skill can't open tools.md (read before its
@@ -52,7 +52,7 @@ def check_case(case, mocked, known):
     own = {p.stem for p in (case / "mocks" / "anki").glob("*.md")}
     allowed = re.search(r"(?m)^allowed_tools:\s*\[(.*)\]", fm)
     tools = re.findall(rf"{_TOOL_PREFIX}(\w+)", allowed.group(1) if allowed else "")
-    out += [f"{t} is not an anki-sync-mcp tool" for t in tools if not t.startswith("anki_")]
+    out += [f"{t} is not an anki-notes-mcp-server tool" for t in tools if not t.startswith("anki_")]
     for tool in tools:
         if tool not in mocked | own:
             out.append(f"{tool} is allowed but has no mock: a call would reach a real Anki")

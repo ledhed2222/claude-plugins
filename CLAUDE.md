@@ -30,4 +30,4 @@ Unofficial. Declares Remember The Milk's hosted MCP server (`https://www.remembe
 
 ### anki-notes
 
-The owner's own skill for turning what Claude teaches into Anki flashcards. It ships its own `anki` MCP server (the owner's hosted anki-sync-mcp) and has an eval suite; its conventions are in [`plugins/anki-notes/CLAUDE.md`](plugins/anki-notes/CLAUDE.md).
+The owner's own skill for turning what Claude teaches into Anki flashcards. It ships its own `anki` MCP server (the owner's hosted anki-notes-mcp-server) and has an eval suite; its conventions are in [`plugins/anki-notes/CLAUDE.md`](plugins/anki-notes/CLAUDE.md).

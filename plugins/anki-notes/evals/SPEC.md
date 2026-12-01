@@ -13,7 +13,7 @@ The cases tagged `themes` cover deck themes: the look question in a new charter,
 ## How a run works
 
 1. A fresh, headless Claude Code session starts with only this plugin loaded.
-2. The Anki server, [anki-sync-mcp](https://github.com/ledhed2222/anki-sync-mcp), is replaced by a mock (`mocks/anki/`): every Anki tool call gets a canned reply, and no real deck is touched. `_tools.json` is a subset of the real server's `tools/list` (ledhed2222/anki-sync-mcp at 47c5699, plus `anki_notes_create_and_queue` hand-derived from its unreleased issue51 branch), so Claude sees the real tools, and the mock replies follow replies recorded from a live server. The note-type write tools (`anki_note_types_change_preview`, `_create`, `_update`, `anki_note_type_fields_update`, `anki_templates_update`) are mocked per case, so `remote-no-schema` sees a server without them.
+2. The Anki server, [anki-notes-mcp-server](https://github.com/ledhed2222/anki-notes-mcp-server), is replaced by a mock (`mocks/anki/`): every Anki tool call gets a canned reply, and no real deck is touched. `_tools.json` is a subset of the real server's `tools/list` (ledhed2222/anki-notes-mcp-server at 47c5699, plus `anki_notes_create_and_queue` hand-derived from its unreleased issue51 branch), so Claude sees the real tools, and the mock replies follow replies recorded from a live server. The note-type write tools (`anki_note_types_change_preview`, `_create`, `_update`, `anki_note_type_fields_update`, `anki_templates_update`) are mocked per case, so `remote-no-schema` sees a server without them.
 3. The case's user message is sent, and Claude answers as it normally would.
 4. Each grader checks one thing about that run and passes or fails.
 
