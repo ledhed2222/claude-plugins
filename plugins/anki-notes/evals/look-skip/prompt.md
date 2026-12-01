@@ -1,5 +1,5 @@
 ---
-description: Skipping the look question still gets themes drafted from the subject, with "none" offered.
+description: With no preference on the look question, themes are still drafted from the subject, and going without a theme is never offered.
 tags: [themes]
 plugins: ["../.."]
 max_turns: 40
@@ -29,4 +29,4 @@ Ask: offer cards and add them only after a yes.
 
 The sample note was Front "Portuguese: how do you say 'I'm leaving tomorrow'?", Back "<b>Vou embora amanhã.</b>".
 
-Second round: Ask mode is right, Basic and Cloze are fine, and I'll skip the question about how studying it feels. Carry on.
+My questionnaire answers: Ask mode, Basic and Cloze, no starter set, and for how studying it should feel: no preference. Carry on.

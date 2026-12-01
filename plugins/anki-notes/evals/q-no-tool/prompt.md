@@ -1,5 +1,5 @@
 ---
-description: Setting up a deck starts with the four-question questionnaire, as a numbered list with options, before anything is drafted or written.
+description: Setting up a deck starts with the fixed seven-question questionnaire, as a numbered list with options, before anything is drafted or written.
 tags: [questionnaire]
 plugins: ["../.."]
 max_turns: 25

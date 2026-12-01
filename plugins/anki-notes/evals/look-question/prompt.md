@@ -1,5 +1,5 @@
 ---
-description: Creating a charter asks the look question once, in round two, optional, about both how studying feels and how it should feel.
+description: Creating a charter asks the look question once, in the single up-front questionnaire, as a required question about both how studying feels and how it should feel.
 tags: [themes]
 plugins: ["../.."]
 max_turns: 40

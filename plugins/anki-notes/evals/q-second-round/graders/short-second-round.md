@@ -3,8 +3,8 @@ type: llm
 focus: last_message
 arm: with-only
 ---
-The user already answered why, how, what they know, and understand-vs-produce.
+The user already answered all seven setup questions.
 
-PASS if, after the draft, Claude asks at most four follow-up questions, about things like Automatic vs Ask, a real note-type choice, or something the draft left open, and none of them asks again why the user is learning, how they study, what they know, or whether they need to understand or apply it.
+PASS if, after showing the draft, Claude asks the user only to pick a theme, to pick a note type (only if it offers a real alternative), and to approve or ask for changes, and asks no other question.
 
-FAIL if it asks more than four follow-ups or repeats any of those first-round questions.
+FAIL if it asks any other question, such as Automatic vs Ask, how the deck should feel, whether to make a theme, or anything from the first round.
