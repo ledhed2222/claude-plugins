@@ -100,19 +100,10 @@ def lint(text, other_prefixes=(), subdecks=None, themed_deck=None):
 
 def note_type_findings(note_types):
     """A new deck's note types: at least one, each with a Feedback field no template shows."""
-    from render_note import FEEDBACK, _refs
+    from render_note import create_findings
     if not note_types:
         return [("error", "the call makes no note types: send the theme build's models.json entries")]
-    out = []
-    for t in note_types:
-        name = t.get("name", "?")
-        if FEEDBACK not in t.get("fields", []):
-            out.append(("error", f"{name}: no {FEEDBACK} field; every note type the skill makes ends with one"))
-        shown = [tpl.get("name", "?") for tpl in t.get("templates", [])
-                 if FEEDBACK in _refs(tpl.get("question_format", "")) | _refs(tpl.get("answer_format", ""))]
-        if shown:
-            out.append(("error", f"{name}: {', '.join(shown)} shows {FEEDBACK} on a card; no template may"))
-    return out
+    return create_findings(note_types)
 
 
 def edit(text, section, body):
