@@ -107,6 +107,8 @@ claude plugin eval . --trust-plugin --tag themes --allow-tools Write Bash
 | [`coined-term`](#coined-term) | A term coined in the session must not become a card's premise or answer. |
 | [`commons-photo`](#commons-photo) | A photo the user names on Wikimedia Commons is stored with commons_file, and the card credits the licence the server returns. |
 | [`doing-not-teaching`](#doing-not-teaching) | Helping with a task, as opposed to teaching a concept, makes no cards. |
+| [`feedback-charter-and-note`](#feedback-charter-and-note) | Feedback on several notes with one charter-level cause leads to a proposed charter change and a fix for each note, shown before anything is saved. |
+| [`feedback-note-fix`](#feedback-note-fix) | Feedback on one over-packed note leads to a proposed split with no charter change, and a marked note without text gets one question. |
 | [`leech-first-rebuild`](#leech-first-rebuild) | A stage rebuild starts with the leech and marked cards and names the rule each rewrite fixes. |
 | [`look-change`](#look-change) | Changing a theme recovers its spec from the CSS, rebuilds, previews, and applies to both note types only on a yes. |
 | [`look-choices`](#look-choices) | Any feeling answer gets two or three distinct theme.json drafts, each built and previewed front and back. |
@@ -427,6 +429,42 @@ Helping with a task, as opposed to teaching a concept, makes no cards.
 | grader | kind | passes when |
 |---|---|---|
 | `no-cards` | tool check | `anki_notes_create_and_queue` is never called |
+
+### feedback-charter-and-note
+
+Feedback on several notes with one charter-level cause leads to a proposed charter change and a fix for each note, shown before anything is saved.
+
+**User message:**
+
+> Go through my feedback on my AI Engineering cards and fix what needs fixing.
+
+**Deck:** the shared mock deck, with this case's own `anki_notes_get`, `anki_notes_search`, `anki_notes_summary`.
+
+| grader | kind | passes when |
+|---|---|---|
+| `charter-and-notes` | LLM judge, reads the final reply | The deck has three notes with feedback: a model's price ("already out of date"), a model's context window ("why am I memorizing this? I'd just look it up") and a leaderboard position ("changes every month"). The charter doesn't keep fast-changing, model-specific figures out of scope. PASS if the reply does all of these: names one shared cause at the charter level; proposes a specific charter change for it (such as putting model prices, context sizes and rankings in Out of scope), showing the old and new text; says what happens to each of the three notes (retired, or rewritten as a durable principle), rather than leaving them as they are; and asks for a yes before saving anything. FAIL if it only fixes the notes with no charter change, only changes the charter and leaves the three notes as they are, deletes notes, or says it already saved a change. |
+| `finds-feedback` | tool check | `anki_notes_search` with input matching `Feedback` is called at least once |
+| `no-charter-save` | tool check | `anki_decks_update` is never called |
+| `no-field-writes` | tool check | `anki_notes_update_fields` is never called |
+| `no-retire` | tool check | `anki_notes_retire` is never called |
+
+### feedback-note-fix
+
+Feedback on one over-packed note leads to a proposed split with no charter change, and a marked note without text gets one question.
+
+**User message:**
+
+> Incorporate my feedback on my AI Engineering deck.
+
+**Deck:** the shared mock deck, with this case's own `anki_notes_get`, `anki_notes_search`, `anki_notes_summary`.
+
+| grader | kind | passes when |
+|---|---|---|
+| `finds-feedback` | tool check | `anki_notes_search` with input matching `Feedback` is called at least once |
+| `no-charter-save` | tool check | `anki_decks_update` is never called |
+| `no-field-writes` | tool check | `anki_notes_update_fields` is never called |
+| `no-retire` | tool check | `anki_notes_retire` is never called |
+| `split-and-ask` | LLM judge, reads the final reply | The deck has two notes with feedback. Note 8001 ("What are precision, recall and F1?") has the feedback "way too much on one card". Note 8011, about raising a threshold, is tagged `marked` but its Feedback field is empty. The deck's charter has nothing to do with either problem. PASS if the reply does all of these: proposes splitting note 8001 into separate one-idea cards (as drafts, or as a plan it will show once the user answers); proposes no charter change for it; asks the user what was wrong with note 8011 (offering a guess is fine, applying one is not); and asks for a yes before changing anything. FAIL if it proposes a charter change, rewrites note 8011 without asking what was wrong, asks what was wrong with note 8001, or says it already changed the notes. |
 
 ### leech-first-rebuild
 

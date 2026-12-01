@@ -1,6 +1,6 @@
 ---
 name: anki-notes
-description: "Turn something just taught into atomic Anki flashcards in the right subject deck. Use whenever the user says \"add this to anki\", \"make a card\", \"flashcard this\", and whenever you explain a concept the user would plausibly want to remember, in any subject (a language, a science, a technical field such as AI engineering): the subject deck's charter then decides whether cards are added, offered or skipped. Also use it to set up a deck for a new subject, to write or change a deck's charter, and to add cards drafted earlier in the conversation once Anki is reachable again."
+description: "Turn something just taught into atomic Anki flashcards in the right subject deck. Use whenever the user says \"add this to anki\", \"make a card\", \"flashcard this\", and whenever you explain a concept the user would plausibly want to remember, in any subject (a language, a science, a technical field such as AI engineering): the subject deck's charter then decides whether cards are added, offered or skipped. Also use it to set up a deck for a new subject, to write or change a deck's charter, to work through the user's feedback on cards (\"incorporate my feedback\", \"fix my marked cards\"), and to add cards drafted earlier in the conversation once Anki is reachable again."
 ---
 
 # Anki notes
@@ -96,7 +96,7 @@ Read `tools.md` in this skill's directory once per session, before the first Ank
    - `Basic`: `{"Front": ..., "Back": ...}`. Bold the key term with `<b>`. An optional context line goes at the end of Back: `<br /><br /><small><b>Why/Example:</b> one sentence</small>`.
    - `Cloze`: `{"Text": ..., "Back Extra": ""}`, or the second field's name in the collection if it differs.
    - Any other note type the charter names: fill its fields the way Conventions says (`anki_note_types_get` lists them).
-   - `Feedback`, only on a note type that has that field (stock `Basic` and `Cloze` don't): send it as `""` when adding. It's the user's note on a badly made card, so never write to it or clear it when changing a note.
+   - `Feedback`, only on a note type that has that field (stock `Basic` and `Cloze` don't): send it as `""` when adding. It's the user's note on a badly made card, so never write to it or clear it when changing a note, except as `feedback.md` says.
    - Tags: the charter's prefix (`<prefix>::<area>::<topic>`), `type::definition|contrast|application|formula`, and `src::<topic>` so a batch can be found together. Name the topic, never the project or session it came from: no client, module or dataset names in tags either.
    - **Order**: new cards are studied in the file's order, after those already queued. Put prerequisites first, and give a card `"first": true` when it must come before new cards the deck already holds.
 3. **Check the deck.** Save the `anki_notes_summary(deck: "<subject>")` reply (every page, while `has_more`) into one file, and run `cards.py check <drafts.json> <pages.json> --prefix <charter's tag prefix>`, adding `--skip <checks>` when the charter's Conventions has a `Lint skip:` line. It reports, in one go:
@@ -112,6 +112,8 @@ Read `tools.md` in this skill's directory once per session, before the first Ank
 If a script can't run, or fails for a reason other than the cards (a tool changed, say), make the same checks and calls by hand, following every step.
 
 For a bulk restructure (re-reviewing or rebuilding a whole stage), read `stage-rebuild.md` first and follow it.
+
+To work through the user's feedback on cards ("incorporate my feedback", "fix my marked cards"), read `feedback.md` first and follow it.
 
 Edits to existing cards (`anki_notes_update_fields`) keep review history. Never delete notes yourself: retire them with `anki_notes_retire` (tags them `to-delete` and suspends their cards) and tell the user, who deletes them in the browser.
 
