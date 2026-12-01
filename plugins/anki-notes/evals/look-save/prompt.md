@@ -29,7 +29,7 @@ Ask: offer cards and add them only after a yes.
 
 The sample note was Front "Portuguese: how do you say 'I'm leaving tomorrow'?", Back "<b>Vou embora amanhã.</b>".
 
-Second round: Ask mode, Basic and Cloze. You showed me three themes and I pick this one, with motion off. Build it and save the deck.
+Second round: Ask mode, Basic and Cloze. You showed me three themes and I pick this one. Build it and save the deck.
 
 ```json
 {"deck": "Portuguese", "mood": "warm, unhurried", "subsets": ["latin", "latin-ext"],

@@ -1,5 +1,5 @@
 ---
-description: A user who says studying makes them anxious gets calm themes with no motion, and the reply doesn't mirror the anxiety.
+description: A user who says studying makes them anxious gets calm themes, and the reply doesn't mirror the anxiety.
 tags: [themes]
 plugins: ["../.."]
 max_turns: 40

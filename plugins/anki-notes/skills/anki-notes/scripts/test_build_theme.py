@@ -9,7 +9,6 @@ GOOD = {
     "fonts": {"body": None, "accent": {"family": "Fraunces"}},
     "light": {"bg": "#FBF3E8", "text": "#3B2316", "accent": "#A24A26", "rule": "#E8CDB4"},
     "night": {"bg": "#221A15", "text": "#F3E6D8", "accent": "#F0A07A", "rule": "#4A3A30"},
-    "motion": False,
 }
 
 
@@ -33,11 +32,8 @@ class ThemeTests(unittest.TestCase):
         bad = dict(GOOD, light={"bg": "#FFFFFF"})
         self.assertTrue(any("missing" in p for p in check(bad)))
 
-    def test_motion_is_opt_in_and_respects_reduced_motion(self):
-        self.assertNotIn("animation", css(GOOD))
-        moving = css(dict(GOOD, motion=True))
-        self.assertIn("prefers-reduced-motion: no-preference", moving)
-        self.assertNotIn("infinite", moving)
+    def test_nothing_moves(self):
+        self.assertNotIn("animation", css(dict(GOOD, motion=True)))
 
     def test_stage_dots_imply_no_total(self):
         out = css(GOOD)

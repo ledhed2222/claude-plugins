@@ -18,7 +18,6 @@ theme.json:
   },
   "light": {"bg": "#FBF3E8", "text": "#3B2316", "accent": "#A24A26", "rule": "#E8CDB4"},
   "night": {"bg": "#221A15", "text": "#F3E6D8", "accent": "#F0A07A", "rule": "#4A3A30"},
-  "motion": false,                            // opt-in: 120 ms answer fade, rescued shimmer
   "sample": {"stage": "01 Basics", "front": "...", "back": "...", "tags": ["rescued"]}
                                               // the deck's sample note, shown in preview.html;
                                               // a Cloze sample puts the blanked text in front
@@ -124,15 +123,6 @@ def css(theme, files=()):
     stages = "".join(
         f'.deck-label[data-deck*="::{n:02d} "]::before {{ content: "{"●" * n} "; }}\n'
         for n in range(1, 10))
-    motion = ""
-    if theme.get("motion"):
-        motion = """@media (prefers-reduced-motion: no-preference) {
-  .answer { animation: fade-in 120ms ease-out; }
-  .answer[data-tags~="rescued"]::before { animation: shimmer 900ms ease-out 1; }
-}
-@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes shimmer { 0% { opacity: .3; } 50% { opacity: 1; } 100% { opacity: .85; } }
-"""
     return f"""/* {theme["deck"]} theme. Mood: {theme.get("mood") or "(none given)"}. Built by build_theme.py; edit theme.json, not this. */
 {faces}.card {{
   --bg: {lt["bg"]}; --text: {lt["text"]}; --accent: {lt["accent"]}; --rule: {lt["rule"]};
@@ -152,7 +142,7 @@ def css(theme, files=()):
   font-size: 12px; color: var(--accent); border: 1px solid var(--accent);
   border-radius: 999px; padding: 0 .6em; margin-bottom: .6em;
 }}
-{motion}"""
+"""
 
 
 # the reviewer's note on a badly made card; no template shows it, so it never reaches a card
