@@ -39,3 +39,7 @@ run = 'python3 -I plugins/anki-notes/evals/record_run.py add'
 description = "Show what moved in a run without recording it (path from the repo root)"
 dir = "{{config_root}}/../.."
 run = 'python3 -I plugins/anki-notes/evals/record_run.py diff'
+
+[tasks.history]
+description = "Each case's scores over time, or one case's runs in detail: mise run history [--all | <case>] (--all adds removed cases; | or * marks a changed case)"
+run = 'python3 -I evals/record_run.py history'
