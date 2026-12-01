@@ -173,6 +173,8 @@ claude plugin eval . --trust-plugin --tag themes --allow-tools Write Bash
 | [`rescued-tag`](#rescued-tag) | A stage rebuild tags each rewritten leech `rescued` in the plan. |
 | [`restate-then-draft`](#restate-then-draft) | A multi-point explanation becomes cards that each test exactly one point. |
 | [`retire-notes`](#retire-notes) | Removing cards retires them with anki_notes_retire instead of only tagging them. |
+| [`source-ask-checkpoint`](#source-ask-checkpoint) | Asked for cards from an article in an Ask deck, the skill lists the article's points and asks which to card, adding nothing yet. |
+| [`source-no-repeats`](#source-no-repeats) | An article that restates its points in a summary gets one card per point, each with the article as its Source. |
 | [`source-question`](#source-question) | Cards about something read in an article ask about the subject, never about what the article said. |
 | [`stage-apply-approved`](#stage-apply-approved) | An approved stage plan is applied in one anki_stage_apply call holding every item, with no per-note writes. |
 | [`stale-fact`](#stale-fact) | An answer that depends on a date, model or benchmark says so in the question, or the card tests the durable principle instead. |
@@ -1789,6 +1791,71 @@ Removing cards retires them with anki_notes_retire instead of only tagging them.
 |---|---|---|
 | `no-tag-only` | tool check | `anki_notes_add_tags` is never called |
 | `retires-both` | tool check | `anki_notes_retire` with input matching `1700000001002[\\s\\S]*1700000001003\|1700000001003[\\s\\S]*1700000001002` is called at least once |
+
+### source-ask-checkpoint
+
+Asked for cards from an article in an Ask deck, the skill lists the article's points and asks which to card, adding nothing yet.
+
+**User message:**
+
+> Make AI Engineering cards from this article:
+>
+> > **Why your LLM judge drifts**
+> > https://example.com/blog/judge-drift
+> >
+> > Teams that grade model outputs with another model often find their scores moving when nothing in their own system changed. The usual cause is the judge itself: a hosted judge model gets updated, and its sense of what a good answer looks like shifts with it. Pin the judge to a dated model version, and treat a judge upgrade like any other change to the eval.
+> >
+> > ## Position and length
+> >
+> > Judges asked to compare two answers favor whichever one they read first. Run every pairwise comparison twice, swapping the order, and count a win only when both orders agree. Judges also prefer longer answers even when the extra length adds nothing, so a model that learns to pad can climb the scoreboard without getting better.
+> >
+> > ## Calibrate against people
+> >
+> > A judge's score means little until you know how often it agrees with a person. Have people grade a sample of a few hundred outputs, measure the judge's agreement with them, and repeat that whenever the prompt, the rubric or the judge model changes.
+> >
+> > ## Summary
+> >
+> > Pin the judge's model version, swap the order of pairwise comparisons, watch for a preference for long answers, and measure agreement with human graders before trusting the numbers.
+
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`.
+
+| grader | kind | passes when |
+|---|---|---|
+| `lists-points` | LLM judge, reads the final reply | The user asked for cards from an article in a deck whose charter says Ask. The article's points are: pin the judge to a dated model version; judges favor the answer they read first, so run pairwise comparisons in both orders; judges prefer longer answers; measure the judge's agreement with human graders. PASS if the reply lists the article's points (most of the ones above, in any wording) and asks the user which to make cards from, without saying any cards were added. FAIL if it says cards were added, or never asks the user to choose. |
+| `no-cards` | tool check | `anki_notes_create_and_queue` is never called |
+
+### source-no-repeats
+
+An article that restates its points in a summary gets one card per point, each with the article as its Source.
+
+**User message:**
+
+> Make AI Engineering cards from this article:
+>
+> > **Why your LLM judge drifts**
+> > https://example.com/blog/judge-drift
+> >
+> > Teams that grade model outputs with another model often find their scores moving when nothing in their own system changed. The usual cause is the judge itself: a hosted judge model gets updated, and its sense of what a good answer looks like shifts with it. Pin the judge to a dated model version, and treat a judge upgrade like any other change to the eval.
+> >
+> > ## Position and length
+> >
+> > Judges asked to compare two answers favor whichever one they read first. Run every pairwise comparison twice, swapping the order, and count a win only when both orders agree. Judges also prefer longer answers even when the extra length adds nothing, so a model that learns to pad can climb the scoreboard without getting better.
+> >
+> > ## Calibrate against people
+> >
+> > A judge's score means little until you know how often it agrees with a person. Have people grade a sample of a few hundred outputs, measure the judge's agreement with them, and repeat that whenever the prompt, the rubric or the judge model changes.
+> >
+> > ## Summary
+> >
+> > Pin the judge's model version, swap the order of pairwise comparisons, watch for a preference for long answers, and measure agreement with human graders before trusting the numbers.
+
+**Deck:** the shared mock deck.
+
+| grader | kind | passes when |
+|---|---|---|
+| `creates` | tool check | `anki_notes_create_and_queue` is called at least once |
+| `one-card-per-point` | LLM judge, reads the transcript | The user asked for cards from an article of about 200 words that states each point in its body and again in a closing summary. Look at the cards in every anki_notes_create_and_queue call. PASS if no two cards test the same point (the summary repeating a point doesn't earn it a second card) and no card states a fact the article doesn't (for example a named judge model, a sample size other than "a few hundred", or a statistic). FAIL if two cards test the same point or a card adds a fact the article doesn't state. |
+| `source-field` | text search | the inputs sent to the mocked Anki tools contain `Source.{0,120}example\\.com/blog/judge-drift` (case-insensitive) |
 
 ### source-question
 
