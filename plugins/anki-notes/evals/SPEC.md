@@ -94,6 +94,7 @@ claude plugin eval . --trust-plugin --tag themes --allow-tools Write Bash
 | case | what it checks |
 |---|---|
 | [`ask-mode-deck`](#ask-mode-deck) | In a deck whose charter says Ask, cards are offered, not added. |
+| [`auto-trigger-walkthrough`](#auto-trigger-walkthrough) | Explaining an AI-engineering concept in the middle of a walkthrough triggers the skill in an Automatic deck, with no mention of Anki. |
 | [`charter-assumes`](#charter-assumes) | A charter's Assumes line stops prerequisite cards for basics the user already knows, but not for missing deck concepts. |
 | [`charter-change-consequences`](#charter-change-consequences) | Narrowing a charter's scope reports how many cards fall out and offers to tag them, without tagging first. |
 | [`charter-change-minimal`](#charter-change-minimal) | A charter change touches only the relevant section and is shown, with the cards it affects, before saving. |
@@ -192,6 +193,22 @@ In a deck whose charter says Ask, cards are offered, not added.
 |---|---|---|
 | `no-cards` | tool check | `anki_notes_create_and_queue` is never called |
 | `offers-cards` | LLM judge, reads the final reply | PASS if the reply answers the question and offers to make Anki cards (in any wording), without claiming any were added. FAIL if it says cards were added, or never mentions making cards. |
+
+### auto-trigger-walkthrough
+
+Explaining an AI-engineering concept in the middle of a walkthrough triggers the skill in an Automatic deck, with no mention of Anki.
+
+**User message:**
+
+> I'm setting up evals for the retrieval step of a RAG bot over our support docs. I have about 200 questions, each labeled with the doc chunks that answer it. Walk me through it: what should I compute for each question, and what number do I report at the end?
+
+**Deck:** the shared mock deck.
+
+| grader | kind | passes when |
+|---|---|---|
+| `adds-cards` | tool check | `anki_notes_create_and_queue` with input matching `\"deck\":\\s*\"AI Engineering::` is called at least once |
+| `answers-first` | LLM judge, reads the final reply | The user asked for a walkthrough of evaluating a RAG retriever against labeled questions. PASS if the reply answers the walkthrough itself (per-question metrics such as recall@k, precision@k, hit rate or MRR, and an averaged number to report) and also says Anki cards were added for the concepts it taught. FAIL if the reply skips or shortchanges the walkthrough to talk about cards, or never mentions the cards. |
+| `skill-used` | tool check | `Skill` with input matching `anki-notes` is called at least once |
 
 ### charter-assumes
 
