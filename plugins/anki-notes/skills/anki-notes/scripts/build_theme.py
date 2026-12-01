@@ -109,6 +109,13 @@ def layout_settings(theme):
     return dict(LAYOUT_DEFAULTS, **(theme.get("layout") or {}))
 
 
+def layout_line(theme):
+    if not theme.get("layout"):
+        return "layout: default"
+    t = layout_settings(theme)
+    return f"layout: {t['size']}px, line height {t['leading']}, {t['align']}, {t['width']}em"
+
+
 def font_stack(font, fallback):
     return f'"{font["family"]}", {fallback}' if font else fallback
 
@@ -255,6 +262,7 @@ async def main():
     problems = check(theme)
     if problems:
         sys.exit("not legible enough:\n  " + "\n  ".join(problems))
+    print(layout_line(theme))
     out = sys.argv[2]
     await asyncio.to_thread(os.makedirs, out, exist_ok=True)
     subsets = theme.get("subsets") or ["latin"]

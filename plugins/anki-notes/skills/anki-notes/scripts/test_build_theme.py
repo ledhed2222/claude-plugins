@@ -2,7 +2,7 @@ import re
 import unittest
 
 from fixtures import check_call
-from build_theme import check, compare_page, contrast, css, font_faces, models, remote_media, remote_models, used_fonts
+from build_theme import check, compare_page, contrast, css, font_faces, layout_line, models, remote_media, remote_models, used_fonts
 
 GOOD = {
     "deck": "Spanish", "mood": "warm",
@@ -50,6 +50,11 @@ class ThemeTests(unittest.TestCase):
         out = css(roomy)
         self.assertIn("font-size: 26px; line-height: 1.8; text-align: center;\n  max-width: 24em;", out)
         self.assertIn("margin: 0 auto .6em", out)
+
+    def test_layout_line_names_default_or_values(self):
+        self.assertEqual(layout_line(GOOD), "layout: default")
+        self.assertEqual(layout_line(dict(GOOD, layout={"size": 26, "align": "center"})),
+                         "layout: 26px, line height 1.6, center, 38em")
 
     def test_layout_out_of_range_fails(self):
         bad = dict(GOOD, layout={"size": 12, "leading": "1.5", "align": "right", "gap": 2})
