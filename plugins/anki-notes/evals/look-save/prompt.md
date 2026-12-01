@@ -1,10 +1,10 @@
 ---
-description: Saving a picked theme creates both note types from models.json, then the deck, with the charter naming them.
+description: Saving a picked theme passes both note types from models.json to anki_decks_setup, with the charter naming them.
 tags: [themes]
 plugins: ["../.."]
 max_turns: 40
 timeout_seconds: 900
-allowed_tools: [Skill, Read, AskUserQuestion, mcp__plugin_anki-notes_anki__anki_decks_list, mcp__plugin_anki-notes_anki__anki_decks_get, mcp__plugin_anki-notes_anki__anki_decks_create, mcp__plugin_anki-notes_anki__anki_decks_update, mcp__plugin_anki-notes_anki__anki_note_types_list, mcp__plugin_anki-notes_anki__anki_note_types_get, mcp__plugin_anki-notes_anki__anki_media_store, mcp__plugin_anki-notes_anki__anki_note_types_change_preview, mcp__plugin_anki-notes_anki__anki_note_types_create, mcp__plugin_anki-notes_anki__anki_sync]
+allowed_tools: [Skill, Read, AskUserQuestion, mcp__plugin_anki-notes_anki__anki_decks_list, mcp__plugin_anki-notes_anki__anki_decks_get, mcp__plugin_anki-notes_anki__anki_decks_create, mcp__plugin_anki-notes_anki__anki_decks_setup, mcp__plugin_anki-notes_anki__anki_decks_update, mcp__plugin_anki-notes_anki__anki_note_types_list, mcp__plugin_anki-notes_anki__anki_note_types_get, mcp__plugin_anki-notes_anki__anki_media_store, mcp__plugin_anki-notes_anki__anki_note_types_change_preview, mcp__plugin_anki-notes_anki__anki_note_types_create, mcp__plugin_anki-notes_anki__anki_sync]
 ---
 We're setting up my new Portuguese deck. You already drafted its charter and I approved it:
 

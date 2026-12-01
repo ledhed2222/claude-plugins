@@ -99,8 +99,8 @@ Read `tools.md` in this skill's directory once per session, before the first Ank
    - `Feedback`, only on a note type that has that field (stock `Basic` and `Cloze` don't): send it as `""` when adding. It's the user's note on a badly made card, so never write to it or clear it when changing a note.
    - Tags: the charter's prefix (`<prefix>::<area>::<topic>`), `type::definition|contrast|application|formula`, and `src::<topic>` so a batch can be found together. Name the topic, never the project or session it came from: no client, module or dataset names in tags either.
    - **Order**: new cards are studied in the file's order, after those already queued. Put prerequisites first, and give a card `"first": true` when it must come before new cards the deck already holds.
-3. **Check the deck.** Save every page of a search for `deck:"<subject>"` with `include_fields: true` into one file, and run `cards.py check <drafts.json> <pages.json> --prefix <charter's tag prefix>`, adding `--skip <checks>` when the charter's Conventions has a `Lint skip:` line. It reports, in one go:
-   - **mix**: if the top format is over the target, follow "Vary the shape". On a large deck, the `total` of each search for `deck:"<subject>"` plus `tag:type::<kind>` gives the same answer with less copying.
+3. **Check the deck.** Save the `anki_notes_summary(deck: "<subject>")` reply (every page, while `has_more`) into one file, and run `cards.py check <drafts.json> <pages.json> --prefix <charter's tag prefix>`, adding `--skip <checks>` when the charter's Conventions has a `Lint skip:` line. It reports, in one go:
+   - **mix**: if the top format is over the target, follow "Vary the shape".
    - **lint**: fix every error and every warning, or say in your reply why a warning is wrong for that card.
    - **matches**: for each draft, the deck's notes and the batch's earlier drafts worded most like it, across every note type; decide from those which drafts repeat a card (drop them) or need a near-neighbor contrast. A score of 1.00 is the same first field, which the server reports as a duplicate.
 
@@ -113,7 +113,7 @@ If a script can't run, or fails for a reason other than the cards (a tool change
 
 For a bulk restructure (re-reviewing or rebuilding a whole stage), read `stage-rebuild.md` first and follow it.
 
-Edits to existing cards (`anki_notes_update_fields`) keep review history. Never delete notes yourself: tag them `to-delete` and tell the user, who deletes them in the browser.
+Edits to existing cards (`anki_notes_update_fields`) keep review history. Never delete notes yourself: retire them with `anki_notes_retire` (tags them `to-delete` and suspends their cards) and tell the user, who deletes them in the browser.
 
 ## When Anki can't be reached
 

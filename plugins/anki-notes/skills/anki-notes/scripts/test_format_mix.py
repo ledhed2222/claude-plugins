@@ -50,6 +50,10 @@ class FormatMixCliTests(unittest.TestCase):
         self.assertEqual(sorted(note_format(n) for n in rows),
                          ["Basic type::-", "Basic type::contrast", "Basic type::definition", "Cloze type::-"])
 
+    def test_deck_summary_carries_type_and_media(self):
+        self.assertEqual(sorted(note_format(n) for n in notes([load("summary")])),
+                         ["Basic type::application +media", "Basic type::definition", "Basic type::definition", "Cloze type::formula"])
+
     def test_recorded_full_page_sees_media_in_the_back(self):
         self.assertIn("Basic type::application +media", [note_format(n) for n in notes([load("search_full")])])
 

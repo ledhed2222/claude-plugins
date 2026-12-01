@@ -9,7 +9,6 @@ and the path "-" reads them from stdin.
 Standard library only (Python 3.9+), so it runs in any sandbox.
 """
 import asyncio
-import hashlib
 import json
 import sys
 
@@ -81,17 +80,21 @@ def note_type_names(payloads):
 
 
 def notes(payloads, type_names=None):
-    """Note rows {"id", "model", "tags", "fields": {name: value}} from anki_notes_search pages or anki_notes_get.
+    """Note rows {"id", "model", "tags", "fields": {name: value}} from anki_notes_summary or anki_notes_search pages, or anki_notes_get.
 
-    A summary search gives only the first field, under the name ""; with include_fields: true
-    it gives every field and the note type's name.
+    A summary (anki_notes_summary, or a search without include_fields) gives only the first field,
+    under the name ""; anki_notes_summary rows also carry "media", and their type:: tag as the only tag.
+    With include_fields: true a search gives every field and the note type's name.
     """
     type_names = type_names or {}
     out = []
     for p in payloads:
         if "items" in p:  # anki_notes_search
             for n in p["items"]:
-                if isinstance(n.get("fields"), list):  # include_fields: true, each item as anki_notes_get returns it
+                if "media" in n and "first_field" in n:  # anki_notes_summary
+                    out.append({"id": n["id"], "model": n.get("note_type", ""), "tags": [n["type"]] if n.get("type") else [],
+                                "fields": {"": n["first_field"]}, "media": n["media"]})
+                elif isinstance(n.get("fields"), list):  # include_fields: true, each item as anki_notes_get returns it
                     out.append({"id": n["id"], "model": n.get("note_type_name", ""), "tags": n.get("tags", []),
                                 "fields": {f["name"]: f["value"] for f in n["fields"]}})
                 elif "note_type_id" in n:  # a summary: the first field only; servers before 47c5699 name the type only by id
@@ -122,31 +125,5 @@ def templates(payload):
     return {x["name"]: {"Front": x["question_format"], "Back": x["answer_format"]} for x in payload["templates"]}
 
 
-def card_ids(payloads):
-    """{note id: sorted card ids} from anki_cards_search pages or create receipts."""
-    out = {}
-    for p in payloads:
-        for c in p.get("items", []):  # anki_cards_search
-            if "note_id" in c and "deck_id" in c:
-                out.setdefault(c["note_id"], []).append(c["id"])
-        r = p.get("result") if isinstance(p.get("result"), dict) else {}
-        for n in r.get("notes", []) if "notes" in r else ([r] if "card_ids" in r and "note_id" in r else []):
-            if "note_id" in n:  # a batch's skipped duplicates have no note of their own
-                out[n["note_id"]] = sorted(n.get("card_ids", []))
-    return {k: sorted(v) for k, v in out.items()}
-
-
-def key(*parts):
-    """A stable idempotency key: the same write re-planned gets the same key, so the server applies it once."""
-    return "anki-notes-" + hashlib.sha256(json.dumps(parts, sort_keys=True).encode()).hexdigest()[:40]
-
-
 def call(tool, **args):
     return {"tool": tool, "args": args}
-
-
-def print_plan(steps):
-    """One call per line, numbered, then the plan as JSON for Claude to follow in order."""
-    for i, s in enumerate(steps, 1):
-        print(f"{i}. {s['tool']}" + (f"  ({s['note']})" if s.get("note") else ""))
-    print(json.dumps(steps))

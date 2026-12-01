@@ -6,9 +6,8 @@ Usage: python3 -I cards.py check <cards.json> <deck-pages.json|-> [--prefix aie]
 cards.json is a JSON list of cards, numbered from 1 ("#3"):
   {"deck": "AI Engineering", "stage": "01 Basics", "model": "Basic", "fields": {...}, "tags": [...], "first": true?}
 
-deck-pages.json holds every page of anki_notes_search for deck:"<subject>" with
-include_fields: true, one reply after another in one file ("-" reads them from
-stdin). check prints, in order:
+deck-pages.json holds every page of anki_notes_summary for the subject deck,
+one reply after another in one file ("-" reads them from stdin). check prints, in order:
   mix      the deck's most common card format and whether it is over the target
   lint     each card's findings (lint_cards.py); errors block the add
   matches  per draft, the deck's notes and earlier drafts worded most like it

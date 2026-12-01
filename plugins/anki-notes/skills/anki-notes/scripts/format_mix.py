@@ -3,9 +3,9 @@
 
 Usage: python3 -I format_mix.py <reply.json>... [--target 0.85]
 
-The replies are the deck's notes, saved by Claude: anki_notes_search pages
-for deck:"<deck>" with include_fields: true. cards.py check runs this along
-with the other checks.
+The replies are the deck's notes, saved by Claude: anki_notes_summary pages
+for the subject deck (or anki_notes_search pages with include_fields: true).
+cards.py check runs this along with the other checks.
 
 A format is coarse on purpose: note type, the type:: tag, and whether a field
 holds an image or sound. A deck theme's copies ("<Deck> · Basic") count as the
@@ -30,7 +30,7 @@ _MEDIA = re.compile(r"<img\b|\[sound:", re.I)
 def note_format(note):
     model = note["model"].split(" · ")[-1]
     kind = next((t for t in note["tags"] if t.startswith("type::")), "type::-")
-    media = any(_MEDIA.search(v) for v in note["fields"].values())
+    media = note.get("media") or any(_MEDIA.search(v) for v in note["fields"].values())
     return f"{model} {kind}" + (" +media" if media else "")
 
 

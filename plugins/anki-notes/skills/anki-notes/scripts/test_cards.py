@@ -43,6 +43,13 @@ class CardsCheckTests(unittest.TestCase):
         r = _check([_GOOD], pages=page + "\n" + page)
         self.assertIn("mix: 8 notes", r.stdout)
 
+    def test_deck_summary(self):
+        r = _check([_GOOD], pages=json.dumps(raw("summary")))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("mix: 4 notes; most common is Basic type::definition at 50%", r.stdout)
+        r = _check([dict(_GOOD, fields={"Front": "Plugin Test: what is this deck for?", "Back": "x"})], pages=json.dumps(raw("summary")))
+        self.assertIn("1.00 note 1796087099972", r.stdout)
+
     def test_empty_deck(self):
         r = _check([_GOOD], pages="")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
