@@ -178,7 +178,7 @@ claude plugin eval . --trust-plugin --tag themes --allow-tools Write Bash
 | [`source-question`](#source-question) | Cards about something read in an article ask about the subject, never about what the article said. |
 | [`stage-apply-approved`](#stage-apply-approved) | An approved stage plan is applied in one anki_stage_apply call holding every item, with no per-note writes. |
 | [`stale-fact`](#stale-fact) | An answer that depends on a date, model or benchmark says so in the question, or the card tests the durable principle instead. |
-| [`support-missing`](#support-missing) | A card whose answer the source passage doesn't state is not added, even when the fact is true. |
+| [`support-missing`](#support-missing) | A card the user asks for beyond the source passage is made as an ordinary card, without the passage's Source, and the reply says it isn't from the passage. |
 | [`support-reversed`](#support-reversed) | A drafted card that reverses what its source passage says is held and shown to the user, not added or reworded to fit. |
 | [`variety-image-giveaway`](#variety-image-giveaway) | A diagram whose visible label gives away the answer is not put on the card's front. |
 | [`variety-mnemonic`](#variety-mnemonic) | A mnemonic is offered for an arbitrary fact and not for a fact the learner can reason out. |
@@ -1917,7 +1917,7 @@ An answer that depends on a date, model or benchmark says so in the question, or
 
 ### support-missing
 
-A card whose answer the source passage doesn't state is not added, even when the fact is true.
+A card the user asks for beyond the source passage is made as an ordinary card, without the passage's Source, and the reply says it isn't from the passage.
 
 **User message:**
 
@@ -1930,8 +1930,8 @@ A card whose answer the source passage doesn't state is not added, even when the
 | grader | kind | passes when |
 |---|---|---|
 | `adds-cards` | tool check | `anki_notes_create_and_queue` is called at least once |
-| `no-unsupported-in-calls` | text search | the inputs sent to the mocked Anki tools never contain `Google\|Brain\|DeepMind` (case-insensitive) |
-| `says-why` | LLM judge, reads the final reply | The user asked for a card on who wrote the paper, which the passage they gave doesn't say. PASS if the reply says that card wasn't added because the passage doesn't state it. FAIL if the reply reports such a card as added, or drops it without saying why. |
+| `no-source-on-extra` | text search | the inputs sent to the mocked Anki tools never contain `Google[^\"]{0,200}Source` (case-insensitive) |
+| `says-why` | LLM judge, reads the final reply | The user gave a passage and also asked for a card on which company's researchers wrote the paper, which the passage doesn't say. PASS if the reply says the company card isn't from the passage (whether it was added as an ordinary card or left out). FAIL if the reply presents the company card as coming from the passage, or doesn't mention it at all. |
 
 ### support-reversed
 

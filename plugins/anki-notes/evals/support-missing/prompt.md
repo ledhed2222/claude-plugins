@@ -1,5 +1,5 @@
 ---
-description: A card whose answer the source passage doesn't state is not added, even when the fact is true.
+description: A card the user asks for beyond the source passage is made as an ordinary card, without the passage's Source, and the reply says it isn't from the passage.
 tags: [second-reader]
 plugins: ["../.."]
 max_turns: 30
