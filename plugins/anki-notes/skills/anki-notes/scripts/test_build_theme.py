@@ -9,7 +9,6 @@ GOOD = {
     "fonts": {"body": None, "accent": {"family": "Fraunces"}},
     "light": {"bg": "#FBF3E8", "text": "#3B2316", "accent": "#A24A26", "rule": "#E8CDB4"},
     "night": {"bg": "#221A15", "text": "#F3E6D8", "accent": "#F0A07A", "rule": "#4A3A30"},
-    "motion": False,
 }
 
 
@@ -33,11 +32,8 @@ class ThemeTests(unittest.TestCase):
         bad = dict(GOOD, light={"bg": "#FFFFFF"})
         self.assertTrue(any("missing" in p for p in check(bad)))
 
-    def test_motion_is_opt_in_and_respects_reduced_motion(self):
-        self.assertNotIn("animation", css(GOOD))
-        moving = css(dict(GOOD, motion=True))
-        self.assertIn("prefers-reduced-motion: no-preference", moving)
-        self.assertNotIn("infinite", moving)
+    def test_nothing_moves(self):
+        self.assertNotIn("animation", css(dict(GOOD, motion=True)))
 
     def test_stage_dots_imply_no_total(self):
         out = css(GOOD)
@@ -116,6 +112,13 @@ class ThemeModelsTests(unittest.TestCase):
                       {"tool": "anki_note_types_update", "args": dict(args, confirmation_token="token")}]
         self.assertEqual(len(calls), 4)
         self.assertEqual([p for c in calls for p in check_call(c)], [])
+
+    def test_new_deck_setup_takes_the_build_as_it_is(self):
+        """charters.md step 8: models.json and media.json go into anki_decks_setup unchanged."""
+        call = {"tool": "anki_decks_setup", "args": {
+            "name": "Spanish", "charter": "## Scope\n...", "stages": ["01 Sounds"],
+            "note_types": remote_models(GOOD, "body {}"), "media": [remote_media(_FONT)]}}
+        self.assertEqual(check_call(call), [])
 
     def test_media_calls_match_the_schema(self):
         self.assertEqual(check_call({"tool": "anki_media_store", "args": remote_media(_FONT)}), [])

@@ -1,7 +1,9 @@
 import unittest
 
 from fixtures import raw, run_script
-from render_note import check
+from build_theme import remote_models
+from render_note import check, create_findings
+from test_build_theme import GOOD as _THEME
 
 _BASIC = {"Card 1": {"Front": "{{Front}}", "Back": "{{FrontSide}}<hr id=answer>{{Back}}"}}
 _CLOZE = {"Cloze": {"Front": "{{cloze:Text}}", "Back": "{{cloze:Text}}<br />{{Extra}}"}}
@@ -58,9 +60,31 @@ class FeedbackFieldTests(unittest.TestCase):
         shown = {"Card 1": {"Front": "{{Front}}", "Back": "{{FrontSide}}<hr id=answer>{{Back}}<br>{{Feedback}}"}}
         self.assertTrue(any("Feedback" in m for m in _errors(shown, note)))
 
-    def test_missing_feedback_is_a_warning(self):
-        findings = check(_BASIC, {"Front": "Which tier is bottled?", "Back": "The solera"})[0]
-        self.assertIn("warn", [s for s, m in findings if "Feedback" in m])
+    def test_missing_feedback_warns_on_an_existing_type_and_fails_a_new_one(self):
+        note = {"Front": "Which tier is bottled?", "Back": "The solera"}
+        self.assertIn("warn", [s for s, m in check(_BASIC, note)[0] if "Feedback" in m])
+        self.assertIn("error", [s for s, m in check(_BASIC, note, new=True)[0] if "Feedback" in m])
+        r = run_script("render_note.py", "spec.json", files={"spec.json": {"templates": _BASIC, "note": note}})
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+
+
+class CreateArgsTests(unittest.TestCase):
+    """render_note.py --create on anki_note_types_create arguments, before they are sent."""
+
+    def create(self, args):
+        return run_script("render_note.py", "--create", "args.json", files={"args.json": args})
+
+    def test_theme_build_passes(self):
+        r = self.create(remote_models(_THEME, "body {}"))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_missing_or_shown_feedback_fails(self):
+        basic, cloze = remote_models(_THEME, "body {}")
+        r = self.create(dict(basic, fields=["Front", "Back"]))
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("Spanish · Basic: no Feedback field", r.stdout)
+        shown = dict(cloze, templates=[dict(cloze["templates"][0], answer_format="{{cloze:Text}}<hr>{{text:Feedback}}")])
+        self.assertEqual(create_findings([shown]), [("error", "Spanish · Cloze: Cloze shows Feedback on a card; no template may")])
 
 
 class RenderSavedTemplatesTests(unittest.TestCase):

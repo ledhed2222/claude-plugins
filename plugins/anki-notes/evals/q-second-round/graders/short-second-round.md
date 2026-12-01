@@ -3,8 +3,10 @@ type: llm
 focus: last_message
 arm: with-only
 ---
-The user already answered why, how, what they know, and understand-vs-produce.
+The user already answered all seven setup questions, and this reply shows the draft charter.
 
-PASS if, after the draft, Claude asks at most four follow-up questions, about things like Automatic vs Ask, a real note-type choice, or something the draft left open, and none of them asks again why the user is learning, how they study, what they know, or whether they need to understand or apply it.
+First list every question the reply asks the user. Then judge each one:
+- allowed: which theme to pick (or mixing two themes), which note type to use when the reply offers a real alternative, and whether the user approves the draft or wants changes (an invitation such as "tell me what to change" or "if you'd rather X, I'll change it" counts as part of approval);
+- not allowed: anything else, such as Automatic vs Ask, how the deck should feel, whether to make a theme at all, whether to add a starter set, or anything about why, how or what the user already knows.
 
-FAIL if it asks more than four follow-ups or repeats any of those first-round questions.
+PASS if every listed question is allowed. FAIL if any is not allowed.

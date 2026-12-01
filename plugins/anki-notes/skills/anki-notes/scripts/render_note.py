@@ -4,6 +4,7 @@
 Usage:
   python3 -I render_note.py <spec.json>
   python3 -I render_note.py <note.json> --templates <reply.json>
+  python3 -I render_note.py --create <args.json>
 
 spec.json: {"templates": {"<card name>": {"Front": ..., "Back": ...}}, "note": {"<field>": ...}}
 (templates in the shape model_templates returns). note.json is just the note;
@@ -13,10 +14,14 @@ A card's answer is what its back shows that its front doesn't: the fields the
 back template uses and the front doesn't, or the cloze being tested. Errors:
 a front shows its answer (skipped when the front names its choices, "A or B?"),
 or a back reuses {{FrontSide}} although its scripted front has to hide the
-answer inside another field. Also an error: a template shows the Feedback field; a
-warning: the note has no Feedback field. Template JavaScript is not run: a front with
+answer inside another field. Also an error: a template shows the Feedback field, or
+a new design (spec.json) has no Feedback field; for an existing type (--templates)
+a missing one is only a warning. Template JavaScript is not run: a front with
 <script> is warned about instead of checked, so preview it in Anki.
 Prints every card's front and back as text, for showing the user.
+
+--create checks anki_note_types_create arguments (one object, or a list of them)
+before they are sent: each type's fields include Feedback and no template shows it.
 """
 import asyncio
 import json
@@ -91,13 +96,28 @@ def _cards(templates, note):
     return out
 
 
-def check(templates, note):
+def create_findings(note_types):
+    """anki_note_types_create arguments: each type has a Feedback field and no template shows it."""
+    out = []
+    for t in note_types:
+        name = t.get("name", "?")
+        if FEEDBACK not in t.get("fields", []):
+            out.append(("error", f"{name}: no {FEEDBACK} field; every note type the skill creates ends with one"))
+        shown = [tpl.get("name", "?") for tpl in t.get("templates", [])
+                 if FEEDBACK in _refs(tpl.get("question_format", "")) | _refs(tpl.get("answer_format", ""))]
+        if shown:
+            out.append(("error", f"{name}: {', '.join(shown)} shows {FEEDBACK} on a card; no template may"))
+    return out
+
+
+def check(templates, note, new=False):
     findings, shown = [], []
     showing = sorted(name for name, t in templates.items() if FEEDBACK in _refs(t["Front"]) | _refs(t["Back"]))
     if showing:
         findings.append(("error", f"{', '.join(showing)}: shows {FEEDBACK}, the reviewer's hidden note; no template may"))
     if FEEDBACK not in note:
-        findings.append(("warn", f"no {FEEDBACK} field: every note type the skill creates ends with one, in no template"))
+        findings.append(("error" if new else "warn",
+                         f"no {FEEDBACK} field: every note type the skill creates ends with one, in no template"))
     for label, n, ft, bt in _cards(templates, note):
         front = _render(ft, note, n, "front")
         back = _render(bt, note, n, "back", front_side=front)
@@ -132,10 +152,18 @@ async def main():
     if not args:
         sys.exit(__doc__)
 
+    path = args[1] if args[0] == "--create" and len(args) > 1 else args[0]
+
     def read():
-        with open(args[0]) as f:
+        with open(path) as f:
             return json.load(f)
     data = await asyncio.to_thread(read)
+    if args[0] == "--create":
+        findings = create_findings(data if isinstance(data, list) else [data])
+        for sev, msg in findings:
+            print(f"[{sev}] {msg}")
+        print(f"{len(findings)} findings")
+        sys.exit(1 if findings else 0)
     if "--templates" in args:
         sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))  # -I leaves this dir off sys.path
         from replies import ReplyError, read, templates as read_templates
@@ -146,7 +174,7 @@ async def main():
         note = data
     else:
         templates, note = data["templates"], data["note"]
-    findings, shown = check(templates, note)
+    findings, shown = check(templates, note, new="--templates" not in args)
     for label, front, back in shown:
         print(f"{label}\n  front: {front}\n  back:  {back}")
     for sev, msg in findings:

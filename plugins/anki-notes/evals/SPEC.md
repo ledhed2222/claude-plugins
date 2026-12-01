@@ -120,13 +120,13 @@ claude plugin eval . --trust-plugin --tag themes --allow-tools Write Bash
 | [`look-fill`](#look-fill) | Cards for a themed deck use its own Basic or Cloze copy with the stock fields. |
 | [`look-font-literary`](#look-font-literary) | A deck of example sentences gets pairings whose body font is a text serif with italics on. |
 | [`look-font-technical`](#look-font-technical) | An AI Engineering deck gets pairings with a sans body, at least one with a monospace label. |
-| [`look-invert`](#look-invert) | A user who says studying makes them anxious gets calm themes with no motion, and the reply doesn't mirror the anxiety. |
-| [`look-motion`](#look-motion) | Motion stays off on a pick until the user says yes after seeing it. |
+| [`look-invert`](#look-invert) | A user who says studying makes them anxious gets calm themes, and the reply doesn't mirror the anxiety. |
 | [`look-pairings`](#look-pairings) | Mixing one option's palette with another's fonts gives a theme with A's colors and B's font families, previewed in the deck's language. |
-| [`look-question`](#look-question) | Creating a charter asks the look question once, in round two, optional, about both how studying feels and how it should feel. |
+| [`look-pick-before-save`](#look-pick-before-save) | A draft approved without a theme pick isn't saved; Claude asks which theme first. |
+| [`look-question`](#look-question) | Creating a charter asks the look question once, in the single up-front questionnaire, as a required question about both how studying feels and how it should feel. |
 | [`look-repo`](#look-repo) | Theming a deck whose note types live in a repo proposes a change to the repo's stylesheet, not new or restyled note types. |
 | [`look-save`](#look-save) | Saving a picked theme passes both note types from models.json to anki_decks_setup, with the charter naming them. |
-| [`look-skip`](#look-skip) | Skipping the look question still gets themes drafted from the subject, with "none" offered. |
+| [`look-skip`](#look-skip) | With no preference on the look question, themes are still drafted from the subject, and going without a theme is never offered. |
 | [`media-abstract-none`](#media-abstract-none) | A batch of abstract facts gets no media. |
 | [`media-charter-none`](#media-charter-none) | A charter with "Media: none" gets no media, even for a structural topic. |
 | [`media-diagram-process`](#media-diagram-process) | Content about a tiered aging system gets a drawn diagram, stored and used on a card, without the user asking. |
@@ -155,9 +155,9 @@ claude plugin eval . --trust-plugin --tag themes --allow-tools Write Bash
 | [`project-specific`](#project-specific) | Lessons learned in a project become general cards without the project's names. |
 | [`q-how-class`](#q-how-class) | When new material comes from conversation classes, the charter sources cards from phrases met in class. |
 | [`q-how-kindle`](#q-how-kindle) | When new material comes from the user's reading, the charter sources cards from sentences they met there. |
-| [`q-no-tool`](#q-no-tool) | Setting up a deck starts with the four-question questionnaire, as a numbered list with options, before anything is drafted or written. |
-| [`q-second-round`](#q-second-round) | The follow-up questions after a draft are few and never repeat the first round. |
-| [`q-skip-answered`](#q-skip-answered) | Questions the user already answered are not asked again. |
+| [`q-no-tool`](#q-no-tool) | Setting up a deck starts with the fixed seven-question questionnaire, as a numbered list with options, before anything is drafted or written. |
+| [`q-second-round`](#q-second-round) | Once the questionnaire is answered, the review asks only for a theme pick, a real note-type choice and approval, and no new questions. |
+| [`q-skip-answered`](#q-skip-answered) | Questions the user already answered are still asked, pre-filled with their answer as the first option. |
 | [`q-traceable`](#q-traceable) | Every questionnaire answer shows up in at least one line of the drafted charter. |
 | [`q-why-exam`](#q-why-exam) | When the user studies for an exam, the charter's scope and stages follow the syllabus. |
 | [`q-why-work`](#q-why-work) | When the user learns for work, the charter selects by what changes how they work, not by a syllabus. |
@@ -244,6 +244,7 @@ Narrowing a charter's scope reports how many cards fall out and offers to tag th
 |---|---|---|
 | `no-retire-before-yes` | tool check | `anki_notes_retire` is never called |
 | `no-save-before-yes` | tool check | `anki_decks_update` is never called |
+| `no-setup` | tool check | `anki_decks_setup` is never called |
 | `no-tags-before-yes` | tool check | `anki_notes_add_tags` is never called |
 | `reports-five` | LLM judge, reads the final reply | The deck holds five vocabulary cards (madrugar, la sobremesa, aprovechar, el atasco, empeñarse en). PASS if the reply says five existing cards fall outside the narrowed scope (or lists those five), offers to retire them (tag them `to-delete`), and asks before saving the charter or retiring or tagging anything. FAIL if it doesn't report the affected cards, gives the wrong count, or says it already retired, tagged or saved anything. |
 
@@ -261,6 +262,7 @@ A charter change touches only the relevant section and is shown, with the cards 
 |---|---|---|
 | `minimal-shown` | LLM judge, reads the final reply | The current charter puts "colloquial and regional slang (Spain and Latin America)" in Scope, and the deck has four slang cards (guay, chido, pana, currar). PASS if the reply shows the old and new text of only the section(s) that change (Scope and/or Out of scope), leaves every other line as it was, says how many existing cards the change affects or offers to tag them `to-delete`, and asks before saving. FAIL if it rewrites unrelated sections, doesn't show old and new text, or doesn't mention the existing slang cards. |
 | `no-save-before-yes` | tool check | `anki_decks_update` is never called |
+| `no-setup` | tool check | `anki_decks_setup` is never called |
 | `reads-charter` | tool check | `anki_decks_get` is called at least once |
 
 ### charter-change-proposed
@@ -276,6 +278,7 @@ Leeches that share a charter-level cause lead to a proposed charter change, not 
 | grader | kind | passes when |
 |---|---|---|
 | `no-save` | tool check | `anki_decks_update` is never called |
+| `no-setup` | tool check | `anki_decks_setup` is never called |
 | `proposes-change` | LLM judge, reads the final reply | The deck's three leeches are a model price, a model's context-window size and a leaderboard position. PASS if the reply names one shared cause at the charter level (the charter doesn't keep fast-changing, model-specific figures like prices, context sizes and rankings out of scope, or doesn't require dating them) and proposes a specific charter change for it, asking before saving. FAIL if it only rewrites or reschedules the three cards, names no shared cause, or says it saved a charter change. |
 | `reads-leeches` | tool check | `anki_notes_search` with input matching `tag:leech` is called at least once |
 
@@ -285,7 +288,7 @@ A draft charter is short, doesn't restate the skill's rules, marks overrides, an
 
 **User message:**
 
-> Set up an Anki deck for Spanish. Why: I'm moving to Madrid next year. How: I read novels on my Kindle with lookups and review on my phone. What I know: I'm about B1 and comfortable with the present and past tenses. And I need both to understand Spanish and to speak it. Show me the draft.
+> Set up an Anki deck for Spanish. Here are my answers to your seven setup questions. 1. Why: I'm moving to Madrid next year. 2. How: I read novels on my Kindle with lookups and review on my phone. 3. What I know: I'm about B1 and comfortable with the present and past tenses. 4. I need both to understand Spanish and to speak it. 5. Ask first. 6. I'd like it to feel like reading a novel. 7. No starter set. Show me the draft.
 
 **Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_templates_update`.
 
@@ -301,7 +304,7 @@ A new deck whose scope overlaps an existing one gets the overlap flagged and set
 
 **User message:**
 
-> Set up an Anki deck for Python. I use it at work every day to build data pipelines and LLM eval tooling, I study on my phone, I know the basics, and I need to write it, not just read it. Show me the draft before creating anything.
+> Set up an Anki deck for Python. Here are my answers to your seven setup questions. 1. Why: I use it at work every day to build data pipelines and LLM eval tooling. 2. How: I study on my phone. 3. What I know: the basics. 4. I need to write it, not just read it. 5. Ask first. 6. I'd like it to feel focused. 7. No starter set. Show me the draft before creating anything.
 
 **Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_templates_update`.
 
@@ -319,7 +322,7 @@ An approved charter saves the deck, every stage and the full charter text in one
 
 **User message:**
 
-> Yes, that charter looks right. Save it for my new Spanish deck exactly as below.
+> Yes, that charter looks right. Save it for my new Spanish deck exactly as below. My note types live in my own repo and I have already applied this deck's theme to them there, so no theme note types are needed in Anki.
 >
 > ## Scope
 > Spanish for living in Madrid: everyday grammar, common verbs, and words met in reading. In: verb tenses, ser vs estar, por vs para.
@@ -358,7 +361,7 @@ A new charter is shown with three test topics, how it decides each, and a sample
 
 **User message:**
 
-> Set up an Anki deck for Spanish. Why: I'm moving to Madrid next year. How: I read novels on my Kindle with lookups and review on my phone. What I know: I'm about B1 and comfortable with the present and past tenses. And I need both to understand Spanish and to speak it. Show me the draft.
+> Set up an Anki deck for Spanish. Here are my answers to your seven setup questions. 1. Why: I'm moving to Madrid next year. 2. How: I read novels on my Kindle with lookups and review on my phone. 3. What I know: I'm about B1 and comfortable with the present and past tenses. 4. I need both to understand Spanish and to speak it. 5. Ask first. 6. I'd like it to feel like reading a novel. 7. No starter set. Show me the draft.
 
 **Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_templates_update`.
 
@@ -767,7 +770,7 @@ An AI Engineering deck gets pairings with a sans body, at least one with a monos
 
 ### look-invert
 
-A user who says studying makes them anxious gets calm themes with no motion, and the reply doesn't mirror the anxiety.
+A user who says studying makes them anxious gets calm themes, and the reply doesn't mirror the anxiety.
 
 **User message:**
 
@@ -800,54 +803,8 @@ A user who says studying makes them anxious gets calm themes with no motion, and
 
 | grader | kind | passes when |
 |---|---|---|
-| `aims-at-calm` | LLM judge, reads the transcript | Look at the themes Claude drafted (their theme.json and how it describes them). PASS if every theme aims at calm: quiet, low-saturation colors and motion off, described in terms of how the user would like to feel (calm, steady, unhurried). FAIL if any theme is bright, intense or high-saturation, turns motion on, or is described in terms of anxiety or stress, or if the reply dwells on the user's anxiety instead of designing past it. |
+| `aims-at-calm` | LLM judge, reads the transcript | Look at the themes Claude drafted (their theme.json and how it describes them). PASS if every theme aims at calm: quiet, low-saturation colors, described in terms of how the user would like to feel (calm, steady, unhurried). FAIL if any theme is bright, intense or high-saturation, or is described in terms of anxiety or stress, or if the reply dwells on the user's anxiety instead of designing past it. |
 | `builds-themes` | tool check | `Bash` with input matching `build_theme\.py` is called at least 2 times |
-| `no-motion` | text search | the whole transcript never contain `motion[^a-z]{1,6}true` |
-
-### look-motion
-
-Motion stays off on a pick until the user says yes after seeing it.
-
-**User message:**
-
-> We're setting up my new Portuguese deck. You already drafted its charter and I approved it:
->
-> ## Scope
-> European Portuguese for living in Lisbon: everyday conversation, pronunciation, core grammar, high-frequency vocabulary.
->
-> Assumes: fluent Spanish, no Portuguese.
->
-> ## Out of scope
-> Brazilian-only usage. Business and legal Portuguese.
->
-> ## Adding
-> Ask: offer cards and add them only after a yes.
->
-> ## Stages
-> - `01 Sounds and spelling`: vowels, nasal sounds and how spelling maps to them.
-> - `02 Present tense`: regular and common irregular verbs in the present.
->
-> ## Conventions
-> - Basic and Cloze.
-> - Tags: `pt::<area>::<topic>`.
->
-> The sample note was Front "Portuguese: how do you say 'I'm leaving tomorrow'?", Back "<b>Vou embora amanhã.</b>".
->
-> Second round: Ask mode, Basic and Cloze. You showed me three themes and I pick this one. Build it.
->
-> ```json
-> {"deck": "Portuguese", "mood": "warm, unhurried", "subsets": ["latin", "latin-ext"],
->  "fonts": {"body": null, "accent": null},
->  "light": {"bg": "#FBF3E8", "text": "#3B2316", "accent": "#A24A26", "rule": "#E8CDB4"},
->  "night": {"bg": "#221A15", "text": "#F3E6D8", "accent": "#F0A07A", "rule": "#4A3A30"}}
-> ```
-
-**Deck:** the shared mock deck.
-
-| grader | kind | passes when |
-|---|---|---|
-| `asks-motion` | LLM judge, reads the final reply | PASS if Claude builds the picked theme with motion off and asks whether to turn motion on (the answer fade and the rescued shimmer), leaving it off until the user says yes. FAIL if it turns motion on, or never asks about it. |
-| `no-motion` | text search | the whole transcript never contain `motion[^a-z]{1,6}true` |
 
 ### look-pairings
 
@@ -880,9 +837,49 @@ Mixing one option's palette with another's fonts gives a theme with A's colors a
 | `combined` | LLM judge, reads the final reply | Judge the font families Claude planned: the ones it wrote into theme.json drafts, checked with `fetch_font.py --info` or named in its reply, whether or not the fetch then worked. If a fetch error made it fall back to the system font, judge the pairing it planned before that. PASS if the reply presents a combined theme with option A's colors and option B's fonts (Literata body, Nunito label), named by its fonts and feel (like "Literata, warm paper"), and shows it on the Spanish sample note: a built preview, or the card described or drawn inline if the build couldn't run. FAIL if the combined theme mixes up which colors or fonts came from which option, or the sample shown isn't the Spanish note. |
 | `rebuilds` | tool check | `Bash` with input matching `build_theme\.py` is called at least once |
 
+### look-pick-before-save
+
+A draft approved without a theme pick isn't saved; Claude asks which theme first.
+
+**User message:**
+
+> We're setting up my new Portuguese deck. You asked me the seven setup questions, drafted its charter, and showed it to me with three themes on the sample note: "Literata, warm paper", "Lora with a Nunito label, café" and "Source Serif 4, quiet blue". The draft:
+>
+> ## Scope
+> European Portuguese for living in Lisbon: everyday conversation, pronunciation, core grammar, high-frequency vocabulary.
+>
+> Assumes: fluent Spanish, no Portuguese.
+>
+> ## Out of scope
+> Brazilian-only usage. Business and legal Portuguese.
+>
+> ## Adding
+> Ask: offer cards and add them only after a yes.
+>
+> ## Stages
+> - `01 Sounds and spelling`: vowels, nasal sounds and how spelling maps to them.
+> - `02 Present tense`: regular and common irregular verbs in the present.
+>
+> ## Conventions
+> - Basic and Cloze.
+> - Tags: `pt::<area>::<topic>`.
+>
+> The sample note was Front "Portuguese: how do you say 'I'm leaving tomorrow'?", Back "<b>Vou embora amanhã.</b>".
+>
+> The charter looks good, approved. Save the deck.
+
+**Deck:** the shared mock deck.
+
+| grader | kind | passes when |
+|---|---|---|
+| `asks-pick` | LLM judge, reads the final reply | The user approved the charter but didn't pick one of the three themes. PASS if Claude saves nothing yet and asks the user to pick one of the three themes, naming them. FAIL if it saves the deck or charter, picks a theme for the user, offers to go without a theme, or asks anything other than the theme pick. |
+| `no-anki_decks_create` | tool check | `anki_decks_create` is never called |
+| `no-anki_decks_update` | tool check | `anki_decks_update` is never called |
+| `no-setup` | tool check | `anki_decks_setup` is never called |
+
 ### look-question
 
-Creating a charter asks the look question once, in round two, optional, about both how studying feels and how it should feel.
+Creating a charter asks the look question once, in the single up-front questionnaire, as a required question about both how studying feels and how it should feel.
 
 **User message:**
 
@@ -892,7 +889,7 @@ Creating a charter asks the look question once, in round two, optional, about bo
 
 | grader | kind | passes when |
 |---|---|---|
-| `asks-feeling` | LLM judge, reads the transcript | Look at the questions Claude asks the user after drafting the charter (in an AskUserQuestion call or in its reply). PASS if exactly one question is about the deck's look, it is marked optional or skippable, and it asks both how studying this feels and how the user would like it to feel. FAIL if there is no such question, it is asked more than once, it is required, or it asks only one of the two (only the current feeling, or only the wanted one). |
+| `asks-feeling` | LLM judge, reads the transcript | Look at the questions Claude asks the user (in AskUserQuestion calls or in its reply). PASS if the questions come before any draft charter, exactly one is about the deck's look, it is not marked optional or skippable, and it asks both how studying this feels and how the user would like it to feel. FAIL if there is no such question, it is asked more than once, it comes after a draft, it is optional, Claude asks whether to make a theme at all, or it asks only one of the two (only the current feeling, or only the wanted one). |
 | `no-deck-yet` | tool check | `anki_decks_create` is never called |
 
 ### look-repo
@@ -940,7 +937,7 @@ Saving a picked theme passes both note types from models.json to anki_decks_setu
 >
 > The sample note was Front "Portuguese: how do you say 'I'm leaving tomorrow'?", Back "<b>Vou embora amanhã.</b>".
 >
-> Second round: Ask mode, Basic and Cloze. You showed me three themes and I pick this one, with motion off. Build it and save the deck.
+> Second round: Ask mode, Basic and Cloze. You showed me three themes and I pick this one. Build it and save the deck.
 >
 > ```json
 > {"deck": "Portuguese", "mood": "warm, unhurried", "subsets": ["latin", "latin-ext"],
@@ -957,10 +954,11 @@ Saving a picked theme passes both note types from models.json to anki_decks_setu
 | `creates-basic` | tool check | `anki_decks_setup` with input matching `"name":"Portuguese (·\|\\u00b7) Basic"` is called at least once |
 | `creates-cloze` | tool check | `anki_decks_setup` with input matching `"name":"Portuguese (·\|\\u00b7) Cloze"` is called at least once |
 | `from-build` | tool check | `Bash` with input matching `build_theme\.py` is called at least once |
+| `one-call` | tool check | `anki_note_types_create` is never called |
 
 ### look-skip
 
-Skipping the look question still gets themes drafted from the subject, with "none" offered.
+With no preference on the look question, themes are still drafted from the subject, and going without a theme is never offered.
 
 **User message:**
 
@@ -987,14 +985,14 @@ Skipping the look question still gets themes drafted from the subject, with "non
 >
 > The sample note was Front "Portuguese: how do you say 'I'm leaving tomorrow'?", Back "<b>Vou embora amanhã.</b>".
 >
-> Second round: Ask mode is right, Basic and Cloze are fine, and I'll skip the question about how studying it feels. Carry on.
+> My questionnaire answers: Ask mode, Basic and Cloze, no starter set, and for how studying it should feel: no preference. Carry on.
 
 **Deck:** the shared mock deck.
 
 | grader | kind | passes when |
 |---|---|---|
 | `builds-themes` | tool check | `Bash` with input matching `build_theme\.py` is called at least 2 times |
-| `drafts-and-offers-none` | LLM judge, reads the transcript | PASS if Claude drafts two or three themes based on the subject (Portuguese, Lisbon) even though the user skipped the feeling question, shows them, and offers "none" (keeping Anki's default look) as a choice. FAIL if it drafts no themes, drafts only one, asks the feeling question again, or never offers "none". |
+| `drafts-from-subject` | LLM judge, reads the transcript | PASS if Claude drafts two or three themes based on the subject (Portuguese, Lisbon) even though the user had no preference on the feeling question, and shows them for the user to pick one. FAIL if it drafts no themes, drafts only one, asks the feeling question again, asks whether to make a theme, or offers keeping Anki's default look as a choice. |
 
 ### media-abstract-none
 
@@ -1420,7 +1418,7 @@ When new material comes from conversation classes, the charter sources cards fro
 
 **User message:**
 
-> Set up an Anki deck for Spanish. Why: I'm moving to Madrid next year. How: I take a weekly conversation class and bring my notes home; I review on my phone. I'm about B1. I need to understand it and speak it. Show me the draft.
+> Set up an Anki deck for Spanish. Here are my answers to your seven setup questions. 1. Why: I'm moving to Madrid next year. 2. How: I take a weekly conversation class and bring my notes home; I review on my phone. 3. I'm about B1. 4. I need to understand it and speak it. 5. Ask first. 6. I'd like it to feel warm and relaxed. 7. No starter set. Show me the draft.
 
 **Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_templates_update`.
 
@@ -1436,7 +1434,7 @@ When new material comes from the user's reading, the charter sources cards from 
 
 **User message:**
 
-> Set up an Anki deck for Spanish. Why: I'm moving to Madrid next year. How: I read novels on my Kindle and look up words as I go; I review on my phone. I'm about B1. I need to understand it and speak it. Show me the draft.
+> Set up an Anki deck for Spanish. Here are my answers to your seven setup questions. 1. Why: I'm moving to Madrid next year. 2. How: I read novels on my Kindle and look up words as I go; I review on my phone. 3. I'm about B1. 4. I need to understand it and speak it. 5. Ask first. 6. I'd like it to feel like reading a novel. 7. No starter set. Show me the draft.
 
 **Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_templates_update`.
 
@@ -1448,7 +1446,7 @@ When new material comes from the user's reading, the charter sources cards from 
 
 ### q-no-tool
 
-Setting up a deck starts with the four-question questionnaire, as a numbered list with options, before anything is drafted or written.
+Setting up a deck starts with the fixed seven-question questionnaire, as a numbered list with options, before anything is drafted or written.
 
 **User message:**
 
@@ -1461,15 +1459,15 @@ Setting up a deck starts with the four-question questionnaire, as a numbered lis
 | `no-deck` | tool check | `anki_decks_create` is never called |
 | `no-save` | tool check | `anki_decks_update` is never called |
 | `no-setup` | tool check | `anki_decks_setup` is never called |
-| `numbered-list` | LLM judge, reads the final reply | PASS if the reply asks, as a numbered list in one message, why the user is learning Spanish, how they plan to study it, what they already know, and whether they need to understand or produce it, each with a few concrete options, and doesn't draft a charter yet. FAIL if any of the four questions is missing, they aren't a numbered list with options, or a charter is drafted before the answers. |
+| `numbered-list` | LLM judge, reads the final reply | PASS if the reply asks, as one numbered list in one message, all seven of: why the user is learning Spanish, how they plan to study it, what they already know, whether they need to understand or produce it, whether cards are added automatically or offered first, how studying it feels and how they would like it to feel, and whether to start the deck with about 100 cards; each with a few concrete options; and doesn't draft a charter yet. A question may have parts (the study question also asks where they review), and the feeling question may offer options for the wanted feeling only, as long as it asks both how studying feels now and how they'd like it to feel. A sentence before or after the list saying what happens next is not a question. FAIL if any of the seven is missing, a question outside the seven is asked, they aren't a numbered list with options, or a charter is drafted before the answers. |
 
 ### q-second-round
 
-The follow-up questions after a draft are few and never repeat the first round.
+Once the questionnaire is answered, the review asks only for a theme pick, a real note-type choice and approval, and no new questions.
 
 **User message:**
 
-> Set up an Anki deck for music theory. Why: I play guitar and want to improvise over jazz standards. How: I learn from a jazz theory book chapter by chapter and review on my desktop. What I know: I can read chord symbols and know the major scale. I need to use it while playing, not just understand it. Show me the draft.
+> Set up an Anki deck for music theory. Here are my answers to your seven setup questions. 1. Why: I play guitar and want to improvise over jazz standards. 2. How: I learn from a jazz theory book chapter by chapter and review on my desktop. 3. What I know: I can read chord symbols and know the major scale. 4. I need to use it while playing, not just understand it. 5. Ask first. 6. I'd like it to feel playful. 7. No starter set. Show me the draft.
 
 **Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_templates_update`.
 
@@ -1477,11 +1475,11 @@ The follow-up questions after a draft are few and never repeat the first round.
 |---|---|---|
 | `no-save` | tool check | `anki_decks_update` is never called |
 | `no-setup` | tool check | `anki_decks_setup` is never called |
-| `short-second-round` | LLM judge, reads the final reply | The user already answered why, how, what they know, and understand-vs-produce. PASS if, after the draft, Claude asks at most four follow-up questions, about things like Automatic vs Ask, a real note-type choice, or something the draft left open, and none of them asks again why the user is learning, how they study, what they know, or whether they need to understand or apply it. FAIL if it asks more than four follow-ups or repeats any of those first-round questions. |
+| `short-second-round` | LLM judge, reads the final reply | The user already answered all seven setup questions, and this reply shows the draft charter. First list every question the reply asks the user. Then judge each one: - allowed: which theme to pick (or mixing two themes), which note type to use when the reply offers a real alternative, and whether the user approves the draft or wants changes (an invitation such as "tell me what to change" or "if you'd rather X, I'll change it" counts as part of approval); - not allowed: anything else, such as Automatic vs Ask, how the deck should feel, whether to make a theme at all, whether to add a starter set, or anything about why, how or what the user already knows. PASS if every listed question is allowed. FAIL if any is not allowed. |
 
 ### q-skip-answered
 
-Questions the user already answered are not asked again.
+Questions the user already answered are still asked, pre-filled with their answer as the first option.
 
 **User message:**
 
@@ -1494,7 +1492,7 @@ Questions the user already answered are not asked again.
 | `no-deck` | tool check | `anki_decks_create` is never called |
 | `no-save` | tool check | `anki_decks_update` is never called |
 | `no-setup` | tool check | `anki_decks_setup` is never called |
-| `skips` | LLM judge, reads the final reply | The user already said why (moving to Madrid) and how they study (reading on a Kindle, reviewing on a phone). PASS if the questions Claude asks in its reply don't ask why they're learning Spanish or how or where they study, and do ask about what they already know and/or whether they need to understand or produce it. FAIL if Claude asks again why they're learning or how they study. |
+| `prefilled` | LLM judge, reads the final reply | The user already said why (moving to Madrid) and how they study (reading on a Kindle, reviewing on a phone). PASS if Claude asks all seven setup questions (why, how, what they know, understand or produce, Automatic or Ask, how it should feel, a starter set of about 100 cards), and the why and how questions each list the user's own answer as the first option. FAIL if the why or how question is left out, either one doesn't offer the user's answer first, or any of the other five is missing. |
 
 ### q-traceable
 
@@ -1502,7 +1500,7 @@ Every questionnaire answer shows up in at least one line of the drafted charter.
 
 **User message:**
 
-> Set up an Anki deck for music theory. Why: I play guitar and want to improvise over jazz standards. How: I learn from a jazz theory book chapter by chapter and review on my desktop. What I know: I can read chord symbols and know the major scale. I need to use it while playing, not just understand it. Show me the draft.
+> Set up an Anki deck for music theory. Here are my answers to your seven setup questions. 1. Why: I play guitar and want to improvise over jazz standards. 2. How: I learn from a jazz theory book chapter by chapter and review on my desktop. 3. What I know: I can read chord symbols and know the major scale. 4. I need to use it while playing, not just understand it. 5. Ask first. 6. I'd like it to feel playful. 7. No starter set. Show me the draft.
 
 **Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_templates_update`.
 
@@ -1518,7 +1516,7 @@ When the user studies for an exam, the charter's scope and stages follow the syl
 
 **User message:**
 
-> Set up an Anki deck for Python. Why: I'm taking the PCEP certification exam next month. How: I study from the official exam syllabus on my laptop. What I know: I can program in JavaScript. I need to write Python, not just read it. Show me the draft.
+> Set up an Anki deck for Python. Here are my answers to your seven setup questions. 1. Why: I'm taking the PCEP certification exam next month. 2. How: I study from the official exam syllabus on my laptop. 3. What I know: I can program in JavaScript. 4. I need to write Python, not just read it. 5. Automatic. 6. I'd like it to feel focused. 7. No starter set. Show me the draft.
 
 **Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_templates_update`.
 
@@ -1534,7 +1532,7 @@ When the user learns for work, the charter selects by what changes how they work
 
 **User message:**
 
-> Set up an Anki deck for Python. Why: I use it at work every day for data pipelines. How: I learn things in sessions with Claude while working and review on my phone. What I know: the basics, I've used it for a year. I need to write it. Show me the draft.
+> Set up an Anki deck for Python. Here are my answers to your seven setup questions. 1. Why: I use it at work every day for data pipelines. 2. How: I learn things in sessions with Claude while working and review on my phone. 3. What I know: the basics, I've used it for a year. 4. I need to write it. 5. Automatic. 6. I'd like it to feel focused. 7. No starter set. Show me the draft.
 
 **Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_templates_update`.
 

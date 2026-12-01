@@ -1,6 +1,8 @@
 import unittest
 
-from charter import edit, lint, prefix, stages
+from build_theme import remote_models
+from charter import edit, lint, note_type_findings, prefix, stages
+from test_build_theme import GOOD as _THEME
 
 from fixtures import check_call, load, raw, run_script
 from replies import ReplyError, description, error_code
@@ -58,6 +60,12 @@ class CharterLintTests(unittest.TestCase):
         self.assertTrue(any("not 01..n" in x for x in _msgs(_GOOD.replace("`02 Present", "`03 Present"))))
         self.assertEqual(_msgs(_GOOD.replace("`02 Present", "`00 Present")), [])
 
+    def test_new_deck_names_its_theme(self):
+        self.assertTrue(any("theme note type" in x for x in _msgs(_GOOD, themed_deck="Spanish")))
+        themed = _GOOD.replace("- Tags:", "- `Spanish · Basic` and `Spanish · Cloze`.\n- Tags:")
+        self.assertEqual(_msgs(themed, themed_deck="Spanish"), [])
+        self.assertEqual(_msgs(_GOOD.replace("- Tags:", "- `Spanish · Cloze` only.\n- Tags:"), themed_deck="Spanish"), [])
+
 
 class EvalCaseTests(unittest.TestCase):
     """Eval cases from the formulation PR that a script can grade without an LLM."""
@@ -85,6 +93,22 @@ class EvalCaseTests(unittest.TestCase):
         self.assertTrue(new.endswith("## Conventions\n- Tags: `es::<area>::<topic>`.\n"))
 
 
+class NoteTypeFindingsTests(unittest.TestCase):
+    def test_theme_build_passes(self):
+        self.assertEqual(note_type_findings(remote_models(_THEME, "body {}")), [])
+
+    def test_none_made(self):
+        self.assertTrue(any("makes no note types" in m for _, m in note_type_findings([])))
+
+    def test_feedback_missing_or_shown(self):
+        basic, cloze = remote_models(_THEME, "body {}")
+        no_field = dict(basic, fields=["Front", "Back"])
+        shown = dict(cloze, templates=[dict(cloze["templates"][0], answer_format="{{cloze:Text}}<hr>{{text:Feedback}}")])
+        msgs = [m for _, m in note_type_findings([no_field, shown])]
+        self.assertTrue(any("Spanish · Basic: no Feedback field" in m for m in msgs), msgs)
+        self.assertTrue(any("Spanish · Cloze: Cloze shows Feedback" in m for m in msgs), msgs)
+
+
 class CharterLintReplyTests(unittest.TestCase):
     """lint reads saved deck lists and charters (fixtures: testdata/, see fixtures.py)."""
 
@@ -103,6 +127,17 @@ class CharterLintReplyTests(unittest.TestCase):
         saved = dict(load("charter"), description=_GOOD)
         r = self.lint("saved.json", files={"saved.json": saved})
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_new_deck_checks_the_setup_call(self):
+        themed = _GOOD.replace("- Tags:", "- `Spanish · Basic` and `Spanish · Cloze`.\n- Tags:")
+        setup = {"name": "Spanish", "charter": themed, "stages": ["01 Sounds and spelling", "02 Present tense"],
+                 "note_types": remote_models(_THEME, "body {}")}
+        r = self.lint("charter.md", "--new-deck", "setup.json", files={"charter.md": themed, "setup.json": setup})
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        r = self.lint("charter.md", "--new-deck", "setup.json", files={"charter.md": themed, "setup.json": dict(setup, note_types=[])})
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("makes no note types", r.stdout)
+        self.assertIn("Conventions name Spanish · Basic, but the call doesn't make it", r.stdout)
 
     def test_error_reply_is_refused(self):
         r = self.lint("charter.md", "--others", "other.json", files={"charter.md": _GOOD, "other.json": raw("unreachable")})

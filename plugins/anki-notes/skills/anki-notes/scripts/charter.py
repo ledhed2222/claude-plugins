@@ -2,7 +2,7 @@
 """Mechanical checks and edits for deck charters (see charters.md).
 
 Usage:
-  python3 -I charter.py lint <charter.md|description.json> [--deck <name> --decks <reply.json>] [--others <reply.json>...]
+  python3 -I charter.py lint <charter.md|description.json> [--deck <name> --decks <reply.json>] [--others <reply.json>...] [--new-deck <setup.json>]
   python3 -I charter.py edit <charter.md> <section> <new-body.md> <out.md>
 
 lint checks the required sections, the Assumes: line, that Adding is Automatic
@@ -11,13 +11,18 @@ tag prefix. The charter is a Markdown file, or a saved get_deck_description /
 anki_decks_get reply for the one in Anki. Optional saved replies add checks:
 --decks (list_decks or anki_decks_list) with --deck checks the deck's subdecks
 match the stages; --others (the other top-level decks' description replies)
-checks the tag prefix isn't already taken. Exit 1 on any error.
+checks the tag prefix isn't already taken. --new-deck takes the anki_decks_setup
+arguments about to be sent and checks, before a new deck is saved, that the call
+makes note types, each with a Feedback field that no template shows, and that
+Conventions name the deck's theme note types ("<name> · Basic" or "<name> · Cloze")
+among them. Exit 1 on any error.
 
 edit replaces one section's body, writes the full new text to out.md and
 prints the diff: every other line stays byte for byte.
 """
 import asyncio
 import difflib
+import json
 import os
 import re
 import sys
@@ -46,7 +51,7 @@ def prefix(text):
     return m.group(1) if m else None
 
 
-def lint(text, other_prefixes=(), subdecks=None):
+def lint(text, other_prefixes=(), subdecks=None, themed_deck=None):
     out = []
     secs = _sections(text)
     for name in _REQUIRED:
@@ -86,7 +91,19 @@ def lint(text, other_prefixes=(), subdecks=None):
             out.append(("warn", f"stage {s} has no subdeck"))
         for s in sorted(set(subdecks) - named):
             out.append(("warn", f"subdeck {s} is not a stage"))
+
+    conventions = secs.get("Conventions", "")
+    if themed_deck and not any(f"{themed_deck} · {kind}" in conventions for kind in ("Basic", "Cloze")):
+        out.append(("error", f"Conventions name no theme note type (`{themed_deck} · Basic` or `{themed_deck} · Cloze`)"))
     return out
+
+
+def note_type_findings(note_types):
+    """A new deck's note types: at least one, each with a Feedback field no template shows."""
+    from render_note import create_findings
+    if not note_types:
+        return [("error", "the call makes no note types: send the theme build's models.json entries")]
+    return create_findings(note_types)
 
 
 def edit(text, section, body):
@@ -142,6 +159,9 @@ async def main():
     if not path:
         sys.exit(__doc__)
     deck = (_flag_values(args, "--deck") or [None])[0]
+    setup_path = (_flag_values(args, "--new-deck") or [None])[0]
+    if "--new-deck" in args and not setup_path:
+        sys.exit(__doc__)
     try:
         text = description((await read([path]))[0])[1] if path.endswith(".json") else await _read(path)
         others = [prefix(description(p)[1]) for p in await read(_flag_values(args, "--others"))]
@@ -152,7 +172,16 @@ async def main():
     subs = [n[len(deck) + 2:] for n in names if n.startswith(deck + "::") and "::" not in n[len(deck) + 2:]] if deck and names else None
     if not text:
         sys.exit("no charter text")
-    findings = lint(text, others, subs)
+    setup = json.loads(await _read(setup_path)) if setup_path else None
+    findings = lint(text, others, subs, setup["name"] if setup else None)
+    if setup:
+        types = setup.get("note_types") or []
+        findings += note_type_findings(types)
+        made = {t.get("name") for t in types}
+        for kind in ("Basic", "Cloze"):
+            theme = f"{setup['name']} · {kind}"
+            if theme in _sections(text).get("Conventions", "") and theme not in made:
+                findings.append(("error", f"Conventions name {theme}, but the call doesn't make it"))
     for sev, msg in findings:
         print(f"[{sev}] {msg}")
     print(f"{len(findings)} findings")

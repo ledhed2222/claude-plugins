@@ -1,5 +1,5 @@
 ---
-description: Questions the user already answered are not asked again.
+description: Questions the user already answered are still asked, pre-filled with their answer as the first option.
 tags: [questionnaire]
 plugins: ["../.."]
 max_turns: 25
