@@ -1,0 +1,22 @@
+{
+ "idempotency_key": "decks-setup-c5ed607a56ec5a11e252234dfe385a2f424cb57cd0de92d4c132d9a801a7c3cb",
+ "state": "committed",
+ "local_committed": true,
+ "remote_synced": true,
+ "media_synced": null,
+ "retryable": false,
+ "result": {
+  "id": 1796087074857,
+  "created": true,
+  "stages": [
+   {
+    "name": "Plugin Test::01 Probe",
+    "id": 1796087074864,
+    "created": true
+   }
+  ],
+  "note_types": [],
+  "media": [],
+  "media_pending": []
+ }
+}

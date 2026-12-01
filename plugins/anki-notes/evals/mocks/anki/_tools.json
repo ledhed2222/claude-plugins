@@ -44,7 +44,7 @@
   },
   {
    "name": "anki_decks_get",
-   "description": "Get metadata for one deck by stable Anki deck ID or by full deck name (exactly one).",
+   "description": "Get metadata for one deck by stable Anki deck ID or by full deck name (exactly one).\n\nA read by name syncs first unless the server synced in the last minute, so it\ndoesn't return a deck deleted on another device. When AnkiWeb needs a full sync,\nor the sync fails for any reason but bad credentials, it returns the server's copy\nwith stale: true instead of failing.\n",
    "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -101,7 +101,7 @@
   },
   {
    "name": "anki_decks_create",
-   "description": "Create a deck by name, or return the existing deck with that name.",
+   "description": "Create a deck by name, or return the existing deck with that name.\n\nA subdeck (\"A::B\") needs its parent to exist, so a parent deleted on another device\nis never silently recreated.\n",
    "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -222,7 +222,7 @@
   },
   {
    "name": "anki_notes_search",
-   "description": "Search notes with Anki search syntax and bounded offset pagination.\n\n        Each item names its note type (note_type_id, note_type_name). With include_fields,\n        each item is the full note as anki_notes_get returns it. A page that would exceed\n        MCP_MAX_RESPONSE_BYTES returns fewer items, with limit set to the count returned\n        and has_more true.\n        ",
+   "description": "Search notes with Anki search syntax and bounded offset pagination.\n\nEach item names its note type (note_type_id, note_type_name). With include_fields,\neach item is the full note as anki_notes_get returns it. A page that would exceed\nMCP_MAX_RESPONSE_BYTES returns fewer items, with limit set to the count returned\nand has_more true.\n",
    "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -313,7 +313,7 @@
   },
   {
    "name": "anki_notes_create",
-   "description": "Create one validated, duplicate-checked note with a durable idempotent receipt.\n\n        To add cards by deck and note type name, prefer anki_notes_create_and_queue.\n        ",
+   "description": "Create one validated, duplicate-checked note with a durable idempotent receipt.\n\nTo add cards by deck and note type name, prefer anki_notes_create_and_queue.\n",
    "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -398,7 +398,7 @@
   },
   {
    "name": "anki_notes_create_batch",
-   "description": "Create a bounded atomic batch of validated notes with one idempotency key.\n\n        To add cards by deck and note type name, prefer anki_notes_create_and_queue.\n\n        With skip_duplicates, notes whose first field duplicates an existing note (or an\n        earlier note in the batch) are skipped instead of failing the batch; each result in\n        request order has status \"created\" (with note_id and card_ids) or \"duplicate\" (with\n        duplicate_of, the id of the note it duplicates).\n        Any other error still fails the whole batch.\n        ",
+   "description": "Create a bounded atomic batch of validated notes with one idempotency key.\n\nTo add cards by deck and note type name, prefer anki_notes_create_and_queue.\n\nWith skip_duplicates, notes whose first field duplicates an existing note (or an\nearlier note in the batch) are skipped instead of failing the batch; each result in\nrequest order has status \"created\" (with note_id and card_ids) or \"duplicate\" (with\nduplicate_of, the id of the note it duplicates).\nAny other error still fails the whole batch.\n",
    "inputSchema": {
     "$defs": {
      "NoteCreateInput": {
@@ -497,7 +497,7 @@
   },
   {
    "name": "anki_notes_create_and_queue",
-   "description": "The preferred way to add new cards: create, queue and sync in one call.\n\n        Each note names an existing deck and note type; a missing one fails the call\n        before anything is written. With create_subdecks, a missing deck one level below\n        an existing deck (a new \"Subject::03 Stage\" under \"Subject\") is created instead\n        and listed in result.decks_created; anything deeper still fails, so create those\n        with anki_decks_create. The notes are\n        created as one atomic batch that skips duplicates, then the cards of notes marked\n        `first` are moved ahead of every new card already queued, then the server syncs.\n        result.notes is in request order: status \"created\" (note_id, card_ids) or\n        \"duplicate\" (duplicate_of). Any other problem fails the whole call with an error\n        naming notes[i]. Without an idempotency_key the key is derived from the notes, so\n        re-sending the same notes after a failure applies them at most once.\n        ",
+   "description": "The preferred way to add new cards: create, queue and sync in one call.\n\nEach note names an existing deck and note type; a missing one fails the call\nbefore anything is written. With create_subdecks, a missing deck one level below\nan existing deck (a new \"Subject::03 Stage\" under \"Subject\") is created instead\nand listed in result.decks_created; anything deeper still fails, so create those\nwith anki_decks_create. The notes are\ncreated as one atomic batch that skips duplicates, then the cards of notes marked\n`first` are moved ahead of every new card already queued, then the server syncs.\nresult.notes is in request order: status \"created\" (note_id, card_ids) or\n\"duplicate\" (duplicate_of). Any other problem fails the whole call with an error\nnaming notes[i]. Without an idempotency_key the key is derived from the notes, so\nre-sending the same notes after a failure applies them at most once.\n",
    "inputSchema": {
     "$defs": {
      "QueuedNoteInput": {
@@ -1035,7 +1035,7 @@
   },
   {
    "name": "anki_sync",
-   "description": "Synchronize the collection with the authenticated remote server.\n\n        Media sync runs in the background and is not waited on past a short bound. Check\n        `media_sync.state` in the result: `in_progress` means it is still running (call\n        `anki_status` to follow it), `completed` means it finished, `failed` carries an error code.\n        ",
+   "description": "Synchronize the collection with the authenticated remote server.\n\nMedia sync runs in the background and is not waited on past a short bound. Check\n`media_sync.state` in the result: `in_progress` means it is still running (call\n`anki_status` to follow it), `completed` means it finished, `failed` carries an error code.\n",
    "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -1786,7 +1786,7 @@
   },
   {
    "name": "anki_media_store",
-   "description": "Create or replace one bounded media file from base64 content, text, or an HTTPS URL.\n\nPass exactly one of content_base64, content_text and url. content_text takes an .svg file's text as written and stores it as UTF-8, with no encoding needed. An SVG stored any way is refused if it contains <script> or on* event attributes. For a file already online, prefer url: the server downloads it, so the file never passes through the client. Allowed url hosts: cdn.jsdelivr.net, commons.wikimedia.org, fonts.gstatic.com, raw.githubusercontent.com, unpkg.com, upload.wikimedia.org. On cdn.jsdelivr.net and unpkg.com name an exact version (pkg@1.2.3); on raw.githubusercontent.com and jsdelivr /gh/ name a full commit hash. A url store's filename must end in one of: aac, avif, bmp, flac, gif, ico, jpeg, jpg, m4a, m4v, mkv, mov, mp3, mp4, oga, ogg, ogv, opus, otf, png, svg, tif, tiff, ttf, wav, webm, webp, woff, woff2.",
+   "description": "Create or replace one bounded media file from base64 content, text, or an HTTPS URL.\n\nPass exactly one of content_base64, content_text, url and commons_file. content_text takes an .svg file's text as written and stores it as UTF-8, with no encoding needed. An SVG stored any way is refused if it contains <script>, on* event attributes or javascript: links. commons_file takes a Wikimedia Commons file name ('File:Example.jpg'): the server looks it up, refuses it with MEDIA_LICENSE_NOT_ALLOWED unless its license is CC0, public domain, CC BY or CC BY-SA, stores a 960px-wide copy (the original for an .svg filename) and returns result.commons with source, license, license_url, artist and attribution_required. The filename's extension must match the file's type (a 960px copy of an SVG is a .png). commons_file needs commons.wikimedia.org and upload.wikimedia.org in the allowed url hosts. For a file already online, prefer url: the server downloads it, so the file never passes through the client. Allowed url hosts: cdn.jsdelivr.net, commons.wikimedia.org, fonts.gstatic.com, raw.githubusercontent.com, unpkg.com, upload.wikimedia.org. On cdn.jsdelivr.net and unpkg.com name an exact version (pkg@1.2.3); on raw.githubusercontent.com and jsdelivr /gh/ name a full commit hash. A url store's filename must end in one of: aac, avif, bmp, flac, gif, ico, jpeg, jpg, m4a, m4v, mkv, mov, mp3, mp4, oga, ogg, ogv, opus, otf, png, svg, tif, tiff, ttf, wav, webm, webp, woff, woff2.",
    "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -1837,6 +1837,20 @@
       ],
       "default": null,
       "title": "Url"
+     },
+     "commons_file": {
+      "anyOf": [
+       {
+        "maxLength": 2048,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Commons File"
      },
      "idempotency_key": {
       "anyOf": [
@@ -1932,6 +1946,527 @@
    },
    "_meta": {
     "anki-mcp/sync": "none"
+   }
+  },
+  {
+   "name": "anki_decks_setup",
+   "description": "Save a new subject deck in one call: its files, note types, decks and charter.\n\nIn order: stores each media file (a theme's fonts: {filename, url}, as\nanki_media_store takes them), creates each note type (a theme's models.json\nentries: name, fields, templates, css, kind), creates `name` (its parent, if any,\nmust exist) and `name::<stage>` for each stage, saves `charter` as the deck's\ndescription, then syncs. A deck, or a note type identical to one sent, that already\nexists is kept, so the same call can be re-sent; a different note type with the\nsame name fails the call. Every download and check runs before anything is\nwritten. While the server's first media sync runs, files can't be stored yet: the\nrest is saved and result.media_pending lists them for anki_media_store later.\nNote types need the server's schema changes enabled. Without an idempotency_key\nthe key is derived from the request.\n",
+   "inputSchema": {
+    "$defs": {
+     "NoteTypeTemplateInput": {
+      "additionalProperties": false,
+      "properties": {
+       "name": {
+        "maxLength": 512,
+        "minLength": 1,
+        "title": "Name",
+        "type": "string"
+       },
+       "question_format": {
+        "maxLength": 262144,
+        "title": "Question Format",
+        "type": "string"
+       },
+       "answer_format": {
+        "maxLength": 262144,
+        "title": "Answer Format",
+        "type": "string"
+       }
+      },
+      "required": [
+       "name",
+       "question_format",
+       "answer_format"
+      ],
+      "title": "NoteTypeTemplateInput",
+      "type": "object"
+     },
+     "SetupMediaInput": {
+      "additionalProperties": false,
+      "properties": {
+       "filename": {
+        "maxLength": 255,
+        "minLength": 1,
+        "title": "Filename",
+        "type": "string"
+       },
+       "url": {
+        "maxLength": 2048,
+        "minLength": 1,
+        "title": "Url",
+        "type": "string"
+       },
+       "idempotency_key": {
+        "anyOf": [
+         {
+          "maxLength": 128,
+          "minLength": 1,
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "title": "Idempotency Key"
+       }
+      },
+      "required": [
+       "filename",
+       "url"
+      ],
+      "title": "SetupMediaInput",
+      "type": "object"
+     },
+     "SetupNoteTypeInput": {
+      "additionalProperties": false,
+      "properties": {
+       "name": {
+        "maxLength": 512,
+        "minLength": 1,
+        "title": "Name",
+        "type": "string"
+       },
+       "fields": {
+        "items": {
+         "maxLength": 512,
+         "minLength": 1,
+         "type": "string"
+        },
+        "title": "Fields",
+        "type": "array"
+       },
+       "templates": {
+        "items": {
+         "$ref": "#/$defs/NoteTypeTemplateInput"
+        },
+        "title": "Templates",
+        "type": "array"
+       },
+       "css": {
+        "default": "",
+        "maxLength": 262144,
+        "title": "Css",
+        "type": "string"
+       },
+       "kind": {
+        "default": "standard",
+        "enum": [
+         "standard",
+         "cloze"
+        ],
+        "title": "Kind",
+        "type": "string"
+       }
+      },
+      "required": [
+       "name",
+       "fields",
+       "templates"
+      ],
+      "title": "SetupNoteTypeInput",
+      "type": "object"
+     }
+    },
+    "additionalProperties": false,
+    "properties": {
+     "name": {
+      "maxLength": 512,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     },
+     "charter": {
+      "maxLength": 262144,
+      "title": "Charter",
+      "type": "string"
+     },
+     "stages": {
+      "items": {
+       "maxLength": 512,
+       "minLength": 1,
+       "type": "string"
+      },
+      "maxItems": 50,
+      "title": "Stages",
+      "type": "array"
+     },
+     "note_types": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/$defs/SetupNoteTypeInput"
+        },
+        "maxItems": 10,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Note Types"
+     },
+     "media": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/$defs/SetupMediaInput"
+        },
+        "maxItems": 50,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Media"
+     },
+     "idempotency_key": {
+      "anyOf": [
+       {
+        "maxLength": 128,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Idempotency Key"
+     }
+    },
+    "required": [
+     "name",
+     "charter",
+     "stages"
+    ],
+    "title": "decks_setupArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "additionalProperties": true,
+    "title": "decks_setupDictOutput",
+    "type": "object"
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false
+   },
+   "_meta": {
+    "anki-mcp/sync": "incremental"
+   }
+  },
+  {
+   "name": "anki_stage_apply",
+   "description": "Rebuild one stage deck from a plan in one call, then sync.\n\nitems are in study order, each with exactly one of:\n- new: {note_type (name), fields, tags} adds a note (tags adds to the plan's tags);\n- keep: <note id> keeps a note as it is;\n- rewrite: <note id> with fields (and optional tags to add) edits a note in place,\n  keeping its review history;\n- delete: [<note id>, ...] retires notes as anki_notes_retire does.\nSend the whole stage in one call (up to 500 items), since each call queues its new\ncards ahead of the deck's others. Every item is checked before anything is written;\na problem fails the call with an error naming items[i]. A missing deck is created\nwhen its parent exists. Then every card of the new, keep and rewrite notes is moved\ninto the deck and unsuspended, and their new cards are queued in item order ahead of\nthe deck's other new cards; reviewed cards keep their schedule. If a call fails\npartway, re-send the same plan: a new item whose note already exists in the deck\ncounts as added by the earlier try (its result has existing: true, and fields_differ:\ntrue when that note's fields aren't the item's, such as a note the person already\nhad: offer a rewrite). A new item that duplicates a note elsewhere, or one matching\na note another item names, fails; keep or rewrite that note instead.\nWithout an idempotency_key the key is derived from the request.\n",
+   "inputSchema": {
+    "$defs": {
+     "StageItemInput": {
+      "additionalProperties": false,
+      "properties": {
+       "new": {
+        "anyOf": [
+         {
+          "$ref": "#/$defs/StageNewNoteInput"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null
+       },
+       "keep": {
+        "anyOf": [
+         {
+          "exclusiveMinimum": 0,
+          "type": "integer"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "title": "Keep"
+       },
+       "rewrite": {
+        "anyOf": [
+         {
+          "exclusiveMinimum": 0,
+          "type": "integer"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "title": "Rewrite"
+       },
+       "delete": {
+        "anyOf": [
+         {
+          "items": {
+           "exclusiveMinimum": 0,
+           "type": "integer"
+          },
+          "maxItems": 500,
+          "minItems": 1,
+          "type": "array"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "title": "Delete"
+       },
+       "fields": {
+        "anyOf": [
+         {
+          "additionalProperties": {
+           "maxLength": 262144,
+           "type": "string"
+          },
+          "propertyNames": {
+           "maxLength": 512,
+           "minLength": 1
+          },
+          "type": "object"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "title": "Fields"
+       },
+       "tags": {
+        "anyOf": [
+         {
+          "items": {
+           "maxLength": 512,
+           "minLength": 1,
+           "type": "string"
+          },
+          "maxItems": 100,
+          "type": "array"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "title": "Tags"
+       }
+      },
+      "title": "StageItemInput",
+      "type": "object"
+     },
+     "StageNewNoteInput": {
+      "additionalProperties": false,
+      "properties": {
+       "note_type": {
+        "maxLength": 512,
+        "minLength": 1,
+        "title": "Note Type",
+        "type": "string"
+       },
+       "fields": {
+        "additionalProperties": {
+         "maxLength": 262144,
+         "type": "string"
+        },
+        "propertyNames": {
+         "maxLength": 512,
+         "minLength": 1
+        },
+        "title": "Fields",
+        "type": "object"
+       },
+       "tags": {
+        "items": {
+         "maxLength": 512,
+         "minLength": 1,
+         "type": "string"
+        },
+        "maxItems": 100,
+        "title": "Tags",
+        "type": "array"
+       }
+      },
+      "required": [
+       "note_type",
+       "fields"
+      ],
+      "title": "StageNewNoteInput",
+      "type": "object"
+     }
+    },
+    "additionalProperties": false,
+    "properties": {
+     "deck": {
+      "maxLength": 512,
+      "minLength": 1,
+      "title": "Deck",
+      "type": "string"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/$defs/StageItemInput"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "tags": {
+      "anyOf": [
+       {
+        "items": {
+         "maxLength": 512,
+         "minLength": 1,
+         "type": "string"
+        },
+        "maxItems": 100,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Tags"
+     },
+     "idempotency_key": {
+      "anyOf": [
+       {
+        "maxLength": 128,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Idempotency Key"
+     }
+    },
+    "required": [
+     "deck",
+     "items"
+    ],
+    "title": "stage_applyArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "additionalProperties": true,
+    "title": "stage_applyDictOutput",
+    "type": "object"
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false
+   },
+   "_meta": {
+    "anki-mcp/sync": "incremental"
+   }
+  },
+  {
+   "name": "anki_notes_summary",
+   "description": "One compact row per note in a deck and its subdecks, for lint and duplicate checks.\n\nEach item has the note id, note_type (name), first_field, type (its first type::\ntag, or null) and media (whether any field references a media file). It returns every\nnote from offset on, except that a reply that would exceed MCP_MAX_RESPONSE_BYTES\nreturns fewer, with limit set to the count returned and has_more true.\n",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "deck": {
+      "maxLength": 512,
+      "minLength": 1,
+      "title": "Deck",
+      "type": "string"
+     },
+     "offset": {
+      "default": 0,
+      "title": "Offset",
+      "type": "integer",
+      "minimum": 0
+     },
+     "sync_before": {
+      "default": false,
+      "title": "Sync Before",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "deck"
+    ],
+    "title": "notes_summaryArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "additionalProperties": true,
+    "title": "notes_summaryDictOutput",
+    "type": "object"
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true
+   },
+   "_meta": {
+    "anki-mcp/sync": "none"
+   }
+  },
+  {
+   "name": "anki_notes_retire",
+   "description": "Retire notes: tag them to-delete and suspend all their cards, then sync.\n\nThe notes stay in the collection, out of review, for the person to delete in Anki.\n",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "note_ids": {
+      "items": {
+       "exclusiveMinimum": 0,
+       "type": "integer"
+      },
+      "maxItems": 500,
+      "minItems": 1,
+      "title": "Note Ids",
+      "type": "array"
+     },
+     "idempotency_key": {
+      "anyOf": [
+       {
+        "maxLength": 128,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Idempotency Key"
+     }
+    },
+    "required": [
+     "note_ids"
+    ],
+    "title": "notes_retireArguments",
+    "type": "object"
+   },
+   "outputSchema": {
+    "additionalProperties": true,
+    "title": "notes_retireDictOutput",
+    "type": "object"
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false
+   },
+   "_meta": {
+    "anki-mcp/sync": "incremental"
    }
   }
  ]

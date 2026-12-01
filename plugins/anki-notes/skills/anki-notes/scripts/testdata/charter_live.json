@@ -1,0 +1,21 @@
+{
+ "id": 1796087074857,
+ "name": "Plugin Test",
+ "name_truncated": false,
+ "hierarchy": [
+  "Plugin Test"
+ ],
+ "modified": 1796087074,
+ "description": "## Scope\nA scratch deck for recording live anki-sync-mcp replies for the anki-notes plugin's tests. Delete it when done.\n\n## Out of scope\nAnything worth studying.\n\n## Adding\nAsk.\n\n## Stages\n`01 Probe` — throwaway cards.\n\n## Conventions\n- Tags: `pt::<area>::<topic>`.",
+ "description_truncated": false,
+ "dynamic": false,
+ "config_id": 1,
+ "config": {
+  "name": "Default",
+  "name_truncated": false,
+  "new_cards_per_day": 10,
+  "reviews_per_day": 100,
+  "max_answer_seconds": 60,
+  "desired_retention": 0.9
+ }
+}

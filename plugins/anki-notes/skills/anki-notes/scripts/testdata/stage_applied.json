@@ -1,0 +1,35 @@
+{
+ "idempotency_key": "stage-apply-ab2d5e5399fe0b23986d240cde6eb406feb0270b836fe71a73cbbd8c51d84a89",
+ "state": "committed",
+ "local_committed": true,
+ "remote_synced": true,
+ "media_synced": null,
+ "retryable": false,
+ "result": {
+  "deck": "Plugin Test::01 Probe",
+  "deck_id": 1796087074864,
+  "deck_created": false,
+  "items": [
+   {
+    "kind": "new",
+    "note_id": 1796087117696
+   },
+   {
+    "kind": "keep",
+    "note_id": 1796087099971
+   },
+   {
+    "kind": "rewrite",
+    "note_id": 1796087099972
+   },
+   {
+    "kind": "delete",
+    "note_ids": [
+     1796087099973
+    ]
+   }
+  ],
+  "placed_cards": 3,
+  "repositioned": 3
+ }
+}

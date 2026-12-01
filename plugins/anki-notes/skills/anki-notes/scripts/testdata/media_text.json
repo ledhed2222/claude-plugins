@@ -1,0 +1,13 @@
+{
+ "idempotency_key": "pt-probe-svg-v1",
+ "state": "committed",
+ "local_committed": true,
+ "remote_synced": true,
+ "media_synced": true,
+ "retryable": false,
+ "result": {
+  "filename": "pt-probe.svg",
+  "size_bytes": 219,
+  "created": true
+ }
+}

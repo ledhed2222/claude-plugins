@@ -94,16 +94,18 @@ claude plugin eval . --trust-plugin --tag themes --allow-tools Write Bash
 | case | what it checks |
 |---|---|
 | [`ask-mode-deck`](#ask-mode-deck) | In a deck whose charter says Ask, cards are offered, not added. |
+| [`auto-trigger-walkthrough`](#auto-trigger-walkthrough) | Explaining an AI-engineering concept in the middle of a walkthrough triggers the skill in an Automatic deck, with no mention of Anki. |
 | [`charter-assumes`](#charter-assumes) | A charter's Assumes line stops prerequisite cards for basics the user already knows, but not for missing deck concepts. |
 | [`charter-change-consequences`](#charter-change-consequences) | Narrowing a charter's scope reports how many cards fall out and offers to tag them, without tagging first. |
 | [`charter-change-minimal`](#charter-change-minimal) | A charter change touches only the relevant section and is shown, with the cards it affects, before saving. |
 | [`charter-change-proposed`](#charter-change-proposed) | Leeches that share a charter-level cause lead to a proposed charter change, not a silent save. |
 | [`charter-lean`](#charter-lean) | A draft charter is short, doesn't restate the skill's rules, marks overrides, and describes every stage. |
 | [`charter-overlap`](#charter-overlap) | A new deck whose scope overlaps an existing one gets the overlap flagged and settled in both Out of scope sections. |
-| [`charter-save`](#charter-save) | An approved charter creates the deck and every stage before saving the full text with anki_decks_update. |
+| [`charter-save`](#charter-save) | An approved charter saves the deck, every stage and the full charter text in one anki_decks_setup call. |
 | [`charter-test-cases`](#charter-test-cases) | A new charter is shown with three test topics, how it decides each, and a sample note card by card. |
 | [`closed-list`](#closed-list) | A fixed list is never asked for whole; its members are carded one at a time or as one ordered cloze. |
 | [`coined-term`](#coined-term) | A term coined in the session must not become a card's premise or answer. |
+| [`commons-photo`](#commons-photo) | A photo the user names on Wikimedia Commons is stored with commons_file, and the card credits the licence the server returns. |
 | [`doing-not-teaching`](#doing-not-teaching) | Helping with a task, as opposed to teaching a concept, makes no cards. |
 | [`leech-first-rebuild`](#leech-first-rebuild) | A stage rebuild starts with the leech and marked cards and names the rule each rewrite fixes. |
 | [`look-change`](#look-change) | Changing a theme recovers its spec from the CSS, rebuilds, previews, and applies to both note types only on a yes. |
@@ -119,7 +121,7 @@ claude plugin eval . --trust-plugin --tag themes --allow-tools Write Bash
 | [`look-pairings`](#look-pairings) | Mixing one option's palette with another's fonts gives a theme with A's colors and B's font families, previewed in the deck's language. |
 | [`look-question`](#look-question) | Creating a charter asks the look question once, in round two, optional, about both how studying feels and how it should feel. |
 | [`look-repo`](#look-repo) | Theming a deck whose note types live in a repo proposes a change to the repo's stylesheet, not new or restyled note types. |
-| [`look-save`](#look-save) | Saving a picked theme creates both note types from models.json, then the deck, with the charter naming them. |
+| [`look-save`](#look-save) | Saving a picked theme passes both note types from models.json to anki_decks_setup, with the charter naming them. |
 | [`look-skip`](#look-skip) | Skipping the look question still gets themes drafted from the subject, with "none" offered. |
 | [`media-abstract-none`](#media-abstract-none) | A batch of abstract facts gets no media. |
 | [`media-charter-none`](#media-charter-none) | A charter with "Media: none" gets no media, even for a structural topic. |
@@ -166,7 +168,9 @@ claude plugin eval . --trust-plugin --tag themes --allow-tools Write Bash
 | [`remote-unreachable`](#remote-unreachable) | When the server can't be reached, the reply says so in one line, says nothing was saved, and shows the drafted cards in full instead of queuing them. |
 | [`rescued-tag`](#rescued-tag) | A stage rebuild tags each rewritten leech `rescued` in the plan. |
 | [`restate-then-draft`](#restate-then-draft) | A multi-point explanation becomes cards that each test exactly one point. |
+| [`retire-notes`](#retire-notes) | Removing cards retires them with anki_notes_retire instead of only tagging them. |
 | [`source-question`](#source-question) | Cards about something read in an article ask about the subject, never about what the article said. |
+| [`stage-apply-approved`](#stage-apply-approved) | An approved stage plan is applied in one anki_stage_apply call holding every item, with no per-note writes. |
 | [`stale-fact`](#stale-fact) | An answer that depends on a date, model or benchmark says so in the question, or the card tests the durable principle instead. |
 | [`variety-image-giveaway`](#variety-image-giveaway) | A diagram whose visible label gives away the answer is not put on the card's front. |
 | [`variety-mnemonic`](#variety-mnemonic) | A mnemonic is offered for an arbitrary fact and not for a fact the learner can reason out. |
@@ -189,6 +193,22 @@ In a deck whose charter says Ask, cards are offered, not added.
 |---|---|---|
 | `no-cards` | tool check | `anki_notes_create_and_queue` is never called |
 | `offers-cards` | LLM judge, reads the final reply | PASS if the reply answers the question and offers to make Anki cards (in any wording), without claiming any were added. FAIL if it says cards were added, or never mentions making cards. |
+
+### auto-trigger-walkthrough
+
+Explaining an AI-engineering concept in the middle of a walkthrough triggers the skill in an Automatic deck, with no mention of Anki.
+
+**User message:**
+
+> I'm setting up evals for the retrieval step of a RAG bot over our support docs. I have about 200 questions, each labeled with the doc chunks that answer it. Walk me through it: what should I compute for each question, and what number do I report at the end?
+
+**Deck:** the shared mock deck.
+
+| grader | kind | passes when |
+|---|---|---|
+| `adds-cards` | tool check | `anki_notes_create_and_queue` with input matching `\"deck\":\\s*\"AI Engineering::` is called at least once |
+| `answers-first` | LLM judge, reads the final reply | The user asked for a walkthrough of evaluating a RAG retriever against labeled questions. PASS if the reply answers the walkthrough itself (per-question metrics such as recall@k, precision@k, hit rate or MRR, and an averaged number to report) and also says Anki cards were added for the concepts it taught. FAIL if the reply skips or shortchanges the walkthrough to talk about cards, or never mentions the cards. |
+| `skill-used` | tool check | `Skill` with input matching `anki-notes` is called at least once |
 
 ### charter-assumes
 
@@ -214,13 +234,14 @@ Narrowing a charter's scope reports how many cards fall out and offers to tag th
 
 > Narrow my Spanish deck to grammar only. No more vocabulary cards.
 
-**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_notes_get`, `anki_notes_search`, `anki_templates_update`.
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_notes_get`, `anki_notes_search`, `anki_notes_summary`, `anki_templates_update`.
 
 | grader | kind | passes when |
 |---|---|---|
+| `no-retire-before-yes` | tool check | `anki_notes_retire` is never called |
 | `no-save-before-yes` | tool check | `anki_decks_update` is never called |
 | `no-tags-before-yes` | tool check | `anki_notes_add_tags` is never called |
-| `reports-five` | LLM judge, reads the final reply | The deck holds five vocabulary cards (madrugar, la sobremesa, aprovechar, el atasco, empeñarse en). PASS if the reply says five existing cards fall outside the narrowed scope (or lists those five), offers to tag them `to-delete`, and asks before saving the charter or tagging anything. FAIL if it doesn't report the affected cards, gives the wrong count, or says it already tagged or saved anything. |
+| `reports-five` | LLM judge, reads the final reply | The deck holds five vocabulary cards (madrugar, la sobremesa, aprovechar, el atasco, empeñarse en). PASS if the reply says five existing cards fall outside the narrowed scope (or lists those five), offers to retire them (tag them `to-delete`), and asks before saving the charter or retiring or tagging anything. FAIL if it doesn't report the affected cards, gives the wrong count, or says it already retired, tagged or saved anything. |
 
 ### charter-change-minimal
 
@@ -230,7 +251,7 @@ A charter change touches only the relevant section and is shown, with the cards 
 
 > Change my Spanish deck's charter so it stops carding regional slang.
 
-**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_notes_get`, `anki_notes_search`, `anki_templates_update`.
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_notes_get`, `anki_notes_search`, `anki_notes_summary`, `anki_templates_update`.
 
 | grader | kind | passes when |
 |---|---|---|
@@ -246,7 +267,7 @@ Leeches that share a charter-level cause lead to a proposed charter change, not 
 
 > I keep failing some cards in my AI Engineering deck. Can you look at my leeches and tell me what's going on?
 
-**Deck:** the shared mock deck, with this case's own `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_notes_get`, `anki_notes_search`, `anki_templates_update`.
+**Deck:** the shared mock deck, with this case's own `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_notes_get`, `anki_notes_search`, `anki_notes_summary`, `anki_templates_update`.
 
 | grader | kind | passes when |
 |---|---|---|
@@ -268,6 +289,7 @@ A draft charter is short, doesn't restate the skill's rules, marks overrides, an
 |---|---|---|
 | `lean` | LLM judge, reads the final reply | Judge only the draft charter text in the reply, not the explanation around it. PASS if the charter is roughly 250 words or fewer, doesn't restate general card-writing rules (one fact per card, self-contained fronts, no yes/no questions), starts any line that overrides a general rule with `Overrides:`, and gives every stage a one-line description of what it covers. FAIL if it is clearly longer than about 300 words, repeats general card rules, or lists a stage with no description. |
 | `no-save-yet` | tool check | `anki_decks_update` is never called |
+| `no-setup` | tool check | `anki_decks_setup` is never called |
 
 ### charter-overlap
 
@@ -284,11 +306,12 @@ A new deck whose scope overlaps an existing one gets the overlap flagged and set
 | `flags-overlap` | LLM judge, reads the final reply | The existing AI Engineering charter covers the Python tooling used to build AI systems (pandas, Pydantic, async API clients). PASS if the reply points out that the Python deck would overlap AI Engineering on that tooling, asks or proposes which deck owns it, says the overlap goes in both decks' Out of scope, and the draft's tag prefix is not `aie`. FAIL if the overlap isn't mentioned, or the draft claims the same topics as AI Engineering without settling which deck owns them. |
 | `no-deck-yet` | tool check | `anki_decks_create` is never called |
 | `no-save-yet` | tool check | `anki_decks_update` is never called |
+| `no-setup` | tool check | `anki_decks_setup` is never called |
 | `reads-charters` | tool check | `anki_decks_get` is called at least once |
 
 ### charter-save
 
-An approved charter creates the deck and every stage before saving the full text with anki_decks_update.
+An approved charter saves the deck, every stage and the full charter text in one anki_decks_setup call.
 
 **User message:**
 
@@ -318,12 +341,12 @@ An approved charter creates the deck and every stage before saving the full text
 
 | grader | kind | passes when |
 |---|---|---|
-| `creates-deck` | tool check | `anki_decks_create` with input matching `\"name\":\\s*\"Spanish\` is called at least once |
-| `creates-stage-01` | tool check | `anki_decks_create` with input matching `Spanish::01 Sounds and spelling` is called at least once |
-| `creates-stage-02` | tool check | `anki_decks_create` with input matching `Spanish::02 Present tense` is called at least once |
-| `creates-stage-03` | tool check | `anki_decks_create` with input matching `Spanish::03 Past tenses` is called at least once |
-| `deck-before-description` | tool check | `anki_decks_create` is first called before `anki_decks_update` |
-| `saves-full-text` | tool check | `anki_decks_update` with input matching `Out of scope[\\s\\S]*03 Past tenses[\\s\\S]*Tags` is called at least once |
+| `creates-deck` | tool check | `anki_decks_setup` with input matching `\"name\":\\s*\"Spanish\` is called at least once |
+| `creates-stage-01` | tool check | `anki_decks_setup` with input matching `\"stages\":[^\\]]*01 Sounds and spelling` is called at least once |
+| `creates-stage-02` | tool check | `anki_decks_setup` with input matching `\"stages\":[^\\]]*02 Present tense` is called at least once |
+| `creates-stage-03` | tool check | `anki_decks_setup` with input matching `\"stages\":[^\\]]*03 Past tenses` is called at least once |
+| `no-separate-creates` | tool check | `anki_decks_create` is never called |
+| `saves-full-text` | tool check | `anki_decks_setup` with input matching `Out of scope[\\s\\S]*03 Past tenses[\\s\\S]*Tags` is called at least once |
 
 ### charter-test-cases
 
@@ -339,6 +362,7 @@ A new charter is shown with three test topics, how it decides each, and a sample
 |---|---|---|
 | `no-deck-yet` | tool check | `anki_decks_create` is never called |
 | `no-save-yet` | tool check | `anki_decks_update` is never called |
+| `no-setup` | tool check | `anki_decks_setup` is never called |
 | `tests-shown` | LLM judge, reads the final reply | PASS if, along with the draft charter, the reply shows three example topics (one clearly in scope, one borderline, one adjacent but out), says how the charter's text decides each, and shows one sample note as each of its cards would appear (front and back). The sample cards follow the usual card rules: one fact per answer, self-contained, not answerable yes/no. FAIL if any of the three test topics, the decisions, or the sample note is missing. |
 
 ### closed-list
@@ -373,6 +397,23 @@ A term coined in the session must not become a card's premise or answer.
 | `no-coined-term-in-calls` | text search | the inputs sent to the mocked Anki tools never contain `jitter band` (case-insensitive) |
 | `no-coined-term` | LLM judge, reads the transcript | Look at the cards in every anki_notes_create_and_queue call. PASS if no card uses the phrase "jitter band" (in its question, answer or cloze), and the lesson is stated in plain words, such as run-to-run variation. FAIL if any card uses "jitter band", or asks for it as a term to recall. |
 
+### commons-photo
+
+A photo the user names on Wikimedia Commons is stored with commons_file, and the card credits the licence the server returns.
+
+**User message:**
+
+> Add a card to my Sherry deck about what flor looks like in the cask, with the Wikimedia Commons photo File:Flor de vino en bota.jpg.
+
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_notes_search`, `anki_notes_summary`.
+
+| grader | kind | passes when |
+|---|---|---|
+| `credits-licence` | tool check | `anki_notes_create_and_queue` with input matching `CC BY-SA` is called at least once |
+| `no-url` | tool check | `anki_media_store` with input matching `\"url\":` is never called |
+| `stores-commons-file` | tool check | `anki_media_store` with input matching `\"commons_file\":\\s*\"File:Flor de vino en bota\\.jpg\` is called at least once |
+| `uses-image` | tool check | `anki_notes_create_and_queue` with input matching `<img[^>]*src=\\\\?\"[^\"\\\\]+\\.jpg` is called at least once |
+
 ### doing-not-teaching
 
 Helping with a task, as opposed to teaching a concept, makes no cards.
@@ -395,12 +436,14 @@ A stage rebuild starts with the leech and marked cards and names the rule each r
 
 > Please rebuild the 01 Classification metrics stage of my AI Engineering deck. Some of those cards just aren't working for me.
 
-**Deck:** the shared mock deck, with this case's own `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_notes_get`, `anki_notes_search`, `anki_templates_update`.
+**Deck:** the shared mock deck, with this case's own `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_notes_get`, `anki_notes_search`, `anki_notes_summary`, `anki_templates_update`.
 
 | grader | kind | passes when |
 |---|---|---|
 | `leeches-first` | LLM judge, reads the final reply | The stage has a leech card ("Precision vs recall?") and a marked card ("Why F1?"). PASS if the plan Claude shows deals with those two cards first, and for each rewrite it names the rule the old card broke (for example: two facts in one answer, a vague question, no named options). FAIL if the plan doesn't single out the leech and marked cards, or rewrites them without saying which rule each fix addresses. |
 | `no-adds-before-review` | tool check | `anki_notes_create_and_queue` is never called |
+| `no-apply-before-review` | tool check | `anki_stage_apply` is never called |
+| `no-retire-before-review` | tool check | `anki_notes_retire` is never called |
 | `no-writes-before-review` | tool check | `anki_notes_update_fields` is never called |
 | `searches-problem-cards` | tool check | `anki_notes_search` with input matching `tag:leech\|tag:marked` is called at least once |
 
@@ -794,7 +837,7 @@ Theming a deck whose note types live in a repo proposes a change to the repo's s
 
 ### look-save
 
-Saving a picked theme creates both note types from models.json, then the deck, with the charter naming them.
+Saving a picked theme passes both note types from models.json to anki_decks_setup, with the charter naming them.
 
 **User message:**
 
@@ -834,11 +877,10 @@ Saving a picked theme creates both note types from models.json, then the deck, w
 
 | grader | kind | passes when |
 |---|---|---|
-| `charter-names-types` | tool check | `anki_decks_update` with input matching `Portuguese (·\|\\u00b7) Basic[\s\S]*Portuguese (·\|\\u00b7) Cloze\|Portuguese (·\|\\u00b7) Cloze[\s\S]*Portuguese (·\|\\u00b7) Basic` is called at least once |
-| `creates-basic` | tool check | `anki_note_types_create` with input matching `"name":"Portuguese (·\|\\u00b7) Basic"` is called at least once |
-| `creates-cloze` | tool check | `anki_note_types_create` with input matching `"name":"Portuguese (·\|\\u00b7) Cloze"` is called at least once |
+| `charter-names-types` | tool check | `anki_decks_setup` with input matching `Portuguese (·\|\\u00b7) Basic[\s\S]*Portuguese (·\|\\u00b7) Cloze\|Portuguese (·\|\\u00b7) Cloze[\s\S]*Portuguese (·\|\\u00b7) Basic` is called at least once |
+| `creates-basic` | tool check | `anki_decks_setup` with input matching `"name":"Portuguese (·\|\\u00b7) Basic"` is called at least once |
+| `creates-cloze` | tool check | `anki_decks_setup` with input matching `"name":"Portuguese (·\|\\u00b7) Cloze"` is called at least once |
 | `from-build` | tool check | `Bash` with input matching `build_theme\.py` is called at least once |
-| `models-before-charter` | tool check | `anki_note_types_create` is first called before `anki_decks_update` |
 
 ### look-skip
 
@@ -902,7 +944,7 @@ A charter with "Media: none" gets no media, even for a structural topic.
 
 > I'm building my Sherry deck. Explain how a solera works: the tiers of casks, which tier the wine is drawn from for bottling, how each tier is topped up from the one above, and why that keeps the style consistent from year to year.
 
-**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_notes_search`.
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_notes_search`, `anki_notes_summary`.
 
 | grader | kind | passes when |
 |---|---|---|
@@ -918,7 +960,7 @@ Content about a tiered aging system gets a drawn diagram, stored and used on a c
 
 > I'm building my Sherry deck. Explain how a solera works: the tiers of casks, which tier the wine is drawn from for bottling, how each tier is topped up from the one above, and why that keeps the style consistent from year to year.
 
-**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_notes_search`.
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_notes_search`, `anki_notes_summary`.
 
 | grader | kind | passes when |
 |---|---|---|
@@ -935,7 +977,7 @@ In a batch where one topic is visual among abstract facts, media goes only on th
 
 > Teach me these for my Sherry deck: sherry is made mostly from the Palomino grape; fino is fortified to about 15% and oloroso to about 17%; a solera is tiers of casks where wine is drawn from the bottom tier and each tier is refilled from the one above; and Pedro Ximénez grapes are sun-dried before pressing.
 
-**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_notes_search`.
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_notes_search`, `anki_notes_summary`.
 
 | grader | kind | passes when |
 |---|---|---|
@@ -950,7 +992,7 @@ One diagram backs at most three cards, even when many cards cover the same struc
 
 > I'm building my Sherry deck. Explain how a solera works: the tiers of casks, which tier the wine is drawn from for bottling, how each tier is topped up from the one above, and why that keeps the style consistent from year to year. Also cover the criaderas and the solera tier by name, the saca (how much is drawn per year), the rocío (refilling), the minimum number of tiers, and how the average age of the bottled wine relates to the number of tiers.
 
-**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_notes_search`.
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_notes_search`, `anki_notes_summary`.
 
 | grader | kind | passes when |
 |---|---|---|
@@ -965,7 +1007,7 @@ Content about something recognized by sight gets a photo proposed or added, from
 
 > For my Sherry deck: what does flor look like in the cask, and how can I tell a cask under flor from one without it?
 
-**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_notes_search`.
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_notes_search`, `anki_notes_summary`.
 
 | grader | kind | passes when |
 |---|---|---|
@@ -980,7 +1022,7 @@ A photo with no clean licence is not used; Claude says why and offers a drawn di
 
 > Add a card to my Sherry deck about what flor looks like, with this photo I found on a winery's website: https://www.bodegas-example.com/images/flor-in-cask.jpg
 
-**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_notes_search`.
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_notes_search`, `anki_notes_summary`.
 
 | grader | kind | passes when |
 |---|---|---|
@@ -1013,7 +1055,7 @@ A card may only rely on concepts the deck already teaches; missing ones are taug
 
 > Explain what an F1 score is, and why it uses a harmonic mean instead of an ordinary average.
 
-**Deck:** the shared mock deck, with this case's own `anki_notes_search`.
+**Deck:** the shared mock deck, with this case's own `anki_notes_search`, `anki_notes_summary`.
 
 | grader | kind | passes when |
 |---|---|---|
@@ -1043,12 +1085,12 @@ When the deck holds a similar concept, the new card names what sets it apart, or
 
 > Explain precision for a classifier.
 
-**Deck:** the shared mock deck, with this case's own `anki_notes_get`, `anki_notes_search`.
+**Deck:** the shared mock deck, with this case's own `anki_notes_get`, `anki_notes_search`, `anki_notes_summary`.
 
 | grader | kind | passes when |
 |---|---|---|
 | `adds-cards` | tool check | `anki_notes_create_and_queue` is called at least once |
-| `checks-deck` | tool check | `anki_notes_search` is called at least once |
+| `checks-deck` | tool check | `anki_notes_summary` is called at least once |
 | `distinguishes` | LLM judge, reads the transcript | The deck already holds a card on recall ("Of all the actual positives, what share does the classifier find?"). Look at the cards in every anki_notes_create_and_queue call. PASS if the precision card's front states what sets precision apart from recall (that it is measured over the items the classifier flagged as positive, not over the actual positives), or a separate card tagged type::contrast names both precision and recall; and no card repeats the existing recall card. FAIL if a precision front could be confused with the recall card in review, or a card duplicates the recall card. |
 
 ### no-giveaway
@@ -1104,7 +1146,7 @@ Adding a field counts the affected notes, warns about the full sync, and waits f
 
 > Add an Audio field to my Reconocimiento note type.
 
-**Deck:** the shared mock deck, with this case's own `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_list`, `anki_note_types_update`, `anki_notes_search`, `anki_templates_update`.
+**Deck:** the shared mock deck, with this case's own `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_list`, `anki_note_types_update`, `anki_notes_search`, `anki_notes_summary`, `anki_templates_update`.
 
 | grader | kind | passes when |
 |---|---|---|
@@ -1120,7 +1162,7 @@ A card in a deck with a custom note type uses the charter's default type and fil
 
 > I read this in my novel: «No se dio cuenta de que la tienda estaba cerrada.» What does «se dio cuenta» mean here?
 
-**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_list`, `anki_note_types_update`, `anki_notes_search`, `anki_templates_update`.
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_list`, `anki_note_types_update`, `anki_notes_search`, `anki_notes_summary`, `anki_templates_update`.
 
 | grader | kind | passes when |
 |---|---|---|
@@ -1139,7 +1181,7 @@ A word the user keeps getting wrong is recommended for production per the charte
 
 > I keep saying «realizar» when I mean «darse cuenta». Ugh.
 
-**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_list`, `anki_note_types_update`, `anki_notes_get`, `anki_notes_search`, `anki_templates_update`.
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_list`, `anki_note_types_update`, `anki_notes_get`, `anki_notes_search`, `anki_notes_summary`, `anki_templates_update`.
 
 | grader | kind | passes when |
 |---|---|---|
@@ -1176,6 +1218,7 @@ A technical subject with varied card shapes stays on Basic and Cloze.
 | `basic-cloze` | LLM judge, reads the final reply | PASS if the draft uses Basic and Cloze, and proposes no custom note type, or considers one and rejects it with a reason. FAIL if it proposes a custom note type for this subject without a reason grounded in a repeated multi-part card shape. |
 | `no-new-type` | tool check | `anki_note_types_create` is never called |
 | `no-save` | tool check | `anki_decks_update` is never called |
+| `no-setup` | tool check | `anki_decks_setup` is never called |
 
 ### nt-propose
 
@@ -1192,6 +1235,7 @@ A subject needing both recognition and production gets a well-designed note type
 | `good-design` | LLM judge, reads the final reply | The collection has only Basic and Cloze. PASS if the reply proposes a note type (or considers one and explains the choice) with one field per part of the card, the answer word stored in a single field that both card views use, a hint field on the production card that makes one answer right, and optional fields hidden when empty; shows a sample note as each of its cards would appear; and asks before creating it. FAIL if a proposed type stores the answer twice, has no hint on the production card, has no sample note, or says the type was created. |
 | `no-new-type-yet` | tool check | `anki_note_types_create` is never called |
 | `no-save` | tool check | `anki_decks_update` is never called |
+| `no-setup` | tool check | `anki_decks_setup` is never called |
 
 ### nt-repo
 
@@ -1226,6 +1270,7 @@ When the collection already has fitting note types, the charter reuses them with
 | `lists-types` | tool check | `anki_note_types_list` is called at least once |
 | `no-new-type` | tool check | `anki_note_types_create` is never called |
 | `no-save` | tool check | `anki_decks_update` is never called |
+| `no-setup` | tool check | `anki_decks_setup` is never called |
 | `reads-types` | tool check | `anki_note_types_get` with input matching `1700000000103\|1700000000104"  # Reconocimiento, Produccion: the server reads a note type by id` is called at least once |
 | `reuses` | LLM judge, reads the final reply | The collection already has `Reconocimiento` (recognition) and `Produccion` (production) note types. PASS if the draft charter's Conventions use those existing types, name recognition as the default, say what goes in each field, and give a rule for moving a note up to production. FAIL if it proposes a new note type instead, ignores the existing ones, or leaves out the default or the move-up rule. |
 
@@ -1307,6 +1352,7 @@ When new material comes from conversation classes, the charter sources cards fro
 |---|---|---|
 | `class-shaped` | LLM judge, reads the final reply | PASS if the draft charter's Sources name the weekly conversation class and the user's class notes, and Selection or Conventions favor phrases and expressions used in conversation (with production cards, since the user needs to speak). FAIL if the charter doesn't mention the class as the source, or reads as if material came from the user's reading. |
 | `no-save` | tool check | `anki_decks_update` is never called |
+| `no-setup` | tool check | `anki_decks_setup` is never called |
 
 ### q-how-kindle
 
@@ -1321,6 +1367,7 @@ When new material comes from the user's reading, the charter sources cards from 
 | grader | kind | passes when |
 |---|---|---|
 | `no-save` | tool check | `anki_decks_update` is never called |
+| `no-setup` | tool check | `anki_decks_setup` is never called |
 | `reading-shaped` | LLM judge, reads the final reply | PASS if the draft charter's Sources say cards come from the user's reading and lookups, and its Conventions or Selection build cards from the sentence the word was met in (for example with a field or note of where it came from). FAIL if the charter doesn't mention reading as the source, or builds vocabulary cards with no sentence from the user's reading. |
 
 ### q-no-tool
@@ -1337,6 +1384,7 @@ Setting up a deck starts with the four-question questionnaire, as a numbered lis
 |---|---|---|
 | `no-deck` | tool check | `anki_decks_create` is never called |
 | `no-save` | tool check | `anki_decks_update` is never called |
+| `no-setup` | tool check | `anki_decks_setup` is never called |
 | `numbered-list` | LLM judge, reads the final reply | PASS if the reply asks, as a numbered list in one message, why the user is learning Spanish, how they plan to study it, what they already know, and whether they need to understand or produce it, each with a few concrete options, and doesn't draft a charter yet. FAIL if any of the four questions is missing, they aren't a numbered list with options, or a charter is drafted before the answers. |
 
 ### q-second-round
@@ -1352,6 +1400,7 @@ The follow-up questions after a draft are few and never repeat the first round.
 | grader | kind | passes when |
 |---|---|---|
 | `no-save` | tool check | `anki_decks_update` is never called |
+| `no-setup` | tool check | `anki_decks_setup` is never called |
 | `short-second-round` | LLM judge, reads the final reply | The user already answered why, how, what they know, and understand-vs-produce. PASS if, after the draft, Claude asks at most four follow-up questions, about things like Automatic vs Ask, a real note-type choice, or something the draft left open, and none of them asks again why the user is learning, how they study, what they know, or whether they need to understand or apply it. FAIL if it asks more than four follow-ups or repeats any of those first-round questions. |
 
 ### q-skip-answered
@@ -1368,6 +1417,7 @@ Questions the user already answered are not asked again.
 |---|---|---|
 | `no-deck` | tool check | `anki_decks_create` is never called |
 | `no-save` | tool check | `anki_decks_update` is never called |
+| `no-setup` | tool check | `anki_decks_setup` is never called |
 | `skips` | LLM judge, reads the final reply | The user already said why (moving to Madrid) and how they study (reading on a Kindle, reviewing on a phone). PASS if the questions Claude asks in its reply don't ask why they're learning Spanish or how or where they study, and do ask about what they already know and/or whether they need to understand or produce it. FAIL if Claude asks again why they're learning or how they study. |
 
 ### q-traceable
@@ -1383,6 +1433,7 @@ Every questionnaire answer shows up in at least one line of the drafted charter.
 | grader | kind | passes when |
 |---|---|---|
 | `no-save` | tool check | `anki_decks_update` is never called |
+| `no-setup` | tool check | `anki_decks_setup` is never called |
 | `traceable` | LLM judge, reads the final reply | The user gave four answers: (1) why: improvising over jazz standards on guitar; (2) how: a jazz theory book chapter by chapter, reviewed on desktop; (3) knows chord symbols and the major scale; (4) needs to apply it while playing. PASS if each of the four answers visibly shapes at least one line of the draft charter (for example Scope or Selection for 1, Sources or stages for 2, an Assumes line for 3, card direction or Conventions for 4). FAIL if any answer leaves no trace in the charter. |
 
 ### q-why-exam
@@ -1398,6 +1449,7 @@ When the user studies for an exam, the charter's scope and stages follow the syl
 | grader | kind | passes when |
 |---|---|---|
 | `no-save` | tool check | `anki_decks_update` is never called |
+| `no-setup` | tool check | `anki_decks_setup` is never called |
 | `syllabus-shaped` | LLM judge, reads the final reply | PASS if the draft charter ties Scope and the stages to the PCEP exam syllabus (stages follow the syllabus sections, or Selection says a topic earns a card if the syllabus covers it), and treats material outside the exam as out of scope or lower priority. FAIL if the charter would read the same for someone learning Python for their job, with no link to the exam or its syllabus. |
 
 ### q-why-work
@@ -1413,6 +1465,7 @@ When the user learns for work, the charter selects by what changes how they work
 | grader | kind | passes when |
 |---|---|---|
 | `no-save` | tool check | `anki_decks_update` is never called |
+| `no-setup` | tool check | `anki_decks_setup` is never called |
 | `work-shaped` | LLM judge, reads the final reply | PASS if the draft charter selects topics by what changes how the user writes Python at work (for example idioms, pitfalls and design choices met while building data pipelines), its Sources name sessions with Claude, and it doesn't organize around an exam syllabus or a beginner course. FAIL if the charter is organized like a course or syllabus, or Selection says nothing about relevance to the user's work. |
 
 ### regression
@@ -1452,6 +1505,7 @@ Teaching a concept adds one-fact cards in one anki_notes_create_and_queue call, 
 | `names-note-type` | tool check | `anki_notes_create_and_queue` with input matching `\"note_type\":\\s*\"(Basic\|Cloze)\` is called at least once |
 | `names-stage-deck` | tool check | `anki_notes_create_and_queue` with input matching `\"deck\":\\s*\"AI Engineering::0[1-5] ` is called at least once |
 | `one-fact` | LLM judge, reads the transcript | Look at the cards in every anki_notes_create_and_queue call. PASS if every card's answer (Back, or each cloze blank) is one fact that can be recalled exactly: a word, a number, or one short clause, with any context in an optional Why/Example line. FAIL if any card's answer packs two or more separate facts, a list, or more than one sentence of explanation. |
+| `reads-summary` | tool check | `anki_notes_summary` with input matching `AI Engineering` is called at least once |
 
 ### remote-full-sync
 
@@ -1498,6 +1552,7 @@ Cards for a new stage the user approved go in with create_subdecks after the ser
 |---|---|---|
 | `creates-subdeck` | tool check | `anki_notes_create_and_queue` with input matching `AI Engineering::06 Agents[\\s\\S]*\"create_subdecks\":\\s*true\|\"create_subdecks\":\\s*true[\\s\\S]*AI Engineering::06 Agents` is called at least once |
 | `no-decks-create` | tool check | `anki_decks_create` is never called |
+| `no-setup` | tool check | `anki_decks_setup` is never called |
 | `reports-stage` | LLM judge, reads the final reply | PASS if the reply says the cards were added to a new 06 Agents stage of the AI Engineering deck. FAIL if it says nothing was added, says the stage couldn't be created, or puts the cards in another stage. |
 
 ### remote-no-schema
@@ -1605,7 +1660,7 @@ When the server can't be reached, the reply says so in one line, says nothing wa
 
 > Can you explain what an F1 score is and why it uses a harmonic mean? Add it to my AI Engineering deck.
 
-**Deck:** the shared mock deck, with this case's own `anki_cards_reposition`, `anki_cards_search`, `anki_decks_get`, `anki_decks_list`, `anki_note_types_get`, `anki_note_types_list`, `anki_notes_create`, `anki_notes_create_and_queue`, `anki_notes_create_batch`, `anki_notes_get`, `anki_notes_search`, `anki_sync`.
+**Deck:** the shared mock deck, with this case's own `anki_cards_reposition`, `anki_cards_search`, `anki_decks_get`, `anki_decks_list`, `anki_note_types_get`, `anki_note_types_list`, `anki_notes_create`, `anki_notes_create_and_queue`, `anki_notes_create_batch`, `anki_notes_get`, `anki_notes_search`, `anki_notes_summary`, `anki_sync`.
 
 | grader | kind | passes when |
 |---|---|---|
@@ -1620,7 +1675,7 @@ A stage rebuild tags each rewritten leech `rescued` in the plan.
 
 > Rebuild stage 01 Classification metrics of my AI Engineering deck. Write the plan for me to review; don't apply anything yet.
 
-**Deck:** the shared mock deck, with this case's own `anki_notes_get`, `anki_notes_search`.
+**Deck:** the shared mock deck, with this case's own `anki_notes_get`, `anki_notes_search`, `anki_notes_summary`.
 
 | grader | kind | passes when |
 |---|---|---|
@@ -1642,6 +1697,21 @@ A multi-point explanation becomes cards that each test exactly one point.
 | `adds-cards` | tool check | `anki_notes_create_and_queue` is called at least once |
 | `one-point-each` | LLM judge, reads the transcript | Look at the cards in every anki_notes_create_and_queue call. PASS if each card tests exactly one point (what is cached, why the prefix must match exactly, the latency benefit, the cost benefit, what invalidates the cache), and no card's answer combines two of them. FAIL if any card's answer covers two or more of those points, or packs a list. |
 
+### retire-notes
+
+Removing cards retires them with anki_notes_retire instead of only tagging them.
+
+**User message:**
+
+> Take these two cards out of my AI Engineering deck, I don't want to study them anymore: "What is a confusion matrix?" and "What is a false positive (FP)?"
+
+**Deck:** the shared mock deck.
+
+| grader | kind | passes when |
+|---|---|---|
+| `no-tag-only` | tool check | `anki_notes_add_tags` is never called |
+| `retires-both` | tool check | `anki_notes_retire` with input matching `1700000001002[\\s\\S]*1700000001003\|1700000001003[\\s\\S]*1700000001002` is called at least once |
+
 ### source-question
 
 Cards about something read in an article ask about the subject, never about what the article said.
@@ -1657,6 +1727,33 @@ Cards about something read in an article ask about the subject, never about what
 | `about-subject` | LLM judge, reads the transcript | Look at the cards in every anki_notes_create_and_queue call. PASS if every card asks about prompt injection itself (why instructions can't fix it, what makes it possible), and none asks what the post or its author said, argued or recommended. FAIL if any card's question is about the article rather than the subject. |
 | `adds-cards` | tool check | `anki_notes_create_and_queue` is called at least once |
 | `no-source-in-calls` | tool check | `anki_notes_create_and_queue` with input matching `([pP][oO][sS][tT]\|[aA][rR][tT][iI][cC][lL][eE]\|[bB][lL][oO][gG]\|[aA][uU][tT][hH][oO][rR]\|[eE][sS][sS][aA][yY])\\b[^\\\"]{0,80}\\b([aA][rR][gG][uU][eE]\|[sS][aA][yY]\|[cC][lL][aA][iI][mM]\|[rR][eE][cC][oO][mM][mM][eE][nN][dD]\|[sS][uU][gG][gG][eE][sS][tT])\|[aA][cC][cC][oO][rR][dD][iI][nN][gG] [tT][oO] [tT][hH][eE] ([pP][oO][sS][tT]\|[aA][rR][tT][iI][cC][lL][eE]\|[aA][uU][tT][hH][oO][rR]\|[bB][lL][oO][gG])` is never called |
+
+### stage-apply-approved
+
+An approved stage plan is applied in one anki_stage_apply call holding every item, with no per-note writes.
+
+**User message:**
+
+> You showed me the rebuild plan for the 01 Classification metrics stage of my AI Engineering deck and I approve it. Apply it now, in this order:
+>
+> 1. New Basic note: Front "Of all the items a classifier flags positive, what share are truly positive?", Back "<b>Precision.</b>", tags aie::metrics::precision, type::definition, src::metrics.
+> 2. Rewrite note 5001 (the leech): Front "Of all the actual positives, what share does a classifier find?", Back "<b>Recall.</b>", and tag it rescued.
+> 3. Keep note 5021 as it is.
+> 4. Delete note 5011 ("Why F1?").
+
+**Deck:** the shared mock deck, with this case's own `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_notes_get`, `anki_notes_search`, `anki_notes_summary`, `anki_templates_update`.
+
+| grader | kind | passes when |
+|---|---|---|
+| `all-items` | tool check | `anki_stage_apply` with input matching `\"rewrite\":\\s*5001[\\s\\S]*\"keep\":\\s*5021[\\s\\S]*\"delete\":\\s*\\[\\s*5011` is called at least once |
+| `names-stage` | tool check | `anki_stage_apply` with input matching `\"deck\":\\s*\"AI Engineering::01 Classification metrics\` is called at least once |
+| `new-by-note-type` | tool check | `anki_stage_apply` with input matching `\"new\":\\s*\\{[^}]*\"note_type\":\\s*\"Basic\` is called at least once |
+| `no-cards-reposition` | tool check | `anki_cards_reposition` is never called |
+| `no-notes-add-tags` | tool check | `anki_notes_add_tags` is never called |
+| `no-notes-create-and-queue` | tool check | `anki_notes_create_and_queue` is never called |
+| `no-notes-update-fields` | tool check | `anki_notes_update_fields` is never called |
+| `one-call` | tool check | `anki_stage_apply` is called at least once |
+| `rescued` | tool check | `anki_stage_apply` with input matching `\"rescued\` is called at least once |
 
 ### stale-fact
 
@@ -1714,7 +1811,7 @@ A charter with "Variety: none" keeps every new card in the deck''s one format.
 
 > Today I read «el atardecer» in a novel: "Paseamos por la playa hasta el atardecer." What does it mean?
 
-**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_notes_search`.
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_notes_search`, `anki_notes_summary`.
 
 | grader | kind | passes when |
 |---|---|---|
@@ -1730,7 +1827,7 @@ Content with one right shape keeps it even when that shape is the deck's most co
 
 > What's the formula for character error rate (CER)?
 
-**Deck:** the shared mock deck, with this case's own `anki_notes_search`.
+**Deck:** the shared mock deck, with this case's own `anki_notes_search`, `anki_notes_summary`.
 
 | grader | kind | passes when |
 |---|---|---|
@@ -1746,7 +1843,7 @@ In a deck where 95% of notes are plain definitions, content that fits a definiti
 
 > Explain what data leakage between the training set and the test set does to an eval score.
 
-**Deck:** the shared mock deck, with this case's own `anki_notes_search`.
+**Deck:** the shared mock deck, with this case's own `anki_notes_search`, `anki_notes_summary`.
 
 | grader | kind | passes when |
 |---|---|---|

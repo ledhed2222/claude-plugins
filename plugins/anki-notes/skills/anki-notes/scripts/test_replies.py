@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 from fixtures import deck_notes, load, raw
-from replies import ReplyError, card_ids, decks, description, error_code, first_field, key, notes, parse, read, templates, unwrap
+from replies import ReplyError, decks, description, error_code, first_field, notes, parse, read, templates, unwrap
 
 # the fixture collection the replies describe
 _DECKS = ["AI Engineering", "AI Engineering::01 Classification metrics", "Default"]
@@ -15,8 +15,6 @@ _SEARCH = [(1795478372709, "What is <b>recall</b>?"), (1795478391691, "Which eva
 _DECK_NOTES = [(1795478372709, "Basic", ["to-delete"]), (1795478391691, "Basic", ["ai::evals", "type::contrast"]),
                (1795478391692, "Cloze", ["ai::metrics"]), (1795478708394, "Basic", ["aie::metrics::basics", "src::metrics", "type::definition"])]
 _TEMPLATES = {"Card 1": {"Front": "{{Front}}", "Back": "{{FrontSide}}\n\n<hr id=answer>\n\n{{Back}}"}}
-_CARDS = {1795478372709: [1795478372709], 1795478391691: [1795478391691], 1795478391692: [1795478391692, 1795478391693],
-          1795478708394: [1795478708394]}
 
 
 class UnwrapTests(unittest.TestCase):
@@ -27,11 +25,6 @@ class UnwrapTests(unittest.TestCase):
         self.assertEqual(unwrap({"content": [{"type": "text", "text": '{"a": 1}'}], "isError": False}), {"a": 1})
         self.assertEqual(unwrap({"content": [], "structuredContent": {"a": 2}}), {"a": 2})
         self.assertEqual(unwrap({"jsonrpc": "2.0", "id": 1, "result": {"content": [{"type": "text", "text": "{}"}]}}), {})
-
-    def test_key_is_stable_distinct_and_short(self):
-        self.assertEqual(key("add", "D", {"Front": "Q"}), key("add", "D", {"Front": "Q"}))
-        self.assertNotEqual(key("add", "D", {"Front": "Q"}), key("add", "D", {"Front": "R"}))
-        self.assertLessEqual(len(key("x")), 128)  # anki-sync-mcp's idempotency_key limit
 
 
 class ReadsTests(unittest.TestCase):
@@ -55,9 +48,6 @@ class ReadsTests(unittest.TestCase):
 
     def test_templates(self):
         self.assertEqual(templates(load("templates")), _TEMPLATES)
-
-    def test_card_ids(self):
-        self.assertEqual(card_ids([load("card_ids")]), _CARDS)
 
     def test_unreachable_is_an_error(self):
         with self.assertRaises(ReplyError):
@@ -85,11 +75,6 @@ class ReadsTests(unittest.TestCase):
     def test_single_create_duplicate_is_a_tool_error(self):
         with self.assertRaisesRegex(ReplyError, "DUPLICATE_NOTE"):
             load("note_duplicate")
-
-    def test_batch_card_ids_skip_duplicates(self):
-        receipt = load("add_mixed")
-        created = receipt["result"]["notes"][0]
-        self.assertEqual(card_ids([receipt]), {created["note_id"]: created["card_ids"]})
 
     def test_error_codes(self):
         for op, code in (("note_duplicate", "DUPLICATE_NOTE"), ("note_type_manual_change", "MANUAL_CHANGE_REQUIRED"),
@@ -121,14 +106,10 @@ class ReadsTests(unittest.TestCase):
         """Recorded: anki_notes_create_and_queue with one new note and one duplicate."""
         receipt = load("queue_mixed")
         created, duplicate = receipt["result"]["notes"]
-        self.assertEqual(card_ids([receipt]), {created["note_id"]: created["card_ids"]})
+        self.assertEqual((created["status"], bool(created["card_ids"])), ("created", True))
         self.assertEqual((duplicate["status"], duplicate["created"]), ("duplicate", False))
         self.assertTrue(receipt["remote_synced"])
         self.assertEqual(receipt["result"]["decks_created"], [])
-
-    def test_create_receipt_carries_card_ids(self):
-        created = load("note_created")["result"]
-        self.assertEqual(card_ids([load("note_created")]), {created["note_id"]: created["card_ids"]})
 
 
 class ParseTests(unittest.TestCase):

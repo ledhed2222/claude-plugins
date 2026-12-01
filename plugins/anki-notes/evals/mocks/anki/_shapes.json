@@ -1,5 +1,5 @@
 {
- "source": "anki-sync-mcp at ledhed2222/anki-sync-mcp 47c5699 (PR #36 merged): keys every successful reply has, from replies recorded against a live server. Tools not listed are not checked. anki_notes_create_and_queue's schema is the issue51 branch's tools/list (anki-sync-mcp PR #48, f7ec5d1); its reply keys and anki_media_store's are hand-derived, pending a recording.",
+ "source": "anki-sync-mcp, keys every successful reply has, from replies recorded against a live server: 47c5699 (PR #36) for the older tools, and the deployed server with #48, #50 and #53 on 2026-12-01 for anki_notes_create_and_queue, anki_media_store, anki_decks_setup, anki_stage_apply, anki_notes_summary and anki_notes_retire (skills/anki-notes/scripts/testdata; test_fixtures.py checks each recorded reply has these keys). Tools not listed are not checked.",
  "tools": {
   "anki_decks_list": {
    "keys": [
@@ -148,5 +148,36 @@
     "result"
    ]
   }
+ },
+ "anki_notes_summary": {
+  "keys": [
+   "deck",
+   "items",
+   "offset",
+   "limit",
+   "total",
+   "has_more"
+  ]
+ },
+ "anki_decks_setup": {
+  "keys": [
+   "idempotency_key",
+   "state",
+   "result"
+  ]
+ },
+ "anki_stage_apply": {
+  "keys": [
+   "idempotency_key",
+   "state",
+   "result"
+  ]
+ },
+ "anki_notes_retire": {
+  "keys": [
+   "idempotency_key",
+   "state",
+   "result"
+  ]
  }
 }

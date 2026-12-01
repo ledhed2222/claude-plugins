@@ -1,8 +1,10 @@
 """The fixtures, the tools named in the skill and the calls scripts plan all match the server's real tool list."""
+import json
 import re
 import unittest
 
-from fixtures import DATA, HERE, OPERATIONS, check_args, tools
+from fixtures import DATA, HERE, OPERATIONS, check_args, load, tools
+from replies import ReplyError
 
 _SKILL_DIR = HERE.parent
 
@@ -14,6 +16,18 @@ class FixtureTests(unittest.TestCase):
 
     def test_fixture_tools_exist(self):
         self.assertEqual(sorted(set(OPERATIONS.values()) - set(tools())), [])
+
+    def test_recorded_replies_have_the_mock_shapes(self):
+        """Each recorded success has the keys the eval mocks are checked against, so the mocks follow real replies."""
+        shapes = json.loads((HERE.parents[2] / "evals" / "mocks" / "anki" / "_shapes.json").read_text())
+        for op, tool in OPERATIONS.items():
+            try:
+                payload = load(op)
+            except ReplyError:
+                continue
+            if tool in shapes and isinstance(payload, dict):
+                missing = set(shapes[tool]["keys"]) - set(payload)
+                self.assertEqual(missing, set(), f"{op}.json ({tool}) lacks {sorted(missing)}")
 
 
 class ToolNameTests(unittest.TestCase):

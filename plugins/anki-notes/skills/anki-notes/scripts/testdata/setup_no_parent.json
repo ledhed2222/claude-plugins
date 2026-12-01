@@ -1,0 +1,9 @@
+{
+ "content": [
+  {
+   "type": "text",
+   "text": "Error executing tool anki_decks_setup: {\"code\":\"NOT_FOUND\",\"message\":\"parent deck 'Nope' not found; create it first\",\"correlation_id\":\"61667cbf-f69c-4252-9f39-98cad180760f\"}"
+  }
+ ],
+ "isError": true
+}

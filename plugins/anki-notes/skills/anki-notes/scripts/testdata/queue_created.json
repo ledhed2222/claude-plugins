@@ -1,0 +1,41 @@
+{
+ "idempotency_key": "create-and-queue-6a9d6c3ac3cb3e24bcbdaccb12443987e9d5d41ebb9866732468761f65cb74d3",
+ "state": "committed",
+ "local_committed": true,
+ "remote_synced": true,
+ "media_synced": null,
+ "retryable": false,
+ "result": {
+  "notes": [
+   {
+    "status": "created",
+    "note_id": 1796087099971,
+    "card_ids": [
+     1796087099971
+    ],
+    "created": true
+   },
+   {
+    "status": "created",
+    "note_id": 1796087099972,
+    "card_ids": [
+     1796087099972
+    ],
+    "created": true
+   },
+   {
+    "status": "created",
+    "note_id": 1796087099973,
+    "card_ids": [
+     1796087099973,
+     1796087099974
+    ],
+    "created": true
+   }
+  ],
+  "created": 3,
+  "duplicates": 0,
+  "decks_created": [],
+  "first_repositioned": 2
+ }
+}

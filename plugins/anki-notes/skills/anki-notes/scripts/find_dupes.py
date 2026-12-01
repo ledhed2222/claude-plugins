@@ -3,8 +3,8 @@
 
 Usage: python3 -I find_dupes.py <cards.json> <search-reply.json>... [--threshold 0.5]
 
-The replies are the saved pages of anki_notes_search for deck:"<subject>",
-every note type, in one file or several. cards.py check runs this along with
+The replies are the saved pages of anki_notes_summary for the subject deck,
+in one file or several. cards.py check runs this along with
 the other checks. Prints, per draft,
 the deck's notes worded most like it, and the earlier drafts in the batch
 ("draft #n"). It only lists candidates: Claude decides what is a repeat, a near

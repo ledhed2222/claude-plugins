@@ -1,0 +1,20 @@
+{
+ "idempotency_key": "pt-commons-example-v1",
+ "state": "committed",
+ "local_committed": true,
+ "remote_synced": true,
+ "media_synced": true,
+ "retryable": false,
+ "result": {
+  "filename": "pt-commons-example.jpg",
+  "size_bytes": 9022,
+  "created": true,
+  "commons": {
+   "source": "https://commons.wikimedia.org/wiki/File:Example.jpg",
+   "license": "Public domain",
+   "license_url": "",
+   "artist": "",
+   "attribution_required": "false"
+  }
+ }
+}

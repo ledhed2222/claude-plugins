@@ -17,23 +17,19 @@ Read this when a draft would teach better with a picture or a sound. "Vary the s
 
 ## Find a photo on Wikimedia Commons
 
-Search with whatever web tool you have, through Commons' API, which returns each file's licence:
-
-`https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=5&gsrsearch=<terms>&prop=imageinfo&iiprop=url|mime|extmetadata&iiurlwidth=960`
-
-- **Use a file only if `extmetadata.LicenseShortName` is CC0, Public domain, CC BY or CC BY-SA** (any version). Anything else, a missing licence, NC or ND, or "fair use", is out. So are images from anywhere but Commons or the user, and generated images presented as photos.
-- Take the `thumburl` (JPEG or PNG, 960 pixels wide; Commons serves only set widths), not the original, which is often over the server's 1 MB media limit. Make it the photo's URL by changing its host from `thumb.wikimedia.org` to `upload.wikimedia.org` and dropping everything from `?`: the remote server downloads only from `upload.wikimedia.org`, which serves the same file, and the query is just tracking.
-- **Credit** it on the back, after the answer, in the deck's context line (`Why/Example`, or the field Conventions names): `<small>Photo: <Artist>, <licence>, Wikimedia Commons</small>`, with the artist's name as plain text.
+- **Pick a Commons file by name** (`File:Sherry solera Jerez.jpg`): one you found with a web search of commons.wikimedia.org, or one you know. Never invent a name, and never use an image from anywhere but Commons or the user, or a generated image presented as a photo.
+- **The server checks the licence** when you store it (below): it accepts only CC0, public domain, CC BY and CC BY-SA, and refuses anything else with `MEDIA_LICENSE_NOT_ALLOWED`. On that, or `MEDIA_URL_NOT_FOUND` (no such file), try another file if you have one; don't guess at names.
+- **Credit** it on the back, after the answer, in the deck's context line (`Why/Example`, or the field Conventions names), from the store's `result.commons`: `<small>Photo: <artist>, <license>, Wikimedia Commons</small>`, with the artist's name as plain text (leave out "<artist>, " when it's empty).
 - **If no file qualifies**, say so, and offer to draw a diagram or ask the user for a photo of their own. Never use one that doesn't.
-- With no web tool, propose the photo instead: say what it would show and the Commons search, and add it when the user supplies the file.
+- With no way to find a file name, propose the photo instead: say what it would show, and add it when the user names a file or supplies one.
 
 ## Store it
 
 Files are SVG for diagrams, and JPEG or PNG for photos: the server accepts them and every Anki app shows them.
 
-For a Commons photo, `anki_media_store(filename, url, idempotency_key)` with the photo's URL: the server downloads it. For a diagram you drew, `anki_media_store(filename, content_text, idempotency_key)` with the SVG's text exactly as you wrote it: no file or shell is needed, so it works on claude.ai too. The server refuses an SVG with `<script>` or an `on*` attribute; a diagram never needs either. Use `content_base64` only for another file you made yourself, and never for a photo: it takes minutes.
+For a Commons photo, `anki_media_store(filename, commons_file, idempotency_key)` with `commons_file: "File:<Name>.jpg"`: the server looks it up, checks its licence and stores a 960px-wide copy. The filename's extension must match the file's type, or it fails with `MEDIA_TYPE_NOT_ALLOWED`: `.jpg` for a JPEG, and `.png` for an SVG's copy. For a diagram you drew, `anki_media_store(filename, content_text, idempotency_key)` with the SVG's text exactly as you wrote it: no file or shell is needed, so it works on claude.ai too. The server refuses an SVG with `<script>` or an `on*` attribute; a diagram never needs either. Use `content_base64` only for another file you made yourself, and never for a photo: it takes minutes.
 
-Then refer to it in a field as `<img src="solera-tiers.svg">`: an SVG only ever goes on a card through an `<img>` with a plain filename, never inline as `<svg>` and never through `<object>`, `<embed>`, `<iframe>` or a link, because those can run script in it. `lint_cards.py` and `apply_stage.py` refuse anything else, and no skip turns that off. Put it on the back, unless the card is a spotting card that shows the picture and asks what it is.
+Then refer to it in a field as `<img src="solera-tiers.svg">`: an SVG only ever goes on a card through an `<img>` with a plain filename, never inline as `<svg>` and never through `<object>`, `<embed>`, `<iframe>` or a link, because those can run script in it. `cards.py check` refuses anything else, and no skip turns that off. Put it on the back, unless the card is a spotting card that shows the picture and asks what it is.
 
 ## How much
 

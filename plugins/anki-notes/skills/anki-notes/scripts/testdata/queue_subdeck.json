@@ -1,0 +1,26 @@
+{
+ "idempotency_key": "create-and-queue-3de249321c57255bc00966deca40630b5d1fb66d73c7bae743af595c70d382e6",
+ "state": "committed",
+ "local_committed": true,
+ "remote_synced": true,
+ "media_synced": null,
+ "retryable": false,
+ "result": {
+  "notes": [
+   {
+    "status": "created",
+    "note_id": 1796087108254,
+    "card_ids": [
+     1796087108255
+    ],
+    "created": true
+   }
+  ],
+  "created": 1,
+  "duplicates": 0,
+  "decks_created": [
+   "Plugin Test::02 Missing"
+  ],
+  "first_repositioned": 0
+ }
+}

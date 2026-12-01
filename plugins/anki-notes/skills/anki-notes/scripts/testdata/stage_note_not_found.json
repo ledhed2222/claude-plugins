@@ -1,0 +1,9 @@
+{
+ "content": [
+  {
+   "type": "text",
+   "text": "Error executing tool anki_stage_apply: {\"code\":\"NOT_FOUND\",\"message\":\"items[0]: note 1 not found\",\"correlation_id\":\"4fcc225f-af5b-4fea-baeb-5427eb3d53b5\"}"
+  }
+ ],
+ "isError": true
+}
