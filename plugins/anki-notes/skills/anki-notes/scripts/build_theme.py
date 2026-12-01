@@ -262,7 +262,6 @@ async def main():
     problems = check(theme)
     if problems:
         sys.exit("not legible enough:\n  " + "\n  ".join(problems))
-    print(layout_line(theme))
     out = sys.argv[2]
     await asyncio.to_thread(os.makedirs, out, exist_ok=True)
     subsets = theme.get("subsets") or ["latin"]
@@ -291,8 +290,9 @@ async def main():
     for mode in MODES:
         p = theme[mode]
         print(f"{mode}: text {contrast(p['text'], p['bg']):.1f}:1, accent {contrast(p['accent'], p['bg']):.1f}:1")
+    # last, so the layout survives output trimmed with tail
     print(f"wrote theme.css, models.json, preview.html, media.json "
-          f"and {len(media)} font file(s) to {out}")
+          f"and {len(media)} font file(s) to {out} ({layout_line(theme)})")
 
 
 if __name__ == "__main__":
