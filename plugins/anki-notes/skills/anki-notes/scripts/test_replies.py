@@ -117,6 +117,15 @@ class ReadsTests(unittest.TestCase):
         self.assertTrue(preview["confirmation_token"])
         self.assertEqual(update["result"]["id"], preview["impact"]["note_type_id"])
 
+    def test_queue_receipt_reads_created_and_duplicate(self):
+        """Recorded: anki_notes_create_and_queue with one new note and one duplicate."""
+        receipt = load("queue_mixed")
+        created, duplicate = receipt["result"]["notes"]
+        self.assertEqual(card_ids([receipt]), {created["note_id"]: created["card_ids"]})
+        self.assertEqual((duplicate["status"], duplicate["created"]), ("duplicate", False))
+        self.assertTrue(receipt["remote_synced"])
+        self.assertEqual(receipt["result"]["decks_created"], [])
+
     def test_create_receipt_carries_card_ids(self):
         created = load("note_created")["result"]
         self.assertEqual(card_ids([load("note_created")]), {created["note_id"]: created["card_ids"]})
