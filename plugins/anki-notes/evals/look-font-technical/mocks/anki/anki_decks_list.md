@@ -1,0 +1,1 @@
+{"items": [{"id": 1700000000007, "name": "Spanish", "name_truncated": false, "hierarchy": ["Spanish"]}, {"id": 1700000000008, "name": "Spanish::01 Basics", "name_truncated": false, "hierarchy": ["Spanish", "01 Basics"]}, {"id": 1, "name": "Default", "name_truncated": false, "hierarchy": ["Default"]}], "offset": 0, "limit": 100, "total": 3, "has_more": false}

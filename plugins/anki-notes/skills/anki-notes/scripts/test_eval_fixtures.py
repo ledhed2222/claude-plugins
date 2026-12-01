@@ -15,7 +15,7 @@ def _case_text(case, path="prompt.md"):
 
 def _mock_charter(case, deck):
     """The description an agent mock returns for deck, from its quoted JSON reply."""
-    text = _case_text(case, "mocks/anki/get_deck_description.md")
+    text = _case_text(case, "mocks/anki/anki_decks_get.md")
     for line in text.splitlines():
         if line.startswith("{") and f'"name": "{deck}"' in line:
             return json.loads(line)["description"]

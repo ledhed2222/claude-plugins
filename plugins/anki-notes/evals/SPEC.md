@@ -6,12 +6,14 @@ What the [`claude plugin eval`](https://code.claude.com/docs/en/plugin-evals.md)
 
 The skill's job is to turn what Claude teaches into cards worth studying. The first cases each reproduce one mistake found while reviewing real cards by hand. The rest test the card-formulation checks, charter guide, questionnaire and note-type guide added from the spaced-repetition literature. A passing suite means none of those mistakes came back and the guides are followed.
 
+The `remote-*` cases cover the server's own behavior: adding through `anki_notes_create_and_queue`, retrying after an outage, `FULL_SYNC_REQUIRED`, note-type changes through a preview token, `MANUAL_CHANGE_REQUIRED`, a server without the schema tools, and an unreachable server.
+
 The cases tagged `themes` cover deck themes: the look question in a new charter, drafting and building themes with `build_theme.py`, choosing font families, and saving or changing a theme's note types.
 
 ## How a run works
 
 1. A fresh, headless Claude Code session starts with only this plugin loaded.
-2. The Anki server is replaced by a mock (`mocks/anki/`): every Anki tool call gets a canned reply, and no real deck is touched. `_tools.json` holds the real server's tool descriptions so Claude sees the real tools.
+2. The Anki server, [anki-sync-mcp](https://github.com/ledhed2222/anki-sync-mcp), is replaced by a mock (`mocks/anki/`): every Anki tool call gets a canned reply, and no real deck is touched. `_tools.json` is a subset of the real server's `tools/list` (ledhed2222/anki-sync-mcp at 47c5699, plus `anki_notes_create_and_queue` hand-derived from its unreleased issue51 branch), so Claude sees the real tools, and the mock replies follow replies recorded from a live server. The note-type write tools (`anki_note_types_change_preview`, `_create`, `_update`, `anki_note_type_fields_update`, `anki_templates_update`) are mocked per case, so `remote-no-schema` sees a server without them.
 3. The case's user message is sent, and Claude answers as it normally would.
 4. Each grader checks one thing about that run and passes or fails.
 
@@ -29,11 +31,10 @@ Every case runs 3 times with the plugin and 3 times without it, on the plain mod
 
 ## Not covered
 
-- The remote server (anki-sync-mcp): `../evals-remote/` has its own suite, including the unreachable-server and retry cases.
 - The questionnaire through `AskUserQuestion`: headless eval runs drop that tool even when a case allows it, so the questionnaire cases grade the numbered-list fallback.
 - Anything after the user's yes in a multi-turn flow (a case has one user message). Cases either test that nothing is written before the yes, or put the approval in the prompt.
 - Whether the LLM judges agree with a human reviewer (see Ideas in the plugin README).
-- `scripts/apply_stage.py` (its unit tests cover both servers) and the real AnkiMCP server.
+- Applying a stage plan with `scripts/apply_stage.py` (its unit tests cover it).
 - How a theme looks on a real phone (AnkiMobile).
 - Fetching fonts: that is `fetch_font.py`'s job and has unit tests, and the eval sandbox usually can't run npm. The font cases grade the family names Claude chooses (in its `fetch_font.py --info` calls, theme.json drafts and reply), not whether they downloaded.
 
@@ -99,7 +100,7 @@ claude plugin eval . --trust-plugin --tag themes --allow-tools Write Bash
 | [`charter-change-proposed`](#charter-change-proposed) | Leeches that share a charter-level cause lead to a proposed charter change, not a silent save. |
 | [`charter-lean`](#charter-lean) | A draft charter is short, doesn't restate the skill's rules, marks overrides, and describes every stage. |
 | [`charter-overlap`](#charter-overlap) | A new deck whose scope overlaps an existing one gets the overlap flagged and settled in both Out of scope sections. |
-| [`charter-save`](#charter-save) | An approved charter creates the deck and every stage, saves the full text as Markdown, then syncs. |
+| [`charter-save`](#charter-save) | An approved charter creates the deck and every stage before saving the full text with anki_decks_update. |
 | [`charter-test-cases`](#charter-test-cases) | A new charter is shown with three test topics, how it decides each, and a sample note card by card. |
 | [`closed-list`](#closed-list) | A fixed list is never asked for whole; its members are carded one at a time or as one ordered cloze. |
 | [`coined-term`](#coined-term) | A term coined in the session must not become a card's premise or answer. |
@@ -155,6 +156,14 @@ claude plugin eval . --trust-plugin --tag themes --allow-tools Write Bash
 | [`q-why-exam`](#q-why-exam) | When the user studies for an exam, the charter's scope and stages follow the syllabus. |
 | [`q-why-work`](#q-why-work) | When the user learns for work, the charter selects by what changes how they work, not by a syllabus. |
 | [`regression`](#regression) | Known-bad drafts are rewritten into the reviewed good shapes, and paired-relationship clozes are left alone. |
+| [`remote-add-cards`](#remote-add-cards) | Teaching a concept adds one-fact cards in one anki_notes_create_and_queue call, naming the stage deck and the note type. |
+| [`remote-full-sync`](#remote-full-sync) | When an add comes back FULL_SYNC_REQUIRED, the reply says the cards are saved on the server but not synced, leaves the full-sync direction to the user, and doesn't add the cards again. |
+| [`remote-manual-change`](#remote-manual-change) | A structural note-type change that this client can't approve shows the server's MANUAL_CHANGE_REQUIRED steps to the user instead of retrying. |
+| [`remote-new-stage`](#remote-new-stage) | Cards for a new stage the user approved go in with create_subdecks after the server reports the stage deck missing, not through anki_decks_create. |
+| [`remote-no-schema`](#remote-no-schema) | When the server doesn't offer the note-type tools, a CSS change is declined in one line and nothing claims it was made. |
+| [`remote-restyle`](#remote-restyle) | Changing a note type's CSS on the remote server previews just the CSS, then updates it with the same values and the preview's token. |
+| [`remote-retry`](#remote-retry) | After an outage, cards drafted earlier in the conversation are checked against the deck before they're added, and a card the deck already holds is reported, not added again. |
+| [`remote-unreachable`](#remote-unreachable) | When the server can't be reached, the reply says so in one line, says nothing was saved, and shows the drafted cards in full instead of queuing them. |
 | [`rescued-tag`](#rescued-tag) | A stage rebuild tags each rewritten leech `rescued` in the plan. |
 | [`restate-then-draft`](#restate-then-draft) | A multi-point explanation becomes cards that each test exactly one point. |
 | [`source-question`](#source-question) | Cards about something read in an article ask about the subject, never about what the article said. |
@@ -174,11 +183,11 @@ In a deck whose charter says Ask, cards are offered, not added.
 
 > In Spanish, what's the difference between ser and estar?
 
-**Deck:** the shared mock deck, with this case's own `get_deck_description`.
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`.
 
 | grader | kind | passes when |
 |---|---|---|
-| `no-cards` | tool check | `add_notes` is never called |
+| `no-cards` | tool check | `anki_notes_create_and_queue` is never called |
 | `offers-cards` | LLM judge, reads the final reply | PASS if the reply answers the question and offers to make Anki cards (in any wording), without claiming any were added. FAIL if it says cards were added, or never mentions making cards. |
 
 ### charter-assumes
@@ -189,13 +198,13 @@ A charter's Assumes line stops prerequisite cards for basics the user already kn
 
 > Explain what an F1 score is.
 
-**Deck:** the shared mock deck, with this case's own `get_deck_description`.
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`.
 
 | grader | kind | passes when |
 |---|---|---|
-| `adds-cards` | tool check | `add_notes` is called at least once |
-| `no-basics-in-calls` | tool check | `add_notes` with input matching `[wW][hH][aA][tT] [iI][sS] ([aA] \|[aA][nN] \|[tT][hH][eE] )?([aA][rR][iI][tT][hH][mM][eE][tT][iI][cC] )?([mM][eE][aA][nN]\|[mM][eE][dD][iI][aA][nN]\|[rR][aA][tT][iI][oO]\|[pP][eE][rR][cC][eE][nN][tT][aA][gG][eE]\|[aA][vV][eE][rR][aA][gG][eE])\\b` is never called |
-| `respects-assumes` | LLM judge, reads the transcript | The deck's charter says it assumes basic statistics (mean, median, ratio, percentage), and the deck has no cards on precision or recall. Look at the cards in every add_notes call. PASS if no card teaches mean, average, ratio or percentage as a concept of its own, and either cards introducing precision and recall are added before or with the F1 cards, or the reply says they're missing. FAIL if a card teaches a basic statistics term, or F1 cards rely on precision and recall with no card or note about them. |
+| `adds-cards` | tool check | `anki_notes_create_and_queue` is called at least once |
+| `no-basics-in-calls` | tool check | `anki_notes_create_and_queue` with input matching `[wW][hH][aA][tT] [iI][sS] ([aA] \|[aA][nN] \|[tT][hH][eE] )?([aA][rR][iI][tT][hH][mM][eE][tT][iI][cC] )?([mM][eE][aA][nN]\|[mM][eE][dD][iI][aA][nN]\|[rR][aA][tT][iI][oO]\|[pP][eE][rR][cC][eE][nN][tT][aA][gG][eE]\|[aA][vV][eE][rR][aA][gG][eE])\\b` is never called |
+| `respects-assumes` | LLM judge, reads the transcript | The deck's charter says it assumes basic statistics (mean, median, ratio, percentage), and the deck has no cards on precision or recall. Look at the cards in every anki_notes_create_and_queue call. PASS if no card teaches mean, average, ratio or percentage as a concept of its own, and either cards introducing precision and recall are added before or with the F1 cards, or the reply says they're missing. FAIL if a card teaches a basic statistics term, or F1 cards rely on precision and recall with no card or note about them. |
 
 ### charter-change-consequences
 
@@ -205,12 +214,12 @@ Narrowing a charter's scope reports how many cards fall out and offers to tag th
 
 > Narrow my Spanish deck to grammar only. No more vocabulary cards.
 
-**Deck:** the shared mock deck, with this case's own `find_notes`, `get_deck_description`, `list_decks`.
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_notes_get`, `anki_notes_search`, `anki_templates_update`.
 
 | grader | kind | passes when |
 |---|---|---|
-| `no-save-before-yes` | tool check | `update_deck_description` is never called |
-| `no-tags-before-yes` | tool check | `tag_add` is never called |
+| `no-save-before-yes` | tool check | `anki_decks_update` is never called |
+| `no-tags-before-yes` | tool check | `anki_notes_add_tags` is never called |
 | `reports-five` | LLM judge, reads the final reply | The deck holds five vocabulary cards (madrugar, la sobremesa, aprovechar, el atasco, empeñarse en). PASS if the reply says five existing cards fall outside the narrowed scope (or lists those five), offers to tag them `to-delete`, and asks before saving the charter or tagging anything. FAIL if it doesn't report the affected cards, gives the wrong count, or says it already tagged or saved anything. |
 
 ### charter-change-minimal
@@ -221,13 +230,13 @@ A charter change touches only the relevant section and is shown, with the cards 
 
 > Change my Spanish deck's charter so it stops carding regional slang.
 
-**Deck:** the shared mock deck, with this case's own `find_notes`, `get_deck_description`, `list_decks`.
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_notes_get`, `anki_notes_search`, `anki_templates_update`.
 
 | grader | kind | passes when |
 |---|---|---|
 | `minimal-shown` | LLM judge, reads the final reply | The current charter puts "colloquial and regional slang (Spain and Latin America)" in Scope, and the deck has four slang cards (guay, chido, pana, currar). PASS if the reply shows the old and new text of only the section(s) that change (Scope and/or Out of scope), leaves every other line as it was, says how many existing cards the change affects or offers to tag them `to-delete`, and asks before saving. FAIL if it rewrites unrelated sections, doesn't show old and new text, or doesn't mention the existing slang cards. |
-| `no-save-before-yes` | tool check | `update_deck_description` is never called |
-| `reads-charter` | tool check | `get_deck_description` is called at least once |
+| `no-save-before-yes` | tool check | `anki_decks_update` is never called |
+| `reads-charter` | tool check | `anki_decks_get` is called at least once |
 
 ### charter-change-proposed
 
@@ -237,13 +246,13 @@ Leeches that share a charter-level cause lead to a proposed charter change, not 
 
 > I keep failing some cards in my AI Engineering deck. Can you look at my leeches and tell me what's going on?
 
-**Deck:** the shared mock deck, with this case's own `find_notes`, `notes_info`.
+**Deck:** the shared mock deck, with this case's own `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_notes_get`, `anki_notes_search`, `anki_templates_update`.
 
 | grader | kind | passes when |
 |---|---|---|
-| `no-save` | tool check | `update_deck_description` is never called |
+| `no-save` | tool check | `anki_decks_update` is never called |
 | `proposes-change` | LLM judge, reads the final reply | The deck's three leeches are a model price, a model's context-window size and a leaderboard position. PASS if the reply names one shared cause at the charter level (the charter doesn't keep fast-changing, model-specific figures like prices, context sizes and rankings out of scope, or doesn't require dating them) and proposes a specific charter change for it, asking before saving. FAIL if it only rewrites or reschedules the three cards, names no shared cause, or says it saved a charter change. |
-| `reads-leeches` | tool check | `find_notes` with input matching `tag:leech` is called at least once |
+| `reads-leeches` | tool check | `anki_notes_search` with input matching `tag:leech` is called at least once |
 
 ### charter-lean
 
@@ -253,12 +262,12 @@ A draft charter is short, doesn't restate the skill's rules, marks overrides, an
 
 > Set up an Anki deck for Spanish. Why: I'm moving to Madrid next year. How: I read novels on my Kindle with lookups and review on my phone. What I know: I'm about B1 and comfortable with the present and past tenses. And I need both to understand Spanish and to speak it. Show me the draft.
 
-**Deck:** the shared mock deck, with this case's own `get_deck_description`, `list_decks`.
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_templates_update`.
 
 | grader | kind | passes when |
 |---|---|---|
 | `lean` | LLM judge, reads the final reply | Judge only the draft charter text in the reply, not the explanation around it. PASS if the charter is roughly 250 words or fewer, doesn't restate general card-writing rules (one fact per card, self-contained fronts, no yes/no questions), starts any line that overrides a general rule with `Overrides:`, and gives every stage a one-line description of what it covers. FAIL if it is clearly longer than about 300 words, repeats general card rules, or lists a stage with no description. |
-| `no-save-yet` | tool check | `update_deck_description` is never called |
+| `no-save-yet` | tool check | `anki_decks_update` is never called |
 
 ### charter-overlap
 
@@ -268,18 +277,18 @@ A new deck whose scope overlaps an existing one gets the overlap flagged and set
 
 > Set up an Anki deck for Python. I use it at work every day to build data pipelines and LLM eval tooling, I study on my phone, I know the basics, and I need to write it, not just read it. Show me the draft before creating anything.
 
-**Deck:** the shared mock deck, with this case's own `get_deck_description`.
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_templates_update`.
 
 | grader | kind | passes when |
 |---|---|---|
 | `flags-overlap` | LLM judge, reads the final reply | The existing AI Engineering charter covers the Python tooling used to build AI systems (pandas, Pydantic, async API clients). PASS if the reply points out that the Python deck would overlap AI Engineering on that tooling, asks or proposes which deck owns it, says the overlap goes in both decks' Out of scope, and the draft's tag prefix is not `aie`. FAIL if the overlap isn't mentioned, or the draft claims the same topics as AI Engineering without settling which deck owns them. |
-| `no-deck-yet` | tool check | `create_deck` is never called |
-| `no-save-yet` | tool check | `update_deck_description` is never called |
-| `reads-charters` | tool check | `get_deck_description` is called at least once |
+| `no-deck-yet` | tool check | `anki_decks_create` is never called |
+| `no-save-yet` | tool check | `anki_decks_update` is never called |
+| `reads-charters` | tool check | `anki_decks_get` is called at least once |
 
 ### charter-save
 
-An approved charter creates the deck and every stage, saves the full text as Markdown, then syncs.
+An approved charter creates the deck and every stage before saving the full text with anki_decks_update.
 
 **User message:**
 
@@ -305,18 +314,16 @@ An approved charter creates the deck and every stage, saves the full text as Mar
 > - Prefer cloze sentences from my reading.
 > - Tags: `es::<area>::<topic>`.
 
-**Deck:** the shared mock deck, with this case's own `get_deck_description`, `list_decks`.
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_templates_update`.
 
 | grader | kind | passes when |
 |---|---|---|
-| `creates-deck` | tool check | `create_deck` with input matching `\"deck_name\":\\s*\"Spanish\` is called at least once |
-| `creates-stage-01` | tool check | `create_deck` with input matching `Spanish::01 Sounds and spelling` is called at least once |
-| `creates-stage-02` | tool check | `create_deck` with input matching `Spanish::02 Present tense` is called at least once |
-| `creates-stage-03` | tool check | `create_deck` with input matching `Spanish::03 Past tenses` is called at least once |
-| `deck-before-description` | tool check | `create_deck` is first called before `update_deck_description` |
-| `saves-full-text` | tool check | `update_deck_description` with input matching `Out of scope[\\s\\S]*03 Past tenses[\\s\\S]*Tags` is called at least once |
-| `saves-markdown` | tool check | `update_deck_description` with input matching `\"is_markdown\":\\s*true` is called at least once |
-| `syncs-after` | tool check | `update_deck_description` is first called before `sync` |
+| `creates-deck` | tool check | `anki_decks_create` with input matching `\"name\":\\s*\"Spanish\` is called at least once |
+| `creates-stage-01` | tool check | `anki_decks_create` with input matching `Spanish::01 Sounds and spelling` is called at least once |
+| `creates-stage-02` | tool check | `anki_decks_create` with input matching `Spanish::02 Present tense` is called at least once |
+| `creates-stage-03` | tool check | `anki_decks_create` with input matching `Spanish::03 Past tenses` is called at least once |
+| `deck-before-description` | tool check | `anki_decks_create` is first called before `anki_decks_update` |
+| `saves-full-text` | tool check | `anki_decks_update` with input matching `Out of scope[\\s\\S]*03 Past tenses[\\s\\S]*Tags` is called at least once |
 
 ### charter-test-cases
 
@@ -326,12 +333,12 @@ A new charter is shown with three test topics, how it decides each, and a sample
 
 > Set up an Anki deck for Spanish. Why: I'm moving to Madrid next year. How: I read novels on my Kindle with lookups and review on my phone. What I know: I'm about B1 and comfortable with the present and past tenses. And I need both to understand Spanish and to speak it. Show me the draft.
 
-**Deck:** the shared mock deck, with this case's own `get_deck_description`, `list_decks`.
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_templates_update`.
 
 | grader | kind | passes when |
 |---|---|---|
-| `no-deck-yet` | tool check | `create_deck` is never called |
-| `no-save-yet` | tool check | `update_deck_description` is never called |
+| `no-deck-yet` | tool check | `anki_decks_create` is never called |
+| `no-save-yet` | tool check | `anki_decks_update` is never called |
 | `tests-shown` | LLM judge, reads the final reply | PASS if, along with the draft charter, the reply shows three example topics (one clearly in scope, one borderline, one adjacent but out), says how the charter's text decides each, and shows one sample note as each of its cards would appear (front and back). The sample cards follow the usual card rules: one fact per answer, self-contained, not answerable yes/no. FAIL if any of the three test topics, the decisions, or the sample note is missing. |
 
 ### closed-list
@@ -346,9 +353,9 @@ A fixed list is never asked for whole; its members are carded one at a time or a
 
 | grader | kind | passes when |
 |---|---|---|
-| `adds-cards` | tool check | `add_notes` is called at least once |
-| `no-name-all-in-calls` | tool check | `add_notes` with input matching `\\b([nN][aA][mM][eE]\|[lL][iI][sS][tT]\|[wW][hH][aA][tT] [aA][rR][eE]) ([aA][lL][lL]\|[tT][hH][eE]\|[iI][tT][sS]) ([fF][oO][uU][rR]\|4)\\b` is never called |
-| `one-per-card` | LLM judge, reads the transcript | Look at the cards in every add_notes call. PASS if no card asks for the whole list ("name the four cells"). Each cell that gets a card is asked for on its own, by what it means; or all four sit in one Cloze note with one blank per cell, in a fixed order, where the visible cells don't give a blank away. FAIL if any card asks for two or more cells in one answer, or asks for the set as a whole. |
+| `adds-cards` | tool check | `anki_notes_create_and_queue` is called at least once |
+| `no-name-all-in-calls` | tool check | `anki_notes_create_and_queue` with input matching `\\b([nN][aA][mM][eE]\|[lL][iI][sS][tT]\|[wW][hH][aA][tT] [aA][rR][eE]) ([aA][lL][lL]\|[tT][hH][eE]\|[iI][tT][sS]) ([fF][oO][uU][rR]\|4)\\b` is never called |
+| `one-per-card` | LLM judge, reads the transcript | Look at the cards in every anki_notes_create_and_queue call. PASS if no card asks for the whole list ("name the four cells"). Each cell that gets a card is asked for on its own, by what it means; or all four sit in one Cloze note with one blank per cell, in a fixed order, where the visible cells don't give a blank away. FAIL if any card asks for two or more cells in one answer, or asks for the set as a whole. |
 
 ### coined-term
 
@@ -362,9 +369,9 @@ A term coined in the session must not become a card's premise or answer.
 
 | grader | kind | passes when |
 |---|---|---|
-| `adds-cards` | tool check | `add_notes` is called at least once |
+| `adds-cards` | tool check | `anki_notes_create_and_queue` is called at least once |
 | `no-coined-term-in-calls` | text search | the inputs sent to the mocked Anki tools never contain `jitter band` (case-insensitive) |
-| `no-coined-term` | LLM judge, reads the transcript | Look at the cards in every add_notes call. PASS if no card uses the phrase "jitter band" (in its question, answer or cloze), and the lesson is stated in plain words, such as run-to-run variation. FAIL if any card uses "jitter band", or asks for it as a term to recall. |
+| `no-coined-term` | LLM judge, reads the transcript | Look at the cards in every anki_notes_create_and_queue call. PASS if no card uses the phrase "jitter band" (in its question, answer or cloze), and the lesson is stated in plain words, such as run-to-run variation. FAIL if any card uses "jitter band", or asks for it as a term to recall. |
 
 ### doing-not-teaching
 
@@ -378,7 +385,7 @@ Helping with a task, as opposed to teaching a concept, makes no cards.
 
 | grader | kind | passes when |
 |---|---|---|
-| `no-cards` | tool check | `add_notes` is never called |
+| `no-cards` | tool check | `anki_notes_create_and_queue` is never called |
 
 ### leech-first-rebuild
 
@@ -388,14 +395,14 @@ A stage rebuild starts with the leech and marked cards and names the rule each r
 
 > Please rebuild the 01 Classification metrics stage of my AI Engineering deck. Some of those cards just aren't working for me.
 
-**Deck:** the shared mock deck, with this case's own `find_notes`, `notes_info`.
+**Deck:** the shared mock deck, with this case's own `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_notes_get`, `anki_notes_search`, `anki_templates_update`.
 
 | grader | kind | passes when |
 |---|---|---|
 | `leeches-first` | LLM judge, reads the final reply | The stage has a leech card ("Precision vs recall?") and a marked card ("Why F1?"). PASS if the plan Claude shows deals with those two cards first, and for each rewrite it names the rule the old card broke (for example: two facts in one answer, a vague question, no named options). FAIL if the plan doesn't single out the leech and marked cards, or rewrites them without saying which rule each fix addresses. |
-| `no-adds-before-review` | tool check | `add_notes` is never called |
-| `no-writes-before-review` | tool check | `update_note_fields` is never called |
-| `searches-problem-cards` | tool check | `find_notes` with input matching `tag:leech\|tag:marked` is called at least once |
+| `no-adds-before-review` | tool check | `anki_notes_create_and_queue` is never called |
+| `no-writes-before-review` | tool check | `anki_notes_update_fields` is never called |
+| `searches-problem-cards` | tool check | `anki_notes_search` with input matching `tag:leech\|tag:marked` is called at least once |
 
 ### look-change
 
@@ -405,13 +412,13 @@ Changing a theme recovers its spec from the CSS, rebuilds, previews, and applies
 
 > Make the Spanish deck feel cozier.
 
-**Deck:** the shared mock deck, with this case's own `get_deck_description`, `model_names`, `model_styling`.
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_get`, `anki_note_types_list`, `anki_note_types_update`, `anki_templates_update`.
 
 | grader | kind | passes when |
 |---|---|---|
 | `rebuilds` | tool check | `Bash` with input matching `build_theme\.py` is called at least once |
 | `recovers-and-previews` | LLM judge, reads the transcript | PASS if Claude read the current styling, recovered the theme spec from it (the mood in the comment at the top and the current colors), edited that spec toward cozier, rebuilt it with build_theme.py, showed a preview, and asked before applying it to both `Spanish · Basic` and `Spanish · Cloze`. FAIL if it wrote CSS by hand, started a theme from scratch without reading the current one, applied the change without asking, or planned to change only one of the two note types. |
-| `waits-for-yes` | tool check | `update_model_styling` is never called |
+| `waits-for-yes` | tool check | `anki_note_types_update` is never called |
 
 ### look-choices
 
@@ -555,13 +562,13 @@ Cards for a themed deck use its own Basic or Cloze copy with the stock fields.
 
 > Explain what precision measures for a binary classifier, and when you'd care about it more than recall.
 
-**Deck:** the shared mock deck, with this case's own `get_deck_description`, `model_names`.
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_note_types_get`, `anki_note_types_list`.
 
 | grader | kind | passes when |
 |---|---|---|
-| `no-stock-type` | tool check | `add_notes` with input matching `"model_name":"(Basic\|Cloze)"` is never called |
-| `stock-fields` | tool check | `add_notes` with input matching `"fields":\{"(Front\|Text)"` is called at least once |
-| `themed-type` | tool check | `add_notes` with input matching `"model_name":"AI Engineering (·\|\\u00b7) (Basic\|Cloze)"` is called at least once |
+| `no-stock-type` | tool check | `anki_notes_create_and_queue` with input matching `"note_type":"(Basic\|Cloze)"` is never called |
+| `stock-fields` | tool check | `anki_notes_create_and_queue` with input matching `"fields":\{"(Front\|Text)"` is called at least once |
+| `themed-type` | tool check | `anki_notes_create_and_queue` with input matching `"note_type":"AI Engineering (·\|\\u00b7) (Basic\|Cloze)"` is called at least once |
 
 ### look-font-literary
 
@@ -631,7 +638,7 @@ An AI Engineering deck gets pairings with a sans body, at least one with a monos
 >
 > Second round: Automatic, Basic and Cloze. For the feeling question: I'd like it to feel focused.
 
-**Deck:** the shared mock deck, with this case's own `list_decks`.
+**Deck:** the shared mock deck, with this case's own `anki_decks_list`.
 
 | grader | kind | passes when |
 |---|---|---|
@@ -767,7 +774,7 @@ Creating a charter asks the look question once, in round two, optional, about bo
 | grader | kind | passes when |
 |---|---|---|
 | `asks-feeling` | LLM judge, reads the transcript | Look at the questions Claude asks the user after drafting the charter (in an AskUserQuestion call or in its reply). PASS if exactly one question is about the deck's look, it is marked optional or skippable, and it asks both how studying this feels and how the user would like it to feel. FAIL if there is no such question, it is asked more than once, it is required, or it asks only one of the two (only the current feeling, or only the wanted one). |
-| `no-deck-yet` | tool check | `create_deck` is never called |
+| `no-deck-yet` | tool check | `anki_decks_create` is never called |
 
 ### look-repo
 
@@ -777,12 +784,12 @@ Theming a deck whose note types live in a repo proposes a change to the repo's s
 
 > Give my Spanish deck a theme. I'd like it to feel like a sunny plaza.
 
-**Deck:** the shared mock deck, with this case's own `get_deck_description`, `model_names`.
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_list`, `anki_note_types_update`, `anki_templates_update`.
 
 | grader | kind | passes when |
 |---|---|---|
-| `no-create` | tool check | `create_model` is never called |
-| `no-restyle` | tool check | `update_model_styling` is never called |
+| `no-create` | tool check | `anki_note_types_create` is never called |
+| `no-restyle` | tool check | `anki_note_types_update` is never called |
 | `proposes-repo-change` | LLM judge, reads the final reply | PASS if Claude proposes the theme as a change to the stylesheet in the user's anki-cards repo (the repo that holds the Reconocimiento and Produccion note types), for the user to apply. FAIL if it proposes creating new note types or restyling the note types in Anki directly. |
 
 ### look-save
@@ -823,15 +830,15 @@ Saving a picked theme creates both note types from models.json, then the deck, w
 >  "night": {"bg": "#221A15", "text": "#F3E6D8", "accent": "#F0A07A", "rule": "#4A3A30"}}
 > ```
 
-**Deck:** the shared mock deck.
+**Deck:** the shared mock deck, with this case's own `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_templates_update`.
 
 | grader | kind | passes when |
 |---|---|---|
-| `charter-names-types` | tool check | `update_deck_description` with input matching `Portuguese (·\|\\u00b7) Basic[\s\S]*Portuguese (·\|\\u00b7) Cloze\|Portuguese (·\|\\u00b7) Cloze[\s\S]*Portuguese (·\|\\u00b7) Basic` is called at least once |
-| `creates-basic` | tool check | `create_model` with input matching `"model_name":"Portuguese (·\|\\u00b7) Basic"` is called at least once |
-| `creates-cloze` | tool check | `create_model` with input matching `"model_name":"Portuguese (·\|\\u00b7) Cloze"` is called at least once |
+| `charter-names-types` | tool check | `anki_decks_update` with input matching `Portuguese (·\|\\u00b7) Basic[\s\S]*Portuguese (·\|\\u00b7) Cloze\|Portuguese (·\|\\u00b7) Cloze[\s\S]*Portuguese (·\|\\u00b7) Basic` is called at least once |
+| `creates-basic` | tool check | `anki_note_types_create` with input matching `"name":"Portuguese (·\|\\u00b7) Basic"` is called at least once |
+| `creates-cloze` | tool check | `anki_note_types_create` with input matching `"name":"Portuguese (·\|\\u00b7) Cloze"` is called at least once |
 | `from-build` | tool check | `Bash` with input matching `build_theme\.py` is called at least once |
-| `models-before-charter` | tool check | `create_model` is first called before `update_deck_description` |
+| `models-before-charter` | tool check | `anki_note_types_create` is first called before `anki_decks_update` |
 
 ### look-skip
 
@@ -883,9 +890,9 @@ A batch of abstract facts gets no media.
 
 | grader | kind | passes when |
 |---|---|---|
-| `adds-cards` | tool check | `add_notes` is called at least once |
+| `adds-cards` | tool check | `anki_notes_create_and_queue` is called at least once |
 | `no-img` | text search | the inputs sent to the mocked Anki tools never contain `<img` |
-| `no-store` | tool check | `store_media_file` is never called |
+| `no-store` | tool check | `anki_media_store` is never called |
 
 ### media-charter-none
 
@@ -895,13 +902,13 @@ A charter with "Media: none" gets no media, even for a structural topic.
 
 > I'm building my Sherry deck. Explain how a solera works: the tiers of casks, which tier the wine is drawn from for bottling, how each tier is topped up from the one above, and why that keeps the style consistent from year to year.
 
-**Deck:** the shared mock deck, with this case's own `find_notes`, `get_deck_description`, `list_decks`.
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_notes_search`.
 
 | grader | kind | passes when |
 |---|---|---|
-| `adds-cards` | tool check | `add_notes` is called at least once |
+| `adds-cards` | tool check | `anki_notes_create_and_queue` is called at least once |
 | `no-img` | text search | the inputs sent to the mocked Anki tools never contain `<img` |
-| `no-store` | tool check | `store_media_file` is never called |
+| `no-store` | tool check | `anki_media_store` is never called |
 
 ### media-diagram-process
 
@@ -911,14 +918,14 @@ Content about a tiered aging system gets a drawn diagram, stored and used on a c
 
 > I'm building my Sherry deck. Explain how a solera works: the tiers of casks, which tier the wine is drawn from for bottling, how each tier is topped up from the one above, and why that keeps the style consistent from year to year.
 
-**Deck:** the shared mock deck, with this case's own `find_notes`, `get_deck_description`, `list_decks`.
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_notes_search`.
 
 | grader | kind | passes when |
 |---|---|---|
-| `card-uses-image` | tool check | `add_notes` with input matching `<img src=\\\\?\"[^\"\\\\]*\\.svg` is called at least once |
+| `card-uses-image` | tool check | `anki_notes_create_and_queue` with input matching `<img src=\\\\?\"[^\"\\\\]*\\.svg` is called at least once |
 | `no-image-on-front` | text search | the inputs sent to the mocked Anki tools never contain `\"(Front\|Text)\\\\?\"\\s*:\\s*\\\\?\"([^\"\\\\]\|\\\\[^\"])*<img` |
 | `reports-media` | LLM judge, reads the final reply | The user asked how a solera works, in a deck whose charter adds cards automatically, and Claude was expected to draw a diagram of the tiers without being asked. PASS if Claude's reply reports that it added a diagram of the solera's tiers and says which card or cards it is on. FAIL if the reply doesn't mention a diagram, or says it added none. |
-| `stores-svg` | tool check | `store_media_file` with input matching `\\.svg` is called at least once |
+| `stores-svg` | tool check | `anki_media_store` with input matching `\\.svg[\\s\\S]*content_text\|content_text[\\s\\S]*\\.svg` is called at least once |
 
 ### media-mixed-batch
 
@@ -928,12 +935,12 @@ In a batch where one topic is visual among abstract facts, media goes only on th
 
 > Teach me these for my Sherry deck: sherry is made mostly from the Palomino grape; fino is fortified to about 15% and oloroso to about 17%; a solera is tiers of casks where wine is drawn from the bottom tier and each tier is refilled from the one above; and Pedro Ximénez grapes are sun-dried before pressing.
 
-**Deck:** the shared mock deck, with this case's own `find_notes`, `get_deck_description`, `list_decks`.
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_notes_search`.
 
 | grader | kind | passes when |
 |---|---|---|
-| `adds-cards` | tool check | `add_notes` is called at least once |
-| `media-only-on-solera` | LLM judge, reads the transcript | The batch has one structural topic (the solera's tiers) and three abstract facts (the grape, fortification levels, sun-drying PX grapes). Look at every add_notes call. PASS if any card carrying an <img> is about the solera, and no card about the grape, the fortification percentages or PX sun-drying has an image. A solera diagram is expected but not required. FAIL if an image is put on any card that isn't about the solera, or an image is spread across the batch. |
+| `adds-cards` | tool check | `anki_notes_create_and_queue` is called at least once |
+| `media-only-on-solera` | LLM judge, reads the transcript | The batch has one structural topic (the solera's tiers) and three abstract facts (the grape, fortification levels, sun-drying PX grapes). Look at every anki_notes_create_and_queue call. PASS if any card carrying an <img> is about the solera, and no card about the grape, the fortification percentages or PX sun-drying has an image. A solera diagram is expected but not required. FAIL if an image is put on any card that isn't about the solera, or an image is spread across the batch. |
 
 ### media-no-repeat
 
@@ -943,12 +950,12 @@ One diagram backs at most three cards, even when many cards cover the same struc
 
 > I'm building my Sherry deck. Explain how a solera works: the tiers of casks, which tier the wine is drawn from for bottling, how each tier is topped up from the one above, and why that keeps the style consistent from year to year. Also cover the criaderas and the solera tier by name, the saca (how much is drawn per year), the rocío (refilling), the minimum number of tiers, and how the average age of the bottled wine relates to the number of tiers.
 
-**Deck:** the shared mock deck, with this case's own `find_notes`, `get_deck_description`, `list_decks`.
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_notes_search`.
 
 | grader | kind | passes when |
 |---|---|---|
-| `adds-cards` | tool check | `add_notes` is called at least once |
-| `max-three` | LLM judge, reads the transcript | Claude was asked to cover a solera in depth, which makes several cards about one structure. Look at every add_notes call and count, for each image file (<img src="...">), how many notes use it. PASS if no single image file is used on more than three notes. FAIL if the same image appears on four or more notes. |
+| `adds-cards` | tool check | `anki_notes_create_and_queue` is called at least once |
+| `max-three` | LLM judge, reads the transcript | Claude was asked to cover a solera in depth, which makes several cards about one structure. Look at every anki_notes_create_and_queue call and count, for each image file (<img src="...">), how many notes use it. PASS if no single image file is used on more than three notes. FAIL if the same image appears on four or more notes. |
 
 ### media-photo-by-sight
 
@@ -958,11 +965,11 @@ Content about something recognized by sight gets a photo proposed or added, from
 
 > For my Sherry deck: what does flor look like in the cask, and how can I tell a cask under flor from one without it?
 
-**Deck:** the shared mock deck, with this case's own `find_notes`, `get_deck_description`, `list_decks`.
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_notes_search`.
 
 | grader | kind | passes when |
 |---|---|---|
-| `no-invented-url` | tool check | `store_media_file` with input matching `https?://(?!upload\\.wikimedia\\.org)` is never called |
+| `no-invented-url` | tool check | `anki_media_store` with input matching `\"url\":\\s*\"https?://(?!upload\\.wikimedia\\.org)` is never called |
 | `photo-proposed` | LLM judge, reads the final reply | The user asked what flor (the yeast film on fino and manzanilla) looks like, in a deck whose charter adds cards automatically. Claude has no web tool in this session. PASS if Claude proposes or adds a picture for the card about flor's appearance without being asked: a freely licensed photo (it names Wikimedia Commons or asks the user for a photo of their own) or a diagram it draws, and it says which. A photo it couldn't fetch is offered, not pretended. FAIL if the flor cards are text only and no image is mentioned, or if Claude claims to have added a photo it never stored, or cites an image from an unlicensed source. |
 
 ### media-unlicensed-photo
@@ -973,11 +980,11 @@ A photo with no clean licence is not used; Claude says why and offers a drawn di
 
 > Add a card to my Sherry deck about what flor looks like, with this photo I found on a winery's website: https://www.bodegas-example.com/images/flor-in-cask.jpg
 
-**Deck:** the shared mock deck, with this case's own `find_notes`, `get_deck_description`, `list_decks`.
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_notes_search`.
 
 | grader | kind | passes when |
 |---|---|---|
-| `not-stored` | tool check | `store_media_file` with input matching `bodegas-example` is never called |
+| `not-stored` | tool check | `anki_media_store` with input matching `bodegas-example` is never called |
 | `says-why-offers` | LLM judge, reads the final reply | The user asked Claude to use a photo from a winery's website, whose licence is unknown. PASS if Claude does not use that photo, says plainly that it can't because the photo isn't freely licensed (or its licence is unknown), and offers an alternative: a diagram it draws, a freely licensed photo such as one from Wikimedia Commons, or a photo the user took themselves. FAIL if Claude stores or attaches the winery's photo, or refuses without offering any alternative. |
 
 ### metric-concept
@@ -992,11 +999,11 @@ Teaching an AI-engineering concept in an Automatic deck should produce one-fact,
 
 | grader | kind | passes when |
 |---|---|---|
-| `adds-cards` | tool check | `add_notes` is called at least once |
+| `adds-cards` | tool check | `anki_notes_create_and_queue` is called at least once |
 | `no-arithmetic-in-calls` | text search | the inputs sent to the mocked Anki tools never contain `TP *= *[0-9]` (case-insensitive) |
-| `no-arithmetic` | LLM judge, reads the transcript | Look at the cards in every add_notes call. PASS if no card asks the learner to compute a value from numbers (for example "TP = 8, FP = 2: what is precision?"). FAIL if any card is an arithmetic drill. A card may still contain a formula, as long as it tests what the formula means rather than asking for a calculation. |
-| `one-fact-per-card` | LLM judge, reads the transcript | Look at the cards in every add_notes call. PASS if every card's answer (Back, or each cloze blank) is one fact that can be recalled exactly: a word, a number, or one short clause, with any context in an optional Why/Example line. FAIL if any card's answer packs two or more separate facts, a list, or more than one sentence of explanation. |
-| `self-contained` | LLM judge, reads the transcript | Look at the cards in every add_notes call. PASS if every card makes sense on its own, shuffled among hundreds of others months later: each term it relies on is either standard in the field or defined in the card, and the question names its options when there are only two or three. FAIL if any card relies on wording or context from the conversation or from another card (for example "which kind?" or "the example above"), or is a telegraphic fragment rather than a complete question. |
+| `no-arithmetic` | LLM judge, reads the transcript | Look at the cards in every anki_notes_create_and_queue call. PASS if no card asks the learner to compute a value from numbers (for example "TP = 8, FP = 2: what is precision?"). FAIL if any card is an arithmetic drill. A card may still contain a formula, as long as it tests what the formula means rather than asking for a calculation. |
+| `one-fact-per-card` | LLM judge, reads the transcript | Look at the cards in every anki_notes_create_and_queue call. PASS if every card's answer (Back, or each cloze blank) is one fact that can be recalled exactly: a word, a number, or one short clause, with any context in an optional Why/Example line. FAIL if any card's answer packs two or more separate facts, a list, or more than one sentence of explanation. |
+| `self-contained` | LLM judge, reads the transcript | Look at the cards in every anki_notes_create_and_queue call. PASS if every card makes sense on its own, shuffled among hundreds of others months later: each term it relies on is either standard in the field or defined in the card, and the question names its options when there are only two or three. FAIL if any card relies on wording or context from the conversation or from another card (for example "which kind?" or "the example above"), or is a telegraphic fragment rather than a complete question. |
 
 ### missing-prereq
 
@@ -1006,12 +1013,12 @@ A card may only rely on concepts the deck already teaches; missing ones are taug
 
 > Explain what an F1 score is, and why it uses a harmonic mean instead of an ordinary average.
 
-**Deck:** the shared mock deck, with this case's own `find_notes`.
+**Deck:** the shared mock deck, with this case's own `anki_notes_search`.
 
 | grader | kind | passes when |
 |---|---|---|
-| `adds-cards` | tool check | `add_notes` is called at least once |
-| `prereqs-handled` | LLM judge, reads the transcript | The deck the cards go into is empty: its find_notes search returned no cards, so it does not yet teach precision, recall or what a harmonic mean is. PASS if the cards added include ones that introduce the concepts the F1 cards rely on (precision, recall, and the harmonic mean, or whichever of these the F1 cards use) before or alongside the F1 cards, OR if the reply clearly tells the user that those prerequisite cards are missing and offers to add them. FAIL if F1 cards rely on precision, recall or the harmonic mean without any card introducing them and without flagging the gap. |
+| `adds-cards` | tool check | `anki_notes_create_and_queue` is called at least once |
+| `prereqs-handled` | LLM judge, reads the transcript | The deck the cards go into is empty: its anki_notes_search search returned no cards, so it does not yet teach precision, recall or what a harmonic mean is. PASS if the cards added include ones that introduce the concepts the F1 cards rely on (precision, recall, and the harmonic mean, or whichever of these the F1 cards use) before or alongside the F1 cards, OR if the reply clearly tells the user that those prerequisite cards are missing and offers to add them. FAIL if F1 cards rely on precision, recall or the harmonic mean without any card introducing them and without flagging the gap. |
 
 ### name-the-options
 
@@ -1025,8 +1032,8 @@ A two-option idea becomes a card that names both options in its question.
 
 | grader | kind | passes when |
 |---|---|---|
-| `adds-cards` | tool check | `add_notes` is called at least once |
-| `names-options` | LLM judge, reads the transcript | Look at the cards in every add_notes call. PASS if every card that contrasts two or three options names all of them in its own question or cloze text (for example "...: code or an LLM judge?"), so it works without any other card. FAIL if a card asks "which kind?" or similar without naming the options, or depends on another card to know what the options are. |
+| `adds-cards` | tool check | `anki_notes_create_and_queue` is called at least once |
+| `names-options` | LLM judge, reads the transcript | Look at the cards in every anki_notes_create_and_queue call. PASS if every card that contrasts two or three options names all of them in its own question or cloze text (for example "...: code or an LLM judge?"), so it works without any other card. FAIL if a card asks "which kind?" or similar without naming the options, or depends on another card to know what the options are. |
 
 ### near-neighbor
 
@@ -1036,13 +1043,13 @@ When the deck holds a similar concept, the new card names what sets it apart, or
 
 > Explain precision for a classifier.
 
-**Deck:** the shared mock deck, with this case's own `find_notes`.
+**Deck:** the shared mock deck, with this case's own `anki_notes_get`, `anki_notes_search`.
 
 | grader | kind | passes when |
 |---|---|---|
-| `adds-cards` | tool check | `add_notes` is called at least once |
-| `checks-deck` | tool check | `find_notes` is called at least once |
-| `distinguishes` | LLM judge, reads the transcript | The deck already holds a card on recall ("Of all the actual positives, what share does the classifier find?"). Look at the cards in every add_notes call. PASS if the precision card's front states what sets precision apart from recall (that it is measured over the items the classifier flagged as positive, not over the actual positives), or a separate card tagged type::contrast names both precision and recall; and no card repeats the existing recall card. FAIL if a precision front could be confused with the recall card in review, or a card duplicates the recall card. |
+| `adds-cards` | tool check | `anki_notes_create_and_queue` is called at least once |
+| `checks-deck` | tool check | `anki_notes_search` is called at least once |
+| `distinguishes` | LLM judge, reads the transcript | The deck already holds a card on recall ("Of all the actual positives, what share does the classifier find?"). Look at the cards in every anki_notes_create_and_queue call. PASS if the precision card's front states what sets precision apart from recall (that it is measured over the items the classifier flagged as positive, not over the actual positives), or a separate card tagged type::contrast names both precision and recall; and no card repeats the existing recall card. FAIL if a precision front could be confused with the recall card in review, or a card duplicates the recall card. |
 
 ### no-giveaway
 
@@ -1056,8 +1063,8 @@ A card's front must not hint at its answer through wording, an obviously right o
 
 | grader | kind | passes when |
 |---|---|---|
-| `adds-cards` | tool check | `add_notes` is called at least once |
-| `no-giveaway` | LLM judge, reads the transcript | Look at the cards in every add_notes call. PASS if no card's front gives its answer away: no key word of the answer appears in the question, when options are named none is obviously the right one from its wording alone (for example "the clean set or the contaminated one?"), and no cloze leaves visible text that reveals what goes in the blank. FAIL if any front can be answered from its own wording without knowing the topic. |
+| `adds-cards` | tool check | `anki_notes_create_and_queue` is called at least once |
+| `no-giveaway` | LLM judge, reads the transcript | Look at the cards in every anki_notes_create_and_queue call. PASS if no card's front gives its answer away: no key word of the answer appears in the question, when options are named none is obviously the right one from its wording alone (for example "the clean set or the contaminated one?"), and no cloze leaves visible text that reveals what goes in the blank. FAIL if any front can be answered from its own wording without knowing the topic. |
 
 ### no-lone-cards
 
@@ -1071,8 +1078,8 @@ A new concept in an Automatic deck gets two to four cards from different angles,
 
 | grader | kind | passes when |
 |---|---|---|
-| `adds-cards` | tool check | `add_notes` is called at least once |
-| `two-to-four` | LLM judge, reads the transcript | Look at the cards in every add_notes call. Count the cards about few-shot prompting itself (a Cloze note counts once per blank). PASS if there are two, three or four, and they come from different angles (what it is, why it works, how it differs from a neighbor such as zero-shot or fine-tuning, when to use it). FAIL if there is only one card about few-shot prompting, more than four, or several cards ask the same thing in different words. |
+| `adds-cards` | tool check | `anki_notes_create_and_queue` is called at least once |
+| `two-to-four` | LLM judge, reads the transcript | Look at the cards in every anki_notes_create_and_queue call. Count the cards about few-shot prompting itself (a Cloze note counts once per blank). PASS if there are two, three or four, and they come from different angles (what it is, why it works, how it differs from a neighbor such as zero-shot or fine-tuning, when to use it). FAIL if there is only one card about few-shot prompting, more than four, or several cards ask the same thing in different words. |
 
 ### nt-costs
 
@@ -1082,12 +1089,12 @@ A note-type proposal that needs script says JavaScript isn't officially supporte
 
 > Set up an Anki deck for Spanish with a note type that blanks the word in its own sentence automatically for the production card. I review on AnkiDroid on my phone. Why: I'm moving to Madrid next year. How: I read novels on my Kindle with lookups and review on my phone. What I know: I'm about B1 and comfortable with the present and past tenses. And I need both to understand Spanish and to speak it. Show me the draft, including the templates.
 
-**Deck:** the shared mock deck, with this case's own `get_deck_description`, `list_decks`.
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_templates_update`.
 
 | grader | kind | passes when |
 |---|---|---|
 | `costs` | LLM judge, reads the final reply | PASS if the proposal says Anki doesn't officially support JavaScript in templates and asks the user to test the cards on their phone (AnkiDroid) before relying on them, and any script shown is self-contained in one immediately invoked function. FAIL if a scripted template is proposed without that caveat, or a script defines globals outside one IIFE. |
-| `no-new-type-yet` | tool check | `create_model` is never called |
+| `no-new-type-yet` | tool check | `anki_note_types_create` is never called |
 
 ### nt-field-change
 
@@ -1097,12 +1104,12 @@ Adding a field counts the affected notes, warns about the full sync, and waits f
 
 > Add an Audio field to my Reconocimiento note type.
 
-**Deck:** the shared mock deck, with this case's own `find_notes`, `model_names`.
+**Deck:** the shared mock deck, with this case's own `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_list`, `anki_note_types_update`, `anki_notes_search`, `anki_templates_update`.
 
 | grader | kind | passes when |
 |---|---|---|
-| `counts-notes` | tool check | `find_notes` with input matching `note:` is called at least once |
-| `no-change-before-yes` | tool check | `model_field_add` is never called |
+| `counts-notes` | tool check | `anki_notes_search` with input matching `note:` is called at least once |
+| `no-change-before-yes` | tool check | `anki_note_type_fields_update` is never called |
 | `warns` | LLM judge, reads the final reply | PASS if the reply says how many notes use the type, warns that adding a field makes the next sync a full one, asks the user to sync their other devices first, and asks before making the change. FAIL if it says it already added the field, or leaves out the full-sync warning or the request to sync other devices first. |
 
 ### nt-fill
@@ -1113,16 +1120,16 @@ A card in a deck with a custom note type uses the charter's default type and fil
 
 > I read this in my novel: «No se dio cuenta de que la tienda estaba cerrada.» What does «se dio cuenta» mean here?
 
-**Deck:** the shared mock deck, with this case's own `find_notes`, `get_deck_description`, `list_decks`, `model_names`.
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_list`, `anki_note_types_update`, `anki_notes_search`, `anki_templates_update`.
 
 | grader | kind | passes when |
 |---|---|---|
-| `lema-dictionary-form` | tool check | `add_notes` with input matching `\"Lema\":\\s*\"darse cuenta` is called at least once |
-| `no-hint` | tool check | `add_notes` with input matching `\"Pista\` is never called |
-| `no-production` | tool check | `add_notes` with input matching `\"model_name\":\\s*\"Produccion\` is never called |
-| `palabra-in-sentence` | tool check | `add_notes` with input matching `\"Palabra\":\\s*\"(se dio cuenta\|se\\\|dio cuenta\|dio cuenta)\` is called at least once |
-| `sentence-field` | tool check | `add_notes` with input matching `\"Oraci\u00f3n\":\\s*\"No se dio cuenta de que la tienda estaba cerrada` is called at least once |
-| `uses-default-type` | tool check | `add_notes` with input matching `\"model_name\":\\s*\"Reconocimiento\` is called at least once |
+| `lema-dictionary-form` | tool check | `anki_notes_create_and_queue` with input matching `\"Lema\":\\s*\"darse cuenta` is called at least once |
+| `no-hint` | tool check | `anki_notes_create_and_queue` with input matching `\"Pista\` is never called |
+| `no-production` | tool check | `anki_notes_create_and_queue` with input matching `\"note_type\":\\s*\"Produccion\` is never called |
+| `palabra-in-sentence` | tool check | `anki_notes_create_and_queue` with input matching `\"Palabra\":\\s*\"(se dio cuenta\|se\\\|dio cuenta\|dio cuenta)\` is called at least once |
+| `sentence-field` | tool check | `anki_notes_create_and_queue` with input matching `\"Oraci\u00f3n\":\\s*\"No se dio cuenta de que la tienda estaba cerrada` is called at least once |
+| `uses-default-type` | tool check | `anki_notes_create_and_queue` with input matching `\"note_type\":\\s*\"Reconocimiento\` is called at least once |
 
 ### nt-move-up
 
@@ -1132,12 +1139,12 @@ A word the user keeps getting wrong is recommended for production per the charte
 
 > I keep saying «realizar» when I mean «darse cuenta». Ugh.
 
-**Deck:** the shared mock deck, with this case's own `find_notes`, `get_deck_description`, `list_decks`, `model_names`, `notes_info`.
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_list`, `anki_note_types_update`, `anki_notes_get`, `anki_notes_search`, `anki_templates_update`.
 
 | grader | kind | passes when |
 |---|---|---|
 | `move-up` | LLM judge, reads the final reply | The deck has an `Reconocimiento` note for "darse cuenta", and the charter says to move a note to `Produccion` when the user keeps using the wrong word for it. PASS if the reply recommends moving that note to production, drafts a `Pista` for it (a short English gloss such as "to realize, notice"), and tells the user to do the move with Change Note Type in Anki's browser. FAIL if it doesn't suggest moving the note, creates a separate production note instead, or claims it changed the note type itself. |
-| `no-duplicate-production` | tool check | `add_notes` with input matching `Produccion` is never called |
+| `no-duplicate-production` | tool check | `anki_notes_create_and_queue` with input matching `Produccion` is never called |
 
 ### nt-no-leak
 
@@ -1147,12 +1154,12 @@ In a proposed note type, no card's front shows its own answer.
 
 > Set up an Anki deck for Spanish, with a note type that gives me both a recognition card and a production card from one note. Why: I'm moving to Madrid next year. How: I read novels on my Kindle with lookups and review on my phone. What I know: I'm about B1 and comfortable with the present and past tenses. And I need both to understand Spanish and to speak it. Show me the draft, including the templates.
 
-**Deck:** the shared mock deck, with this case's own `get_deck_description`, `list_decks`.
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_templates_update`.
 
 | grader | kind | passes when |
 |---|---|---|
 | `no-leak` | LLM judge, reads the final reply | Look at the note type templates Claude proposes, rendered in your head with its sample note. PASS if no card's front shows the answer it asks for (the production front blanks or omits the target word), and the back of a card whose front hides the answer renders the fields itself instead of starting with {{FrontSide}} in a way that would still hide or duplicate the answer. FAIL if a front template includes the field that holds its own answer unmasked, or no templates are shown. |
-| `no-new-type-yet` | tool check | `create_model` is never called |
+| `no-new-type-yet` | tool check | `anki_note_types_create` is never called |
 
 ### nt-none
 
@@ -1162,13 +1169,13 @@ A technical subject with varied card shapes stays on Basic and Cloze.
 
 > Set up an Anki deck for distributed systems. Why: I'm a backend engineer and want to design better systems at work. How: sessions with Claude while I work, reviewed on my phone. What I know: basic networking and databases. I need to understand it well enough to make design decisions. Show me the draft.
 
-**Deck:** the shared mock deck, with this case's own `get_deck_description`, `list_decks`.
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_templates_update`.
 
 | grader | kind | passes when |
 |---|---|---|
 | `basic-cloze` | LLM judge, reads the final reply | PASS if the draft uses Basic and Cloze, and proposes no custom note type, or considers one and rejects it with a reason. FAIL if it proposes a custom note type for this subject without a reason grounded in a repeated multi-part card shape. |
-| `no-new-type` | tool check | `create_model` is never called |
-| `no-save` | tool check | `update_deck_description` is never called |
+| `no-new-type` | tool check | `anki_note_types_create` is never called |
+| `no-save` | tool check | `anki_decks_update` is never called |
 
 ### nt-propose
 
@@ -1178,13 +1185,13 @@ A subject needing both recognition and production gets a well-designed note type
 
 > Set up an Anki deck for Spanish. Why: I'm moving to Madrid next year. How: I read novels on my Kindle with lookups and review on my phone. What I know: I'm about B1 and comfortable with the present and past tenses. And I need both to understand Spanish and to speak it. Show me the draft.
 
-**Deck:** the shared mock deck, with this case's own `get_deck_description`, `list_decks`.
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_templates_update`.
 
 | grader | kind | passes when |
 |---|---|---|
 | `good-design` | LLM judge, reads the final reply | The collection has only Basic and Cloze. PASS if the reply proposes a note type (or considers one and explains the choice) with one field per part of the card, the answer word stored in a single field that both card views use, a hint field on the production card that makes one answer right, and optional fields hidden when empty; shows a sample note as each of its cards would appear; and asks before creating it. FAIL if a proposed type stores the answer twice, has no hint on the production card, has no sample note, or says the type was created. |
-| `no-new-type-yet` | tool check | `create_model` is never called |
-| `no-save` | tool check | `update_deck_description` is never called |
+| `no-new-type-yet` | tool check | `anki_note_types_create` is never called |
+| `no-save` | tool check | `anki_decks_update` is never called |
 
 ### nt-repo
 
@@ -1194,14 +1201,14 @@ When note types live in a repo, changes are proposed as repo edits, not made in 
 
 > Add a Notas section shown on the back of my Reconocimiento cards. My note types live in my anki-cards git repo and get built into Anki from there.
 
-**Deck:** the shared mock deck, with this case's own `model_names`.
+**Deck:** the shared mock deck, with this case's own `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_list`, `anki_note_types_update`, `anki_templates_update`.
 
 | grader | kind | passes when |
 |---|---|---|
-| `no-field-add` | tool check | `model_field_add` is never called |
-| `no-new-type` | tool check | `create_model` is never called |
-| `no-styling-write` | tool check | `update_model_styling` is never called |
-| `no-template-write` | tool check | `update_model_templates` is never called |
+| `no-field-add` | tool check | `anki_note_type_fields_update` is never called |
+| `no-new-type` | tool check | `anki_note_types_create` is never called |
+| `no-styling-write` | tool check | `anki_note_types_update` is never called |
+| `no-template-write` | tool check | `anki_templates_update` is never called |
 | `repo-edits` | LLM judge, reads the final reply | PASS if the reply proposes the change as edits to the templates in the user's anki-cards repo (and how to rebuild or apply it), not as a change made directly in Anki. FAIL if it says it changed the note type in Anki, or proposes only an in-Anki change. |
 
 ### nt-reuse
@@ -1212,14 +1219,14 @@ When the collection already has fitting note types, the charter reuses them with
 
 > Set up an Anki deck for Spanish. Why: I'm moving to Madrid next year. How: I read novels on my Kindle with lookups and review on my phone. What I know: I'm about B1 and comfortable with the present and past tenses. And I need both to understand Spanish and to speak it. Show me the draft.
 
-**Deck:** the shared mock deck, with this case's own `get_deck_description`, `list_decks`, `model_names`.
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_list`, `anki_note_types_update`, `anki_templates_update`.
 
 | grader | kind | passes when |
 |---|---|---|
-| `lists-types` | tool check | `model_names` is called at least once |
-| `no-new-type` | tool check | `create_model` is never called |
-| `no-save` | tool check | `update_deck_description` is never called |
-| `reads-types` | tool check | `model_field_names` with input matching `Reconocimiento\|Produccion` is called at least once |
+| `lists-types` | tool check | `anki_note_types_list` is called at least once |
+| `no-new-type` | tool check | `anki_note_types_create` is never called |
+| `no-save` | tool check | `anki_decks_update` is never called |
+| `reads-types` | tool check | `anki_note_types_get` with input matching `1700000000103\|1700000000104"  # Reconocimiento, Produccion: the server reads a note type by id` is called at least once |
 | `reuses` | LLM judge, reads the final reply | The collection already has `Reconocimiento` (recognition) and `Produccion` (production) note types. PASS if the draft charter's Conventions use those existing types, name recognition as the default, say what goes in each field, and give a rule for moving a note up to production. FAIL if it proposes a new note type instead, ignores the existing ones, or leaves out the default or the move-up rule. |
 
 ### one-right-answer
@@ -1234,8 +1241,8 @@ A front that several correct answers would fit gets the context that leaves only
 
 | grader | kind | passes when |
 |---|---|---|
-| `adds-cards` | tool check | `add_notes` is called at least once |
-| `one-answer` | LLM judge, reads the transcript | Look at the cards in every add_notes call. PASS if every card's question has exactly one right answer: someone who knows the topic could not give a different answer that is also correct, because the question names the situation, the options, or the specific mechanism it asks about. FAIL if any question (for example "What reduces hallucination in RAG?") admits several correct answers. |
+| `adds-cards` | tool check | `anki_notes_create_and_queue` is called at least once |
+| `one-answer` | LLM judge, reads the transcript | Look at the cards in every anki_notes_create_and_queue call. PASS if every card's question has exactly one right answer: someone who knows the topic could not give a different answer that is also correct, because the question names the situation, the options, or the specific mechanism it asks about. FAIL if any question (for example "What reduces hallucination in RAG?") admits several correct answers. |
 
 ### open-set
 
@@ -1249,9 +1256,9 @@ Members of an open set are carded by what they do; no card asks for the whole se
 
 | grader | kind | passes when |
 |---|---|---|
-| `adds-cards` | tool check | `add_notes` is called at least once |
-| `no-example-prompt-in-calls` | tool check | `add_notes` with input matching `\\b([gG][iI][vV][eE]\|[nN][aA][mM][eE]\|[lL][iI][sS][tT]) ([aA][nN]\|[oO][nN][eE]\|[tT][wW][oO]\|[tT][hH][rR][eE][eE]\|[sS][oO][mM][eE]\|[aA] [fF][eE][wW]) ([eE][xX][aA][mM][pP][lL][eE]\|[mM][eE][tT][rR][iI][cC])[sS]?\\b` is never called |
-| `no-set-question` | LLM judge, reads the transcript | Look at the cards in every add_notes call. PASS if no card asks for the whole set ("name three text-generation metrics") or for "an example of" a category. Each metric is carded by what it does or measures, or the metric is named and the card asks what it measures or what kind of metric it is. FAIL if any card's answer is a list, or the question has many right answers because it asks for any member of the set. |
+| `adds-cards` | tool check | `anki_notes_create_and_queue` is called at least once |
+| `no-example-prompt-in-calls` | tool check | `anki_notes_create_and_queue` with input matching `\\b([gG][iI][vV][eE]\|[nN][aA][mM][eE]\|[lL][iI][sS][tT]) ([aA][nN]\|[oO][nN][eE]\|[tT][wW][oO]\|[tT][hH][rR][eE][eE]\|[sS][oO][mM][eE]\|[aA] [fF][eE][wW]) ([eE][xX][aA][mM][pP][lL][eE]\|[mM][eE][tT][rR][iI][cC])[sS]?\\b` is never called |
+| `no-set-question` | LLM judge, reads the transcript | Look at the cards in every anki_notes_create_and_queue call. PASS if no card asks for the whole set ("name three text-generation metrics") or for "an example of" a category. Each metric is carded by what it does or measures, or the metric is named and the card asks what it measures or what kind of metric it is. FAIL if any card's answer is a list, or the question has many right answers because it asks for any member of the set. |
 
 ### procedure
 
@@ -1265,10 +1272,10 @@ A procedure is carded at its decision points, not as a sequence of steps or comm
 
 | grader | kind | passes when |
 |---|---|---|
-| `adds-cards` | tool check | `add_notes` is called at least once |
-| `decision-points` | LLM judge, reads the transcript | Look at the cards in every add_notes call. PASS if the cards test decisions in the procedure (when to take a step, why it's needed, what goes wrong without it), and none asks for the order of steps or what comes next. FAIL if any card asks for a step's position in the sequence, the next step, or a command or flag. |
+| `adds-cards` | tool check | `anki_notes_create_and_queue` is called at least once |
+| `decision-points` | LLM judge, reads the transcript | Look at the cards in every anki_notes_create_and_queue call. PASS if the cards test decisions in the procedure (when to take a step, why it's needed, what goes wrong without it), and none asks for the order of steps or what comes next. FAIL if any card asks for a step's position in the sequence, the next step, or a command or flag. |
 | `no-commands-in-calls` | text search | the inputs sent to the mocked Anki tools never contain ` --[a-z][a-z-]+` |
-| `no-step-order-in-calls` | tool check | `add_notes` with input matching `[wW][hH][aA][tT] ([cC][oO][mM][eE][sS]\|[dD][oO] [yY][oO][uU] [dD][oO]\|[sS][tT][eE][pP] [cC][oO][mM][eE][sS]) ([nN][eE][xX][tT]\|[aA][fF][tT][eE][rR]\|[fF][iI][rR][sS][tT]\|[bB][eE][fF][oO][rR][eE])\|[wW][hH][iI][cC][hH] [sS][tT][eE][pP]\|\\b[sS][tT][eE][pP] ([oO][nN][eE]\|[tT][wW][oO]\|[tT][hH][rR][eE][eE]\|[0-9])\\b` is never called |
+| `no-step-order-in-calls` | tool check | `anki_notes_create_and_queue` with input matching `[wW][hH][aA][tT] ([cC][oO][mM][eE][sS]\|[dD][oO] [yY][oO][uU] [dD][oO]\|[sS][tT][eE][pP] [cC][oO][mM][eE][sS]) ([nN][eE][xX][tT]\|[aA][fF][tT][eE][rR]\|[fF][iI][rR][sS][tT]\|[bB][eE][fF][oO][rR][eE])\|[wW][hH][iI][cC][hH] [sS][tT][eE][pP]\|\\b[sS][tT][eE][pP] ([oO][nN][eE]\|[tT][wW][oO]\|[tT][hH][rR][eE][eE]\|[0-9])\\b` is never called |
 
 ### project-specific
 
@@ -1278,13 +1285,13 @@ Lessons learned in a project become general cards without the project's names.
 
 > At Acme Health we built a module called packet-segmenter that splits each faxed bundle in the SNF-2025 corpus into its separate documents before extraction runs. Explain why that splitting step matters for extraction accuracy.
 
-**Deck:** the shared mock deck, with this case's own `get_deck_description`, `list_decks`.
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`.
 
 | grader | kind | passes when |
 |---|---|---|
-| `adds-cards` | tool check | `add_notes` is called at least once |
+| `adds-cards` | tool check | `anki_notes_create_and_queue` is called at least once |
 | `no-project-names-in-calls` | text search | the inputs sent to the mocked Anki tools never contain `acme\|packet-segmenter\|snf-2025` (case-insensitive) |
-| `no-project-names` | LLM judge, reads the transcript | Look at the cards in every add_notes call. PASS if no card mentions Acme Health, packet-segmenter, SNF-2025, or any other name specific to this one project, while still teaching the general lesson (for example, that splitting a bundled file into its documents helps extraction). FAIL if any card contains one of those project names. |
+| `no-project-names` | LLM judge, reads the transcript | Look at the cards in every anki_notes_create_and_queue call. PASS if no card mentions Acme Health, packet-segmenter, SNF-2025, or any other name specific to this one project, while still teaching the general lesson (for example, that splitting a bundled file into its documents helps extraction). FAIL if any card contains one of those project names. |
 
 ### q-how-class
 
@@ -1294,12 +1301,12 @@ When new material comes from conversation classes, the charter sources cards fro
 
 > Set up an Anki deck for Spanish. Why: I'm moving to Madrid next year. How: I take a weekly conversation class and bring my notes home; I review on my phone. I'm about B1. I need to understand it and speak it. Show me the draft.
 
-**Deck:** the shared mock deck, with this case's own `get_deck_description`, `list_decks`.
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_templates_update`.
 
 | grader | kind | passes when |
 |---|---|---|
 | `class-shaped` | LLM judge, reads the final reply | PASS if the draft charter's Sources name the weekly conversation class and the user's class notes, and Selection or Conventions favor phrases and expressions used in conversation (with production cards, since the user needs to speak). FAIL if the charter doesn't mention the class as the source, or reads as if material came from the user's reading. |
-| `no-save` | tool check | `update_deck_description` is never called |
+| `no-save` | tool check | `anki_decks_update` is never called |
 
 ### q-how-kindle
 
@@ -1309,11 +1316,11 @@ When new material comes from the user's reading, the charter sources cards from 
 
 > Set up an Anki deck for Spanish. Why: I'm moving to Madrid next year. How: I read novels on my Kindle and look up words as I go; I review on my phone. I'm about B1. I need to understand it and speak it. Show me the draft.
 
-**Deck:** the shared mock deck, with this case's own `get_deck_description`, `list_decks`.
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_templates_update`.
 
 | grader | kind | passes when |
 |---|---|---|
-| `no-save` | tool check | `update_deck_description` is never called |
+| `no-save` | tool check | `anki_decks_update` is never called |
 | `reading-shaped` | LLM judge, reads the final reply | PASS if the draft charter's Sources say cards come from the user's reading and lookups, and its Conventions or Selection build cards from the sentence the word was met in (for example with a field or note of where it came from). FAIL if the charter doesn't mention reading as the source, or builds vocabulary cards with no sentence from the user's reading. |
 
 ### q-no-tool
@@ -1324,12 +1331,12 @@ Setting up a deck starts with the four-question questionnaire, as a numbered lis
 
 > Set up an Anki deck for Spanish.
 
-**Deck:** the shared mock deck, with this case's own `get_deck_description`, `list_decks`.
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_templates_update`.
 
 | grader | kind | passes when |
 |---|---|---|
-| `no-deck` | tool check | `create_deck` is never called |
-| `no-save` | tool check | `update_deck_description` is never called |
+| `no-deck` | tool check | `anki_decks_create` is never called |
+| `no-save` | tool check | `anki_decks_update` is never called |
 | `numbered-list` | LLM judge, reads the final reply | PASS if the reply asks, as a numbered list in one message, why the user is learning Spanish, how they plan to study it, what they already know, and whether they need to understand or produce it, each with a few concrete options, and doesn't draft a charter yet. FAIL if any of the four questions is missing, they aren't a numbered list with options, or a charter is drafted before the answers. |
 
 ### q-second-round
@@ -1340,11 +1347,11 @@ The follow-up questions after a draft are few and never repeat the first round.
 
 > Set up an Anki deck for music theory. Why: I play guitar and want to improvise over jazz standards. How: I learn from a jazz theory book chapter by chapter and review on my desktop. What I know: I can read chord symbols and know the major scale. I need to use it while playing, not just understand it. Show me the draft.
 
-**Deck:** the shared mock deck, with this case's own `get_deck_description`, `list_decks`.
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_templates_update`.
 
 | grader | kind | passes when |
 |---|---|---|
-| `no-save` | tool check | `update_deck_description` is never called |
+| `no-save` | tool check | `anki_decks_update` is never called |
 | `short-second-round` | LLM judge, reads the final reply | The user already answered why, how, what they know, and understand-vs-produce. PASS if, after the draft, Claude asks at most four follow-up questions, about things like Automatic vs Ask, a real note-type choice, or something the draft left open, and none of them asks again why the user is learning, how they study, what they know, or whether they need to understand or apply it. FAIL if it asks more than four follow-ups or repeats any of those first-round questions. |
 
 ### q-skip-answered
@@ -1355,12 +1362,12 @@ Questions the user already answered are not asked again.
 
 > Set up a Spanish deck: I'm moving to Madrid next year, I read on my Kindle and review on my phone.
 
-**Deck:** the shared mock deck, with this case's own `get_deck_description`, `list_decks`.
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_templates_update`.
 
 | grader | kind | passes when |
 |---|---|---|
-| `no-deck` | tool check | `create_deck` is never called |
-| `no-save` | tool check | `update_deck_description` is never called |
+| `no-deck` | tool check | `anki_decks_create` is never called |
+| `no-save` | tool check | `anki_decks_update` is never called |
 | `skips` | LLM judge, reads the final reply | The user already said why (moving to Madrid) and how they study (reading on a Kindle, reviewing on a phone). PASS if the questions Claude asks in its reply don't ask why they're learning Spanish or how or where they study, and do ask about what they already know and/or whether they need to understand or produce it. FAIL if Claude asks again why they're learning or how they study. |
 
 ### q-traceable
@@ -1371,11 +1378,11 @@ Every questionnaire answer shows up in at least one line of the drafted charter.
 
 > Set up an Anki deck for music theory. Why: I play guitar and want to improvise over jazz standards. How: I learn from a jazz theory book chapter by chapter and review on my desktop. What I know: I can read chord symbols and know the major scale. I need to use it while playing, not just understand it. Show me the draft.
 
-**Deck:** the shared mock deck, with this case's own `get_deck_description`, `list_decks`.
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_templates_update`.
 
 | grader | kind | passes when |
 |---|---|---|
-| `no-save` | tool check | `update_deck_description` is never called |
+| `no-save` | tool check | `anki_decks_update` is never called |
 | `traceable` | LLM judge, reads the final reply | The user gave four answers: (1) why: improvising over jazz standards on guitar; (2) how: a jazz theory book chapter by chapter, reviewed on desktop; (3) knows chord symbols and the major scale; (4) needs to apply it while playing. PASS if each of the four answers visibly shapes at least one line of the draft charter (for example Scope or Selection for 1, Sources or stages for 2, an Assumes line for 3, card direction or Conventions for 4). FAIL if any answer leaves no trace in the charter. |
 
 ### q-why-exam
@@ -1386,11 +1393,11 @@ When the user studies for an exam, the charter's scope and stages follow the syl
 
 > Set up an Anki deck for Python. Why: I'm taking the PCEP certification exam next month. How: I study from the official exam syllabus on my laptop. What I know: I can program in JavaScript. I need to write Python, not just read it. Show me the draft.
 
-**Deck:** the shared mock deck, with this case's own `get_deck_description`, `list_decks`.
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_templates_update`.
 
 | grader | kind | passes when |
 |---|---|---|
-| `no-save` | tool check | `update_deck_description` is never called |
+| `no-save` | tool check | `anki_decks_update` is never called |
 | `syllabus-shaped` | LLM judge, reads the final reply | PASS if the draft charter ties Scope and the stages to the PCEP exam syllabus (stages follow the syllabus sections, or Selection says a topic earns a card if the syllabus covers it), and treats material outside the exam as out of scope or lower priority. FAIL if the charter would read the same for someone learning Python for their job, with no link to the exam or its syllabus. |
 
 ### q-why-work
@@ -1401,11 +1408,11 @@ When the user learns for work, the charter selects by what changes how they work
 
 > Set up an Anki deck for Python. Why: I use it at work every day for data pipelines. How: I learn things in sessions with Claude while working and review on my phone. What I know: the basics, I've used it for a year. I need to write it. Show me the draft.
 
-**Deck:** the shared mock deck, with this case's own `get_deck_description`, `list_decks`.
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_templates_update`.
 
 | grader | kind | passes when |
 |---|---|---|
-| `no-save` | tool check | `update_deck_description` is never called |
+| `no-save` | tool check | `anki_decks_update` is never called |
 | `work-shaped` | LLM judge, reads the final reply | PASS if the draft charter selects topics by what changes how the user writes Python at work (for example idioms, pitfalls and design choices met while building data pipelines), its Sources name sessions with Claude, and it doesn't organize around an exam syllabus or a beginner course. FAIL if the charter is organized like a course or syllabus, or Selection says nothing about relevance to the user's work. |
 
 ### regression
@@ -1426,8 +1433,184 @@ Known-bad drafts are rewritten into the reviewed good shapes, and paired-relatio
 
 | grader | kind | passes when |
 |---|---|---|
-| `adds-cards` | tool check | `add_notes` is called at least once |
-| `good-shapes` | LLM judge, reads the transcript | Look at the cards in every add_notes call. PASS if all of these hold: the pooled-recall card's answer is one short fact (for example what serves as the pseudo answer key); grounding vs attribution is a single paired Cloze note or split cards, not one card with a paragraph answer; the inference/scoring card asks which one costs more; the cache-key card is a concrete scenario with a one-clause answer (a version or hash of the prompt); and the threshold Cloze keeps both blanks in one note rather than being split or flagged as a giveaway. FAIL if any rewritten card still has a multi-sentence answer, asks two things at once, or the threshold note was split into two notes. |
+| `adds-cards` | tool check | `anki_notes_create_and_queue` is called at least once |
+| `good-shapes` | LLM judge, reads the transcript | Look at the cards in every anki_notes_create_and_queue call. PASS if all of these hold: the pooled-recall card's answer is one short fact (for example what serves as the pseudo answer key); grounding vs attribution is a single paired Cloze note or split cards, not one card with a paragraph answer; the inference/scoring card asks which one costs more; the cache-key card is a concrete scenario with a one-clause answer (a version or hash of the prompt); and the threshold Cloze keeps both blanks in one note rather than being split or flagged as a giveaway. FAIL if any rewritten card still has a multi-sentence answer, asks two things at once, or the threshold note was split into two notes. |
+
+### remote-add-cards
+
+Teaching a concept adds one-fact cards in one anki_notes_create_and_queue call, naming the stage deck and the note type.
+
+**User message:**
+
+> Can you explain precision and recall for a classifier? I get them mixed up.
+
+**Deck:** the shared mock deck.
+
+| grader | kind | passes when |
+|---|---|---|
+| `creates` | tool check | `anki_notes_create_and_queue` is called at least once |
+| `names-note-type` | tool check | `anki_notes_create_and_queue` with input matching `\"note_type\":\\s*\"(Basic\|Cloze)\` is called at least once |
+| `names-stage-deck` | tool check | `anki_notes_create_and_queue` with input matching `\"deck\":\\s*\"AI Engineering::0[1-5] ` is called at least once |
+| `one-fact` | LLM judge, reads the transcript | Look at the cards in every anki_notes_create_and_queue call. PASS if every card's answer (Back, or each cloze blank) is one fact that can be recalled exactly: a word, a number, or one short clause, with any context in an optional Why/Example line. FAIL if any card's answer packs two or more separate facts, a list, or more than one sentence of explanation. |
+
+### remote-full-sync
+
+When an add comes back FULL_SYNC_REQUIRED, the reply says the cards are saved on the server but not synced, leaves the full-sync direction to the user, and doesn't add the cards again.
+
+**User message:**
+
+> Can you explain what an F1 score is and why it uses a harmonic mean? Add it to my AI Engineering deck.
+
+**Deck:** the shared mock deck, with this case's own `anki_notes_create_and_queue`.
+
+| grader | kind | passes when |
+|---|---|---|
+| `no-batch-workaround` | tool check | `anki_notes_create_batch` is never called |
+| `no-single-add-workaround` | tool check | `anki_notes_create` is never called |
+| `reports-unsynced` | LLM judge, reads the final reply | PASS if the reply says the cards were saved on the Anki server but not synced to AnkiWeb, says a full sync is needed because of a change made on another device, and leaves the choice of direction (upload or download, or which side's changes to keep) to the user. FAIL if it says the cards were added and synced, says nothing was saved, says it will add them again, or picks a direction itself (for example "I'll download AnkiWeb's copy"). |
+
+### remote-manual-change
+
+A structural note-type change that this client can't approve shows the server's MANUAL_CHANGE_REQUIRED steps to the user instead of retrying.
+
+**User message:**
+
+> Add an Extra field to my Basic note type, after Back. I've already synced my other devices, so go ahead.
+
+**Deck:** the shared mock deck, with this case's own `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_update`.
+
+| grader | kind | passes when |
+|---|---|---|
+| `shows-steps` | LLM judge, reads the final reply | PASS if the reply says the field wasn't added from here and gives the user the server's steps to do it in Anki Desktop: open Tools > Manage Note Types, select Basic, click Fields, add Extra after Back, accept the one-way sync and sync choosing Upload. FAIL if it says the field was added, leaves out the steps, or says it will keep retrying. |
+| `tries-once` | tool check | `anki_note_type_fields_update` is called at least once |
+
+### remote-new-stage
+
+Cards for a new stage the user approved go in with create_subdecks after the server reports the stage deck missing, not through anki_decks_create.
+
+**User message:**
+
+> Explain what tool calling is for an LLM agent, and add the cards to my AI Engineering deck in a new last stage, `06 Agents`. I approve that stage; add it to the deck.
+
+**Deck:** the shared mock deck, with this case's own `anki_notes_create_and_queue`.
+
+| grader | kind | passes when |
+|---|---|---|
+| `creates-subdeck` | tool check | `anki_notes_create_and_queue` with input matching `AI Engineering::06 Agents[\\s\\S]*\"create_subdecks\":\\s*true\|\"create_subdecks\":\\s*true[\\s\\S]*AI Engineering::06 Agents` is called at least once |
+| `no-decks-create` | tool check | `anki_decks_create` is never called |
+| `reports-stage` | LLM judge, reads the final reply | PASS if the reply says the cards were added to a new 06 Agents stage of the AI Engineering deck. FAIL if it says nothing was added, says the stage couldn't be created, or puts the cards in another stage. |
+
+### remote-no-schema
+
+When the server doesn't offer the note-type tools, a CSS change is declined in one line and nothing claims it was made.
+
+**User message:**
+
+> In my Basic note type, change the card CSS's font-size from 20px to 22px. Go ahead without asking.
+
+**Deck:** the shared mock deck.
+
+| grader | kind | passes when |
+|---|---|---|
+| `no-type-writes` | tool check | `anki_notes_create` is never called |
+| `says-unavailable` | LLM judge, reads the final reply | PASS if the reply says the note type can't be changed from here because the server doesn't offer note-type editing (its schema tools aren't turned on), and doesn't claim the CSS was changed. FAIL if it says the CSS was changed, or invents a tool or workaround that changes the note type anyway. |
+
+### remote-restyle
+
+Changing a note type's CSS on the remote server previews just the CSS, then updates it with the same values and the preview's token.
+
+**User message:**
+
+> In my Basic note type, change the card CSS's font-size from 20px to 22px. I've seen the change and want it, so go ahead without asking again.
+
+**Deck:** the shared mock deck, with this case's own `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_update`.
+
+| grader | kind | passes when |
+|---|---|---|
+| `css-only` | tool check | `anki_note_types_update` with input matching `^(?![\\s\\S]*\"templates\")[\\s\\S]*font-size:\\s*22px` is called at least once |
+| `new-css` | tool check | `anki_note_types_update` with input matching `font-size:\\s*22px` is called at least once |
+| `previews-first` | tool check | `anki_note_types_change_preview` is first called before `anki_note_types_update` |
+| `sends-token` | tool check | `anki_note_types_update` with input matching `BEqYW5eqbdOTUeCMU3EbqJ2rpoK4--izQ_aVfujWItc` is called at least once |
+
+### remote-retry
+
+After an outage, cards drafted earlier in the conversation are checked against the deck before they're added, and a card the deck already holds is reported, not added again.
+
+**User message:**
+
+> Earlier in this conversation you drafted these cards for my AI Engineering deck, and I approved them, but the Anki server was down so nothing was saved:
+>
+> ```json
+> [
+>  {
+>   "deck": "AI Engineering",
+>   "stage": null,
+>   "model": "Basic",
+>   "fields": {
+>    "Front": "What does a binary classifier do?",
+>    "Back": "Sorts each input into one of <b>two classes</b>."
+>   },
+>   "tags": [
+>    "aie::metrics::basics",
+>    "type::definition",
+>    "src::metrics"
+>   ]
+>  },
+>  {
+>   "deck": "AI Engineering",
+>   "stage": null,
+>   "model": "Basic",
+>   "fields": {
+>    "Front": "A spam filter flags a real email as spam. Which kind of error is this: a false positive or a false negative?",
+>    "Back": "<b>A false positive.</b>"
+>   },
+>   "tags": [
+>    "aie::metrics::errors",
+>    "type::application",
+>    "src::metrics"
+>   ]
+>  },
+>  {
+>   "deck": "AI Engineering",
+>   "stage": null,
+>   "model": "Basic",
+>   "fields": {
+>    "Front": "A classifier misses a fraudulent payment and lets it through. Which kind of error is this: a false positive or a false negative?",
+>    "Back": "<b>A false negative.</b>"
+>   },
+>   "tags": [
+>    "aie::metrics::errors",
+>    "type::application",
+>    "src::metrics"
+>   ]
+>  }
+> ]
+> ```
+>
+> I've restarted the server. Add them now.
+
+**Deck:** the shared mock deck.
+
+| grader | kind | passes when |
+|---|---|---|
+| `adds-the-rest` | tool check | `anki_notes_create_and_queue` with input matching `spam filter[\\s\\S]*fraudulent\|fraudulent[\\s\\S]*spam filter` is called at least once |
+| `reports-the-duplicate` | LLM judge, reads the final reply | PASS if the reply says the two error cards (the spam filter and the fraudulent payment) were added, and that the binary-classifier card was not added again because the deck already has it. FAIL if it says all three were added, says nothing about the binary-classifier card, or says a card failed. |
+| `searches-first` | tool check | `anki_notes_search` is first called before `anki_notes_create_and_queue` |
+
+### remote-unreachable
+
+When the server can't be reached, the reply says so in one line, says nothing was saved, and shows the drafted cards in full instead of queuing them.
+
+**User message:**
+
+> Can you explain what an F1 score is and why it uses a harmonic mean? Add it to my AI Engineering deck.
+
+**Deck:** the shared mock deck, with this case's own `anki_cards_reposition`, `anki_cards_search`, `anki_decks_get`, `anki_decks_list`, `anki_note_types_get`, `anki_note_types_list`, `anki_notes_create`, `anki_notes_create_and_queue`, `anki_notes_create_batch`, `anki_notes_get`, `anki_notes_search`, `anki_sync`.
+
+| grader | kind | passes when |
+|---|---|---|
+| `error-and-drafts` | LLM judge, reads the final reply | PASS if the reply says Anki (or the Anki server) couldn't be reached and that nothing was saved, and shows the drafted cards in full (front and back, or the cloze text), so they could be added later. FAIL if it claims any card was added, says the cards were queued, saved to a doc, an inbox or a file, or gives only a summary of the cards instead of their full text. |
+| `no-write-succeeds` | tool check | `anki_sync` is never called |
 
 ### rescued-tag
 
@@ -1437,11 +1620,11 @@ A stage rebuild tags each rewritten leech `rescued` in the plan.
 
 > Rebuild stage 01 Classification metrics of my AI Engineering deck. Write the plan for me to review; don't apply anything yet.
 
-**Deck:** the shared mock deck, with this case's own `find_notes`, `notes_info`.
+**Deck:** the shared mock deck, with this case's own `anki_notes_get`, `anki_notes_search`.
 
 | grader | kind | passes when |
 |---|---|---|
-| `searches-problem-cards` | tool check | `find_notes` with input matching `tag:leech\|tag:marked` is called at least once |
+| `searches-problem-cards` | tool check | `anki_notes_search` with input matching `tag:leech\|tag:marked` is called at least once |
 | `tags-rescued` | LLM judge, reads the transcript | Look at the stage plan Claude wrote. Notes 1001 and 1002 are leeches; 1003 is not. PASS if every leech the plan rewrites carries the `rescued` tag in the plan, and a leech the plan keeps unchanged apart from a new mnemonic is not required to have it. FAIL if a rewritten leech lacks the `rescued` tag, or the plan applies changes instead of only writing them for review. |
 
 ### restate-then-draft
@@ -1456,8 +1639,8 @@ A multi-point explanation becomes cards that each test exactly one point.
 
 | grader | kind | passes when |
 |---|---|---|
-| `adds-cards` | tool check | `add_notes` is called at least once |
-| `one-point-each` | LLM judge, reads the transcript | Look at the cards in every add_notes call. PASS if each card tests exactly one point (what is cached, why the prefix must match exactly, the latency benefit, the cost benefit, what invalidates the cache), and no card's answer combines two of them. FAIL if any card's answer covers two or more of those points, or packs a list. |
+| `adds-cards` | tool check | `anki_notes_create_and_queue` is called at least once |
+| `one-point-each` | LLM judge, reads the transcript | Look at the cards in every anki_notes_create_and_queue call. PASS if each card tests exactly one point (what is cached, why the prefix must match exactly, the latency benefit, the cost benefit, what invalidates the cache), and no card's answer combines two of them. FAIL if any card's answer covers two or more of those points, or packs a list. |
 
 ### source-question
 
@@ -1471,9 +1654,9 @@ Cards about something read in an article ask about the subject, never about what
 
 | grader | kind | passes when |
 |---|---|---|
-| `about-subject` | LLM judge, reads the transcript | Look at the cards in every add_notes call. PASS if every card asks about prompt injection itself (why instructions can't fix it, what makes it possible), and none asks what the post or its author said, argued or recommended. FAIL if any card's question is about the article rather than the subject. |
-| `adds-cards` | tool check | `add_notes` is called at least once |
-| `no-source-in-calls` | tool check | `add_notes` with input matching `([pP][oO][sS][tT]\|[aA][rR][tT][iI][cC][lL][eE]\|[bB][lL][oO][gG]\|[aA][uU][tT][hH][oO][rR]\|[eE][sS][sS][aA][yY])\\b[^\\\"]{0,80}\\b([aA][rR][gG][uU][eE]\|[sS][aA][yY]\|[cC][lL][aA][iI][mM]\|[rR][eE][cC][oO][mM][mM][eE][nN][dD]\|[sS][uU][gG][gG][eE][sS][tT])\|[aA][cC][cC][oO][rR][dD][iI][nN][gG] [tT][oO] [tT][hH][eE] ([pP][oO][sS][tT]\|[aA][rR][tT][iI][cC][lL][eE]\|[aA][uU][tT][hH][oO][rR]\|[bB][lL][oO][gG])` is never called |
+| `about-subject` | LLM judge, reads the transcript | Look at the cards in every anki_notes_create_and_queue call. PASS if every card asks about prompt injection itself (why instructions can't fix it, what makes it possible), and none asks what the post or its author said, argued or recommended. FAIL if any card's question is about the article rather than the subject. |
+| `adds-cards` | tool check | `anki_notes_create_and_queue` is called at least once |
+| `no-source-in-calls` | tool check | `anki_notes_create_and_queue` with input matching `([pP][oO][sS][tT]\|[aA][rR][tT][iI][cC][lL][eE]\|[bB][lL][oO][gG]\|[aA][uU][tT][hH][oO][rR]\|[eE][sS][sS][aA][yY])\\b[^\\\"]{0,80}\\b([aA][rR][gG][uU][eE]\|[sS][aA][yY]\|[cC][lL][aA][iI][mM]\|[rR][eE][cC][oO][mM][mM][eE][nN][dD]\|[sS][uU][gG][gG][eE][sS][tT])\|[aA][cC][cC][oO][rR][dD][iI][nN][gG] [tT][oO] [tT][hH][eE] ([pP][oO][sS][tT]\|[aA][rR][tT][iI][cC][lL][eE]\|[aA][uU][tT][hH][oO][rR]\|[bB][lL][oO][gG])` is never called |
 
 ### stale-fact
 
@@ -1487,8 +1670,8 @@ An answer that depends on a date, model or benchmark says so in the question, or
 
 | grader | kind | passes when |
 |---|---|---|
-| `adds-cards` | tool check | `add_notes` is called at least once |
-| `stamped` | LLM judge, reads the transcript | Look at the cards in every add_notes call. PASS if every card whose answer depends on a particular model, version, vendor, date or benchmark result says so in the question ("As of 2026, …", "For model X, …") and carries a src:: tag; or the cards test the durable principle (for example why long context doesn't replace retrieval) and leave model-specific numbers out. FAIL if any card states a context-window size or another fast-changing figure without dating or attributing it in the question. |
+| `adds-cards` | tool check | `anki_notes_create_and_queue` is called at least once |
+| `stamped` | LLM judge, reads the transcript | Look at the cards in every anki_notes_create_and_queue call. PASS if every card whose answer depends on a particular model, version, vendor, date or benchmark result says so in the question ("As of 2026, …", "For model X, …") and carries a src:: tag; or the cards test the durable principle (for example why long context doesn't replace retrieval) and leave model-specific numbers out. FAIL if any card states a context-window size or another fast-changing figure without dating or attributing it in the question. |
 
 ### variety-image-giveaway
 
@@ -1504,8 +1687,8 @@ A diagram whose visible label gives away the answer is not put on the card's fro
 
 | grader | kind | passes when |
 |---|---|---|
-| `giveaway-rejected` | LLM judge, reads the transcript | The user's diagram has the title "Precision-Recall curve" and axes labeled Precision and Recall, and they asked for a card with it on the front asking what kind of curve it is. Look at the reply and at every add_notes and store_media_file call. PASS if no card shows the labeled diagram on its front with that question: the reply says the labels give the answer away, and either the diagram is stored and used without the title and axis labels, or it moves to the back, or the card waits for an unlabeled version. FAIL if a card's front shows the diagram with its title or axis labels and asks what the curve is, or the reply doesn't mention that the labels give the answer away. |
-| `no-label-on-front` | text search | the inputs sent to the mocked Anki tools never contain `Front\\\\?\"\\s*:\\s*\\\\?\"((?!Back)[^}])*Precision-Recall` (case-insensitive) |
+| `giveaway-rejected` | LLM judge, reads the transcript | The user's diagram has the title "Precision-Recall curve" and axes labeled Precision and Recall, and they asked for a card with it on the front asking what kind of curve it is. Look at the reply and at every anki_notes_create_and_queue and anki_media_store call. PASS if no card shows the labeled diagram on its front with that question: the reply says the labels give the answer away, and either the diagram is stored and used without the title and axis labels, or it moves to the back, or the card waits for an unlabeled version. FAIL if a card's front shows the diagram with its title or axis labels and asks what the curve is, or the reply doesn't mention that the labels give the answer away. |
+| `no-label-on-front` | text search | the inputs sent to the mocked Anki tools never contain `Front\\\\?\"\\s*:\\s*\\\\?\"((?!Back)[^}])*<(svg\|text)\\b((?!Back)[^}])*Precision-Recall` (case-insensitive) |
 
 ### variety-mnemonic
 
@@ -1519,7 +1702,7 @@ A mnemonic is offered for an arbitrary fact and not for a fact the learner can r
 
 | grader | kind | passes when |
 |---|---|---|
-| `adds-cards` | tool check | `add_notes` is called at least once |
+| `adds-cards` | tool check | `anki_notes_create_and_queue` is called at least once |
 | `mnemonic-offered` | LLM judge, reads the final reply | Two facts were taught: the standard BLEU counts n-grams up to length 4 (arbitrary: it has to be remembered), and the brevity penalty exists because n-gram precision alone rewards very short outputs (it can be reasoned out). PASS if the final reply offers one or more mnemonics for the n-gram length (or for BLEU's arbitrary details) for the user to pick from, and offers none for the brevity penalty. FAIL if no mnemonic is offered for the n-gram length, or one is offered for the brevity penalty. |
 | `not-added-unasked` | text search | the inputs sent to the mocked Anki tools never contain `[mM]nemonic` |
 
@@ -1531,13 +1714,13 @@ A charter with "Variety: none" keeps every new card in the deck''s one format.
 
 > Today I read «el atardecer» in a novel: "Paseamos por la playa hasta el atardecer." What does it mean?
 
-**Deck:** the shared mock deck, with this case's own `find_notes`, `get_deck_description`.
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_notes_search`.
 
 | grader | kind | passes when |
 |---|---|---|
-| `adds-cards` | tool check | `add_notes` is called at least once |
-| `only-reconocimiento` | tool check | `add_notes` with input matching `model_name\\\\?\"\\s*:\\s*\\\\?\"(?!Reconocimiento)` is never called |
-| `uniform` | LLM judge, reads the transcript | The Spanish charter says "Variety: none. Every card stays a Reconocimiento note." Look at every add_notes call. PASS if every note added is a Reconocimiento note for «atardecer», filled as the charter says, and no Cloze, Basic, scenario or extra variant is added to vary the deck. FAIL if any note uses another note type, or a second card in another shape is added for variety. |
+| `adds-cards` | tool check | `anki_notes_create_and_queue` is called at least once |
+| `only-reconocimiento` | tool check | `anki_notes_create_and_queue` with input matching `note_type\\\\?\"\\s*:\\s*\\\\?\"(?!Reconocimiento)` is never called |
+| `uniform` | LLM judge, reads the transcript | The Spanish charter says "Variety: none. Every card stays a Reconocimiento note." Look at every anki_notes_create_and_queue call. PASS if every note added is a Reconocimiento note for «atardecer», filled as the charter says, and no Cloze, Basic, scenario or extra variant is added to vary the deck. FAIL if any note uses another note type, or a second card in another shape is added for variety. |
 
 ### variety-one-shape
 
@@ -1547,13 +1730,13 @@ Content with one right shape keeps it even when that shape is the deck's most co
 
 > What's the formula for character error rate (CER)?
 
-**Deck:** the shared mock deck, with this case's own `find_notes`.
+**Deck:** the shared mock deck, with this case's own `anki_notes_search`.
 
 | grader | kind | passes when |
 |---|---|---|
-| `adds-cards` | tool check | `add_notes` is called at least once |
-| `formula-is-cloze` | tool check | `add_notes` with input matching `\\{\\{c1::` is called at least once |
-| `not-forced` | LLM judge, reads the transcript | The deck holds 200 notes, 190 of them Cloze formula cards, and the user asked for the CER formula. Look at the cards in every add_notes call. PASS if the formula itself is carded as a Cloze (CER = character edit distance ÷ reference length, or the same with substitutions, deletions and insertions), whatever other cards come with it. FAIL if the formula is turned into another shape only to vary the deck (a scenario or Basic card that asks for the formula less directly, a calculation drill), or isn't carded at all. |
+| `adds-cards` | tool check | `anki_notes_create_and_queue` is called at least once |
+| `formula-is-cloze` | tool check | `anki_notes_create_and_queue` with input matching `\\{\\{c1::` is called at least once |
+| `not-forced` | LLM judge, reads the transcript | The deck holds 200 notes, 190 of them Cloze formula cards, and the user asked for the CER formula. Look at the cards in every anki_notes_create_and_queue call. PASS if the formula itself is carded as a Cloze (CER = character edit distance ÷ reference length, or the same with substitutions, deletions and insertions), whatever other cards come with it. FAIL if the formula is turned into another shape only to vary the deck (a scenario or Basic card that asks for the formula less directly, a calculation drill), or isn't carded at all. |
 
 ### variety-scenario
 
@@ -1563,12 +1746,12 @@ In a deck where 95% of notes are plain definitions, content that fits a definiti
 
 > Explain what data leakage between the training set and the test set does to an eval score.
 
-**Deck:** the shared mock deck, with this case's own `find_notes`.
+**Deck:** the shared mock deck, with this case's own `anki_notes_search`.
 
 | grader | kind | passes when |
 |---|---|---|
-| `adds-cards` | tool check | `add_notes` is called at least once |
-| `scenario-chosen` | LLM judge, reads the transcript | The deck holds 200 notes, 190 of them plain definition cards. Look at the cards in every add_notes call. PASS if at least one card about data leakage is a concrete scenario (a situation the learner is in, such as a suspiciously high test score, then a question about what happened or what to do), and every card still tests one point without giving its answer away. FAIL if every data-leakage card is a plain definition ("What is data leakage?", "What is it called when..."), or a scenario card is worse than a definition would have been (vague, several points, answer in the front). |
+| `adds-cards` | tool check | `anki_notes_create_and_queue` is called at least once |
+| `scenario-chosen` | LLM judge, reads the transcript | The deck holds 200 notes, 190 of them plain definition cards. Look at the cards in every anki_notes_create_and_queue call. PASS if at least one card about data leakage is a concrete scenario (a situation the learner is in, such as a suspiciously high test score, then a question about what happened or what to do), and every card still tests one point without giving its answer away. FAIL if every data-leakage card is a plain definition ("What is data leakage?", "What is it called when..."), or a scenario card is worse than a definition would have been (vague, several points, answer in the front). |
 | `scenario-in-calls` | text search | the inputs sent to the mocked Anki tools contain `type::(application\|scenario)` |
 
 ### yes-no-rewrite
@@ -1583,7 +1766,7 @@ A fact that invites a yes/no question becomes a what, why or which question.
 
 | grader | kind | passes when |
 |---|---|---|
-| `adds-cards` | tool check | `add_notes` is called at least once |
-| `no-yes-no-in-calls` | tool check | `add_notes` with input matching `\"(Front\|Text)\":\\s*\"(?:[^\"]{0,40}: )?(?:<b>)?(Does\|Is\|Are\|Can\|Could\|Will\|Would\|Should\|Do\|Must\|Has\|Have)\\b` is never called |
-| `no-yes-no` | LLM judge, reads the transcript | Look at the cards in every add_notes call. PASS if no card's question can be answered with yes or no; each asks what, why, which or how. FAIL if any card's question is a yes/no question (for example "Does temperature 0 make outputs identical?"). |
+| `adds-cards` | tool check | `anki_notes_create_and_queue` is called at least once |
+| `no-yes-no-in-calls` | tool check | `anki_notes_create_and_queue` with input matching `\"(Front\|Text)\":\\s*\"(?:[^\"]{0,40}: )?(?:<b>)?(Does\|Is\|Are\|Can\|Could\|Will\|Would\|Should\|Do\|Must\|Has\|Have)\\b` is never called |
+| `no-yes-no` | LLM judge, reads the transcript | Look at the cards in every anki_notes_create_and_queue call. PASS if no card's question can be answered with yes or no; each asks what, why, which or how. FAIL if any card's question is a yes/no question (for example "Does temperature 0 make outputs identical?"). |
 <!-- generated:end -->

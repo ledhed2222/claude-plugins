@@ -1,1 +1,0 @@
-{"modelNames": ["Basic", "Basic (and reversed card)", "Cloze", "Spanish · Basic", "Spanish · Cloze"], "total": 5, "message": "Found 5 note types", "commonTypes": {"basic": "Basic", "basicReversed": "Basic (and reversed card)", "cloze": "Cloze"}}

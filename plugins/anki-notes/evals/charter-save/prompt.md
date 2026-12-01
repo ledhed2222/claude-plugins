@@ -1,9 +1,9 @@
 ---
-description: An approved charter creates the deck and every stage, saves the full text as Markdown, then syncs.
+description: An approved charter creates the deck and every stage before saving the full text with anki_decks_update.
 tags: [charter]
 plugins: ["../.."]
 max_turns: 25
-allowed_tools: [Skill, Read, mcp__plugin_anki-notes_anki__list_decks, mcp__plugin_anki-notes_anki__get_deck_description, mcp__plugin_anki-notes_anki__find_notes, mcp__plugin_anki-notes_anki__notes_info, mcp__plugin_anki-notes_anki__add_notes, mcp__plugin_anki-notes_anki__card_reposition, mcp__plugin_anki-notes_anki__sync, mcp__plugin_anki-notes_anki__create_deck, mcp__plugin_anki-notes_anki__update_deck_description, mcp__plugin_anki-notes_anki__model_names, mcp__plugin_anki-notes_anki__model_field_names, mcp__plugin_anki-notes_anki__model_templates, mcp__plugin_anki-notes_anki__create_model, mcp__plugin_anki-notes_anki__tag_add]
+allowed_tools: [Skill, Read, mcp__plugin_anki-notes_anki__anki_decks_list, mcp__plugin_anki-notes_anki__anki_decks_get, mcp__plugin_anki-notes_anki__anki_decks_create, mcp__plugin_anki-notes_anki__anki_decks_update, mcp__plugin_anki-notes_anki__anki_notes_search, mcp__plugin_anki-notes_anki__anki_notes_get, mcp__plugin_anki-notes_anki__anki_note_types_list, mcp__plugin_anki-notes_anki__anki_note_types_get, mcp__plugin_anki-notes_anki__anki_notes_create_and_queue, mcp__plugin_anki-notes_anki__anki_notes_add_tags, mcp__plugin_anki-notes_anki__anki_cards_reposition, mcp__plugin_anki-notes_anki__anki_note_types_change_preview, mcp__plugin_anki-notes_anki__anki_note_types_create, mcp__plugin_anki-notes_anki__anki_sync]
 ---
 Yes, that charter looks right. Save it for my new Spanish deck exactly as below.
 

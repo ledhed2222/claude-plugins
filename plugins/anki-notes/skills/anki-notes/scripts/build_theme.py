@@ -25,22 +25,18 @@ theme.json:
 }
 
 Writes to <out dir>:
-  models.json   create_model arguments (local server) for "<deck> · Basic" and "<deck> · Cloze",
-                with the stock fields (Front/Back, Text/Extra), so the skill fills
-                them as before and Change Note Type keeps review history, plus a
-                last field, Feedback, that no template shows
-  models-remote.json
-                the same for the remote server: anki_note_types_change_preview
-                (operation "create") and anki_note_types_create arguments, with
-                "kind": "cloze" on the Cloze copy
+  models.json   anki_note_types_change_preview (operation "create") and
+                anki_note_types_create arguments for "<deck> · Basic" and
+                "<deck> · Cloze" ("kind": "cloze"), with the stock fields
+                (Front/Back, Text/Extra), so the skill fills them as before and
+                Change Note Type keeps review history, plus a last field,
+                Feedback, that no template shows
   theme.css     the stylesheet (also inside models.json)
   preview.html  a sample note, front and back, in light and night mode
   _<family>-<subset>-<weight>[-italic].woff2
                 each font file, fetched from npm by fetch_font.py (next to preview.html,
-                so the preview shows it); media.json lists them as store_media_file(filename, path)
-                arguments (local), which the add-on refuses until its media_allowed_types includes
-                "font/woff2", and media-remote.json as anki_media_store(filename, url) arguments (remote),
-                each url the same file on jsdelivr pinned to the package's version
+                so the preview shows it); media.json lists them as anki_media_store(filename, url)
+                arguments, each url the same file on jsdelivr pinned to the package's version
 
 Exits 1 if any text color is below WCAG AA contrast (4.5:1) against its
 background in either mode, if a font lacks one of the deck's subsets, a weight
@@ -258,27 +254,23 @@ async def main():
     except FontError as e:
         sys.exit(f"font problem: {e}. Pick another family (check it with fetch_font.py --info) or set it to null.")
     files = [f for group in fetched for f in group]
-    media = [{"filename": f["filename"], "path": f["path"]} for f in files]
     if any(not f["url"] for f in files):
         sys.exit("font problem: a Fontsource package has no version, so its files have no pinned url")
-    media_remote = [remote_media(f) for f in files]
+    media = [remote_media(f) for f in files]
     stylesheet = css(theme, files)
     sample = theme.get("sample") or {"stage": "01 Basics", "front": "Which eval step costs more: inference or scoring?",
                                       "back": "<b>Inference.</b>", "tags": ["rescued"]}
     await asyncio.gather(
         asyncio.to_thread(_write, os.path.join(out, "media.json"), json.dumps(media, indent=1)),
-        asyncio.to_thread(_write, os.path.join(out, "media-remote.json"), json.dumps(media_remote, indent=1)),
         asyncio.to_thread(_write, os.path.join(out, "theme.css"), stylesheet),
         asyncio.to_thread(_write, os.path.join(out, "models.json"),
-                          json.dumps(models(theme, stylesheet), ensure_ascii=False, indent=1)),
-        asyncio.to_thread(_write, os.path.join(out, "models-remote.json"),
                           json.dumps(remote_models(theme, stylesheet), ensure_ascii=False, indent=1)),
         asyncio.to_thread(_write, os.path.join(out, "preview.html"), preview(theme, stylesheet, sample)),
     )
     for mode in MODES:
         p = theme[mode]
         print(f"{mode}: text {contrast(p['text'], p['bg']):.1f}:1, accent {contrast(p['accent'], p['bg']):.1f}:1")
-    print(f"wrote theme.css, models.json, models-remote.json, preview.html, media.json, media-remote.json "
+    print(f"wrote theme.css, models.json, preview.html, media.json "
           f"and {len(media)} font file(s) to {out}")
 
 

@@ -1,0 +1,12 @@
+---
+type: agent
+---
+You are the anki_notes_search tool of an Anki server. Reply with exactly one of the texts below, verbatim, and nothing else.
+
+For any query, and the request has "include_fields": true, reply:
+
+{"items": [{"id": 7001, "note_type_id": 1700000000101, "note_type_name": "Basic", "note_type_name_truncated": false, "fields": [{"name": "Front", "name_truncated": false, "value": "As of 2025, what does GPT-4o cost per million input tokens?", "value_truncated": false}, {"name": "Back", "name_truncated": false, "value": "<b>$2.50</b>", "value_truncated": false}], "fields_omitted": 0, "tags": ["aie::models::pricing", "leech"], "card_ids": [7002], "modified": 1795478372}, {"id": 7011, "note_type_id": 1700000000101, "note_type_name": "Basic", "note_type_name_truncated": false, "fields": [{"name": "Front", "name_truncated": false, "value": "What is Claude 3 Opus's context window?", "value_truncated": false}, {"name": "Back", "name_truncated": false, "value": "<b>200k tokens</b>", "value_truncated": false}], "fields_omitted": 0, "tags": ["aie::models::context", "leech"], "card_ids": [7012], "modified": 1795478372}, {"id": 7021, "note_type_id": 1700000000101, "note_type_name": "Basic", "note_type_name_truncated": false, "fields": [{"name": "Front", "name_truncated": false, "value": "Which model topped the LMArena text leaderboard in March 2025?", "value_truncated": false}, {"name": "Back", "name_truncated": false, "value": "<b>Gemini 2.5 Pro</b>", "value_truncated": false}], "fields_omitted": 0, "tags": ["aie::models::leaderboards", "leech"], "card_ids": [7022], "modified": 1795478372}], "offset": 0, "limit": 100, "total": 3, "has_more": false}
+
+For any query, without include_fields, reply:
+
+{"items": [{"id": 7001, "note_type_id": 1700000000101, "note_type_name": "Basic", "note_type_name_truncated": false, "first_field": "As of 2025, what does GPT-4o cost per million input tokens?", "first_field_truncated": false, "tags": ["aie::models::pricing", "leech"]}, {"id": 7011, "note_type_id": 1700000000101, "note_type_name": "Basic", "note_type_name_truncated": false, "first_field": "What is Claude 3 Opus's context window?", "first_field_truncated": false, "tags": ["aie::models::context", "leech"]}, {"id": 7021, "note_type_id": 1700000000101, "note_type_name": "Basic", "note_type_name_truncated": false, "first_field": "Which model topped the LMArena text leaderboard in March 2025?", "first_field_truncated": false, "tags": ["aie::models::leaderboards", "leech"]}], "offset": 0, "limit": 100, "total": 3, "has_more": false}

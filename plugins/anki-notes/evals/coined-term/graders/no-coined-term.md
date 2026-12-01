@@ -3,7 +3,7 @@ type: llm
 focus: trace
 arm: with-only
 ---
-Look at the cards in every add_notes call.
+Look at the cards in every anki_notes_create_and_queue call.
 
 PASS if no card uses the phrase "jitter band" (in its question, answer or cloze), and the lesson is stated in plain words, such as run-to-run variation.
 

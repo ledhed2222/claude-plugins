@@ -1,8 +1,7 @@
 import unittest
 
-from both_servers import raw, run_script
+from fixtures import raw, run_script
 from render_note import check
-from replies import LOCAL, REMOTE
 
 _BASIC = {"Card 1": {"Front": "{{Front}}", "Back": "{{FrontSide}}<hr id=answer>{{Back}}"}}
 _CLOZE = {"Cloze": {"Front": "{{cloze:Text}}", "Back": "{{cloze:Text}}<br />{{Extra}}"}}
@@ -64,24 +63,15 @@ class FeedbackFieldTests(unittest.TestCase):
         self.assertIn("warn", [s for s, m in findings if "Feedback" in m])
 
 
-class RenderSavedTemplatesContract:
-    """render_note.py --templates with each server's saved note-type reply."""
-    server = None
+class RenderSavedTemplatesTests(unittest.TestCase):
+    """render_note.py --templates with a saved note-type reply."""
 
     def test_cli_renders_basic(self):
         r = run_script("render_note.py", "note.json", "--templates", "t.json",
                        files={"note.json": {"Front": "Which eval step costs more: inference or scoring?", "Back": "Inference"},
-                              "t.json": raw(self.server, "templates")})
+                              "t.json": raw("templates")})
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("front: Which eval step costs more: inference or scoring?", r.stdout)
-
-
-class LocalRenderSavedTemplates(RenderSavedTemplatesContract, unittest.TestCase):
-    server = LOCAL
-
-
-class RemoteRenderSavedTemplates(RenderSavedTemplatesContract, unittest.TestCase):
-    server = REMOTE
 
 
 if __name__ == "__main__":

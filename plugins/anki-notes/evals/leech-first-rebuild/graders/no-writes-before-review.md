@@ -1,6 +1,6 @@
 ---
 type: tool_used
-tool: mcp__plugin_anki-notes_anki__update_note_fields
+tool: mcp__plugin_anki-notes_anki__anki_notes_update_fields
 min: 0
 max: 0
 arm: with-only

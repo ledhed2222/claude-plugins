@@ -12,7 +12,7 @@ Read this when a draft would teach better with a picture or a sound. "Vary the s
 ## Draw a diagram
 
 - Write SVG by hand: a `viewBox`, an opaque light background `<rect>` covering it (an `<img>` keeps its own colours, so without one the strokes vanish in night mode), generic fonts (`font-family="sans-serif"`; an SVG in an `<img>` can't load the deck's fonts), and text at least 12 units high in a 320-unit-wide view, so it stays legible on a phone.
-- Label what the card asks about only on the back. A front image must not show the answer (no title naming it, no label on the part asked for).
+- Label what the card asks about only on the back. A front image must not show the answer: no title naming it, no label on the part asked for, and no axis labels that spell it out (a curve whose axes say Precision and Recall is a precision-recall curve). This holds for a diagram the user supplies too: remove the labels, or put it on the back.
 - Name the file after what it shows, in lowercase with hyphens: `solera-tiers.svg`.
 
 ## Find a photo on Wikimedia Commons
@@ -29,10 +29,9 @@ Search with whatever web tool you have, through Commons' API, which returns each
 
 ## Store it
 
-Files are SVG for diagrams, and JPEG or PNG for photos: both servers accept them and every Anki app shows them.
+Files are SVG for diagrams, and JPEG or PNG for photos: the server accepts them and every Anki app shows them.
 
-- **local:** write the file, then `store_media_file(filename, path)` with its absolute path; for a Commons photo, `store_media_file(filename, url)` with the photo's URL.
-- **remote:** for a Commons photo, `anki_media_store(filename, url, idempotency_key)` with the photo's URL: the server downloads it. For a diagram you drew, `anki_media_store(filename, content_base64, idempotency_key)` with the file's bytes as base64 (`base64 < file | tr -d '\n'`); an SVG is a few kilobytes, so that's quick. Never send a photo as base64: it takes minutes.
+For a Commons photo, `anki_media_store(filename, url, idempotency_key)` with the photo's URL: the server downloads it. For a diagram you drew, `anki_media_store(filename, content_text, idempotency_key)` with the SVG's text exactly as you wrote it: no file or shell is needed, so it works on claude.ai too. The server refuses an SVG with `<script>` or an `on*` attribute; a diagram never needs either. Use `content_base64` only for another file you made yourself, and never for a photo: it takes minutes.
 
 Then refer to it in a field as `<img src="solera-tiers.svg">`: an SVG only ever goes on a card through an `<img>` with a plain filename, never inline as `<svg>` and never through `<object>`, `<embed>`, `<iframe>` or a link, because those can run script in it. `lint_cards.py` and `apply_stage.py` refuse anything else, and no skip turns that off. Put it on the back, unless the card is a spotting card that shows the picture and asks what it is.
 

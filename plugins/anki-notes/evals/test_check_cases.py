@@ -7,12 +7,12 @@ from check_cases import check_case, check_shape, replies
 _GOOD = """---
 description: A case.
 plugins: ["../.."]
-allowed_tools: [Skill, mcp__plugin_anki-notes_anki__list_decks, mcp__plugin_anki-notes_anki__add_notes]
+allowed_tools: [Skill, Read, mcp__plugin_anki-notes_anki__anki_decks_list, mcp__plugin_anki-notes_anki__anki_notes_create_and_queue]
 ---
 Teach me F1.
 """
 _JUDGE = "---\ntype: llm\nfocus: trace\n---\nPASS if ...\n"
-_CALLS = "---\ntype: tool_used\ntool: mcp__plugin_anki-notes_anki__add_notes\n---\n"
+_CALLS = "---\ntype: tool_used\ntool: mcp__plugin_anki-notes_anki__anki_notes_create_and_queue\n---\n"
 
 
 def _case(prompt, graders, mocks=()):
@@ -28,7 +28,7 @@ def _case(prompt, graders, mocks=()):
     return root
 
 
-_SHARED = {"list_decks", "add_notes"}
+_SHARED = {"anki_decks_list", "anki_notes_create_and_queue"}
 
 
 class CheckCaseTests(unittest.TestCase):
@@ -44,20 +44,18 @@ class CheckCaseTests(unittest.TestCase):
         bad = _GOOD.replace('["../.."]', '["../..", "../ankimcp"]')
         self.assertEqual(len(check_case(_case(bad, [_CALLS]), _SHARED, _SHARED)), 1)
 
-    def test_one_server_per_case(self):
-        mixed = _GOOD.replace("]\n---", ", mcp__plugin_anki-notes_anki__anki_decks_list]\n---", 1)
-        known = _SHARED | {"anki_decks_list"}
-        self.assertEqual(check_case(_case(mixed, [_CALLS]), known, known),
-                         ["allowed_tools mixes the local and remote servers' tools"])
+    def test_only_remote_tools(self):
+        local = _GOOD.replace("]\n---", ", mcp__plugin_anki-notes_anki__list_decks]\n---", 1)
+        known = _SHARED | {"list_decks"}
+        self.assertEqual(check_case(_case(local, [_CALLS]), known, known), ["list_decks is not an anki-sync-mcp tool"])
 
     def test_unmocked_tool_would_reach_anki(self):
-        problems = check_case(_case(_GOOD, [_CALLS]), {"list_decks"}, _SHARED)
-        self.assertEqual(problems, ["add_notes is allowed but has no mock: a call would reach a real Anki"])
+        problems = check_case(_case(_GOOD, [_CALLS]), {"anki_decks_list"}, _SHARED)
+        self.assertEqual(problems, ["anki_notes_create_and_queue is allowed but has no mock: a call would reach a real Anki"])
 
-    def test_guide_cases_need_read(self):
-        charter = _GOOD.replace("description: A case.", "description: A case.\ntags: [charter]")
-        self.assertEqual(len(check_case(_case(charter, [_CALLS]), _SHARED, _SHARED)), 1)
-        self.assertEqual(check_case(_case(charter.replace("[Skill,", "[Skill, Read,"), [_CALLS]), _SHARED, _SHARED), [])
+    def test_every_case_needs_read(self):
+        self.assertEqual(len(check_case(_case(_GOOD.replace("[Skill, Read,", "[Skill,"), [_CALLS]), _SHARED, _SHARED)), 1)
+        self.assertEqual(check_case(_case(_GOOD, [_CALLS]), _SHARED, _SHARED), [])
 
     def test_trace_judge_needs_call_grader(self):
         self.assertEqual(len(check_case(_case(_GOOD, [_JUDGE]), _SHARED, _SHARED)), 1)
