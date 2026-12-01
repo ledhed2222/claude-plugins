@@ -5,6 +5,7 @@ Usage:
   python3 -I record_run.py versions <results dir>
   python3 -I record_run.py add <result.json> [--commit SHA] [--note TEXT]
   python3 -I record_run.py diff [<result.json>]
+  python3 -I record_run.py history [--all | <case>]
   python3 -I record_run.py --check
 
 <result.json> is a run's evals/results/<time>/aggregate-result.json, or the
@@ -24,11 +25,16 @@ each case: overall on the cases both have, and every case whose score changed.
 A case whose version differs from its latest earlier run (or that run predates
 versions) is listed as changed and left out of the comparison.
 A case runs 3 times, so a move of 0.33 or less on one case is often noise;
-re-run it before acting on it. --check validates the file (CI).
+re-run it before acting on it. history lists each current case's scores newest
+first (--all adds removed cases), with "|" where the case's version changed, since scores
+before it aren't comparable; history <case> lists that case's runs with commit,
+version ("*" where it changed) and note.
+--check validates the file (CI).
 """
 import asyncio
 import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -157,6 +163,47 @@ def diff(new, history):
     return lines
 
 
+def _trend_lines(history, only):
+    """Each case's scores, newest first, with "|" between two runs whose case versions differ."""
+    trends = {}
+    for h in history:
+        for name, score in h["scores"].items():
+            if only is None or name in only:
+                trends.setdefault(name, []).append((f"{score:.2f}", h.get("case_versions", {}).get(name)))
+    width = max(map(len, trends), default=0)
+    lines = []
+    for name, runs in sorted(trends.items()):
+        parts = [runs[-1][0]]
+        for (score, version), (_, newer) in zip(reversed(runs[:-1]), reversed(runs[1:])):
+            parts += ["|", score] if version != newer else [score]
+        lines.append(f"{name:{width}}  {' '.join(parts)}")
+    return lines
+
+
+async def _description(case):
+    try:
+        text = await asyncio.to_thread((_HERE / case / "prompt.md").read_text)
+    except FileNotFoundError:
+        return f"{case}: removed (no folder under evals/)"
+    m = re.search(r"(?m)^description:\s*(.+)$", text)
+    return f"{case}: {m.group(1).strip() if m else '(no description)'}"
+
+
+def history_lines(history, case=None, only=None):
+    """only: the cases the overview lists (all when None); ignored when a case is given."""
+    if case is None:
+        return _trend_lines(history, only)
+    lines, last = [], None
+    for h in history:
+        if case not in h["scores"]:
+            continue
+        version = h.get("case_versions", {}).get(case)
+        mark = "*" if lines and version != last else " "
+        last = version
+        lines.append(f"{h['started'][:16]}  {h['commit']:14} {h['scores'][case]:.2f} {mark} {version or '-':12}  {h['note']}")
+    return lines
+
+
 def check(history):
     problems = []
     for i, h in enumerate(history, 1):
@@ -195,6 +242,16 @@ async def main():
         await asyncio.to_thread((out / _VERSIONS_FILE).write_text, json.dumps(versions, indent=1) + "\n")
         print(f"wrote {len(versions)} case versions to {out / _VERSIONS_FILE}")
         return
+    if args[:1] == ["history"] and len(args) <= 2:
+        every = args[1:] == ["--all"]
+        case = args[1] if len(args) == 2 and not every else None
+        only = None if every or case else set(await asyncio.to_thread(all_cases))
+        history, about = await asyncio.gather(_load(), _description(case) if case else _given(None))
+        lines = history_lines(history, case, only)
+        if lines:
+            print("\n".join(([about, ""] if about else []) + lines))
+            return
+        sys.exit(f"no recorded run has {case}" if case else "no runs recorded")
     if not args or args[0] not in ("add", "diff"):
         sys.exit(__doc__)
     opt = lambda name: args[args.index(name) + 1] if name in args else None  # noqa: E731

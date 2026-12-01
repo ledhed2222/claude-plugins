@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from record_run import _run_versions, all_cases, case_versions, check, diff, entry
+from record_run import _description, _run_versions, all_cases, case_versions, check, diff, entry, history_lines
 
 
 def _run(started, scores, commit="abc", versions=None):
@@ -58,6 +58,19 @@ class RecordRunTests(unittest.TestCase):
         names = all_cases()
         self.assertIn("ask-mode-deck", names)
         self.assertNotIn("mocks", names)
+
+    def test_history_marks_version_changes(self):
+        history = [_run("1", {"a": 0.5}, "old", {"a": "v1"}), _run("2", {"b": 1.0}),
+                   _run("3", {"a": 1.0, "b": 1.0}, "same", {"a": "v1"}), _run("4", {"a": 0.0}, "new", {"a": "v2"})]
+        lines = history_lines(history, "a")
+        self.assertEqual([l.split()[3] for l in lines], ["v1", "v1", "*"])
+        self.assertEqual([l.split()[2] for l in lines], ["0.50", "1.00", "0.00"])
+        self.assertEqual(history_lines(history), ["a  0.00 | 1.00 0.50", "b  1.00 1.00"])
+        self.assertEqual(history_lines(history, only={"b"}), ["b  1.00 1.00"])
+
+    def test_description_of_a_case(self):
+        self.assertTrue(asyncio.run(_description("no-giveaway")).startswith("no-giveaway: A card's front"))
+        self.assertIn("removed", asyncio.run(_description("gone-case")))
 
     def test_check(self):
         bad = _run("2", {"a": 2})
