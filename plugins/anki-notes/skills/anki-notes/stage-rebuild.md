@@ -2,7 +2,7 @@
 
 Read this for a bulk restructure: re-reviewing or rebuilding a whole stage. Every card rule in `SKILL.md` still applies to each card the plan touches.
 
-1. **Start with its problem cards.** Search the stage's deck plus `(tag:leech or tag:marked)`: Anki tags cards the user keeps failing as leeches, and the user marks cards that confused them during review. Those usually break a rule in `SKILL.md` rather than the user's memory. In the plan, name the rule each rewrite fixes, and tag each rewritten leech `rescued` in its rewrite item's `tags` (a themed deck shows it a small badge). If a leech already follows every rule, add a mnemonic to its `Why/Example` line instead of rewording it.
+1. **Start with its problem cards.** Search the stage's deck plus `tag:leech`: Anki tags cards the user keeps failing as leeches, and those usually break a rule in `SKILL.md` rather than the user's memory. In the plan, name the rule each rewrite fixes, and tag each rewritten leech `rescued` in its rewrite item's `tags` (a themed deck shows it a small badge). If a leech already follows every rule, add a mnemonic to its `Why/Example` line instead of rewording it. Notes with the user's feedback (`Feedback:_*`) go through `feedback.md` first.
 2. **Write the stage as a plan**: `{"deck": "<Subject>::<Stage>", "tags": [...], "items": [...]}`, with the items in study order, each one of:
    - `{"new": {"note_type": "Basic", "fields": {...}, "tags": [...]}}` adds a note;
    - `{"keep": <note id>}` keeps a note as it is;

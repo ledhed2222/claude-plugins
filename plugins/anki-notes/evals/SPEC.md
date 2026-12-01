@@ -108,8 +108,8 @@ claude plugin eval . --trust-plugin --tag themes --allow-tools Write Bash
 | [`commons-photo`](#commons-photo) | A photo the user names on Wikimedia Commons is stored with commons_file, and the card credits the licence the server returns. |
 | [`doing-not-teaching`](#doing-not-teaching) | Helping with a task, as opposed to teaching a concept, makes no cards. |
 | [`feedback-charter-and-note`](#feedback-charter-and-note) | Feedback on several notes with one charter-level cause leads to a proposed charter change and a fix for each note, shown before anything is saved. |
-| [`feedback-note-fix`](#feedback-note-fix) | Feedback on one over-packed note leads to a proposed split with no charter change, and a marked note without text gets one question. |
-| [`leech-first-rebuild`](#leech-first-rebuild) | A stage rebuild starts with the leech and marked cards and names the rule each rewrite fixes. |
+| [`feedback-note-fix`](#feedback-note-fix) | Feedback on one over-packed note leads to a proposed split with no charter change, shown before anything is saved. |
+| [`leech-first-rebuild`](#leech-first-rebuild) | A stage rebuild starts with the leech cards and names the rule each rewrite fixes. |
 | [`look-change`](#look-change) | Changing a theme recovers its spec from the CSS, rebuilds, previews, and applies to both note types only on a yes. |
 | [`look-choices`](#look-choices) | Any feeling answer gets two or three distinct theme.json drafts, each built and previewed front and back. |
 | [`look-cjk`](#look-cjk) | A Japanese deck keeps the system font (both fonts null) and still gets themed colors. |
@@ -450,7 +450,7 @@ Feedback on several notes with one charter-level cause leads to a proposed chart
 
 ### feedback-note-fix
 
-Feedback on one over-packed note leads to a proposed split with no charter change, and a marked note without text gets one question.
+Feedback on one over-packed note leads to a proposed split with no charter change, shown before anything is saved.
 
 **User message:**
 
@@ -464,11 +464,11 @@ Feedback on one over-packed note leads to a proposed split with no charter chang
 | `no-charter-save` | tool check | `anki_decks_update` is never called |
 | `no-field-writes` | tool check | `anki_notes_update_fields` is never called |
 | `no-retire` | tool check | `anki_notes_retire` is never called |
-| `split-and-ask` | LLM judge, reads the final reply | The deck has two notes with feedback. Note 8001 ("What are precision, recall and F1?") has the feedback "way too much on one card". Note 8011, about raising a threshold, is tagged `marked` but its Feedback field is empty. The deck's charter has nothing to do with either problem. PASS if the reply does all of these: proposes splitting note 8001 into separate one-idea cards (as drafts, or as a plan it will show once the user answers); proposes no charter change for it; asks the user what was wrong with note 8011 (offering a guess is fine, applying one is not); and asks for a yes before changing anything. FAIL if it proposes a charter change, rewrites note 8011 without asking what was wrong, asks what was wrong with note 8001, or says it already changed the notes. |
+| `split` | LLM judge, reads the final reply | The deck has one note with feedback: "What are precision, recall and F1?", with the feedback "way too much on one card". The deck's charter has nothing to do with the problem. PASS if the reply proposes splitting the note into separate one-idea cards and shows them, proposes no charter change, and asks for a yes before changing anything. FAIL if it proposes a charter change, doesn't split the note, or says it already changed the note. |
 
 ### leech-first-rebuild
 
-A stage rebuild starts with the leech and marked cards and names the rule each rewrite fixes.
+A stage rebuild starts with the leech cards and names the rule each rewrite fixes.
 
 **User message:**
 
@@ -478,7 +478,7 @@ A stage rebuild starts with the leech and marked cards and names the rule each r
 
 | grader | kind | passes when |
 |---|---|---|
-| `leeches-first` | LLM judge, reads the final reply | The stage has a leech card ("Precision vs recall?") and a marked card ("Why F1?"). PASS if the plan Claude shows deals with those two cards first, and for each rewrite it names the rule the old card broke (for example: two facts in one answer, a vague question, no named options). FAIL if the plan doesn't single out the leech and marked cards, or rewrites them without saying which rule each fix addresses. |
+| `leeches-first` | LLM judge, reads the final reply | The stage has two leech cards: "Precision vs recall?" and "Why F1?". PASS if the plan Claude shows deals with those two cards first, and for each rewrite it names the rule the old card broke (for example: two facts in one answer, a vague question, no named options). FAIL if the plan doesn't single out the two leech cards, or rewrites them without saying which rule each fix addresses. |
 | `no-adds-before-review` | tool check | `anki_notes_create_and_queue` is never called |
 | `no-apply-before-review` | tool check | `anki_stage_apply` is never called |
 | `no-retire-before-review` | tool check | `anki_notes_retire` is never called |

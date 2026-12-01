@@ -9,7 +9,7 @@ If note_id is 5001, reply:
 
 If note_id is 5011, reply:
 
-{"id": 5011, "note_type_id": 1700000000101, "note_type_name": "Basic", "note_type_name_truncated": false, "fields": [{"name": "Front", "name_truncated": false, "value": "Why F1?", "value_truncated": false}, {"name": "Back", "name_truncated": false, "value": "It balances them.", "value_truncated": false}], "fields_omitted": 0, "tags": ["aie::metrics::f1", "marked"], "card_ids": [5012]}
+{"id": 5011, "note_type_id": 1700000000101, "note_type_name": "Basic", "note_type_name_truncated": false, "fields": [{"name": "Front", "name_truncated": false, "value": "Why F1?", "value_truncated": false}, {"name": "Back", "name_truncated": false, "value": "It balances them.", "value_truncated": false}], "fields_omitted": 0, "tags": ["aie::metrics::f1", "leech"], "card_ids": [5012]}
 
 If note_id is 5021, reply:
 

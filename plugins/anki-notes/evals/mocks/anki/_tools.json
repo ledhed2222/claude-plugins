@@ -724,68 +724,6 @@
    }
   },
   {
-   "name": "anki_notes_remove_tags",
-   "description": "Remove normalized tags from a bounded set of notes.",
-   "inputSchema": {
-    "additionalProperties": false,
-    "properties": {
-     "note_ids": {
-      "items": {
-       "exclusiveMinimum": 0,
-       "type": "integer"
-      },
-      "maxItems": 500,
-      "minItems": 1,
-      "title": "Note Ids",
-      "type": "array"
-     },
-     "tags": {
-      "items": {
-       "maxLength": 512,
-       "minLength": 1,
-       "type": "string"
-      },
-      "maxItems": 100,
-      "title": "Tags",
-      "type": "array"
-     },
-     "idempotency_key": {
-      "anyOf": [
-       {
-        "maxLength": 128,
-        "minLength": 1,
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "title": "Idempotency Key"
-     }
-    },
-    "required": [
-     "note_ids",
-     "tags"
-    ],
-    "title": "notes_remove_tagsArguments",
-    "type": "object"
-   },
-   "outputSchema": {
-    "additionalProperties": true,
-    "title": "notes_remove_tagsDictOutput",
-    "type": "object"
-   },
-   "annotations": {
-    "readOnlyHint": false,
-    "destructiveHint": false,
-    "idempotentHint": false
-   },
-   "_meta": {
-    "anki-mcp/sync": "incremental"
-   }
-  },
-  {
    "name": "anki_note_types_list",
    "description": "List note types with stable IDs and bounded pagination.",
    "inputSchema": {

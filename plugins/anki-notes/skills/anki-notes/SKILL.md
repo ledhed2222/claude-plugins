@@ -1,6 +1,6 @@
 ---
 name: anki-notes
-description: "Turn something just taught into atomic Anki flashcards in the right subject deck. Use whenever the user says \"add this to anki\", \"make a card\", \"flashcard this\", and whenever you explain a concept the user would plausibly want to remember, in any subject (a language, a science, a technical field such as AI engineering): the subject deck's charter then decides whether cards are added, offered or skipped. Also use it to set up a deck for a new subject, to write or change a deck's charter, to work through the user's feedback on cards (\"incorporate my feedback\", \"fix my marked cards\"), and to add cards drafted earlier in the conversation once Anki is reachable again."
+description: "Turn something just taught into atomic Anki flashcards in the right subject deck. Use whenever the user says \"add this to anki\", \"make a card\", \"flashcard this\", and whenever you explain a concept the user would plausibly want to remember, in any subject (a language, a science, a technical field such as AI engineering): the subject deck's charter then decides whether cards are added, offered or skipped. Also use it to set up a deck for a new subject, to write or change a deck's charter, to work through the user's feedback on cards (\"incorporate my feedback\", \"fix my cards from my feedback\"), and to add cards drafted earlier in the conversation once Anki is reachable again."
 ---
 
 # Anki notes
@@ -113,7 +113,7 @@ If a script can't run, or fails for a reason other than the cards (a tool change
 
 For a bulk restructure (re-reviewing or rebuilding a whole stage), read `stage-rebuild.md` first and follow it.
 
-To work through the user's feedback on cards ("incorporate my feedback", "fix my marked cards"), read `feedback.md` first and follow it.
+To work through the user's feedback on cards ("incorporate my feedback", "fix my cards from my feedback"), read `feedback.md` first and follow it.
 
 Edits to existing cards (`anki_notes_update_fields`) keep review history. Never delete notes yourself: retire them with `anki_notes_retire` (tags them `to-delete` and suspends their cards) and tell the user, who deletes them in the browser.
 

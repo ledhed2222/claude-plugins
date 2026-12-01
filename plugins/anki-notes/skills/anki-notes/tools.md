@@ -17,7 +17,6 @@ Read this once per session, before the first Anki call. Cards reach Anki through
 | Tag notes | `anki_notes_add_tags(note_ids, tags: ["a", "b"])` |
 | Retire notes | `anki_notes_retire(note_ids)`: tags them `to-delete` and suspends their cards, for the user to delete |
 | Rebuild a stage | `anki_stage_apply(deck, items, tags)`: see `stage-rebuild.md` |
-| Untag notes | `anki_notes_remove_tags(note_ids, tags: ["a"])` |
 | List note types | `anki_note_types_list` |
 | Read a note type | `anki_note_types_get(note_type_id)`: fields, templates and CSS |
 | Store a media file | `anki_media_store(filename, url)`; for a Commons photo, `(filename, commons_file: "File:<Name>")`; for an SVG you drew, `(filename, content_text)` with its text as written; otherwise `(filename, content_base64)` |
