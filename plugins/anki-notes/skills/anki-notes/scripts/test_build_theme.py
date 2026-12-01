@@ -41,6 +41,22 @@ class ThemeTests(unittest.TestCase):
         self.assertIn('[data-deck*="::03 "]::before { content: "●●● "; }', out)
         self.assertIn('[data-deck*="::06 "]::before { content: "●●●●●● "; }', out)
 
+    def test_layout_defaults_keep_the_old_layout(self):
+        self.assertIn("font-size: 20px; line-height: 1.6; text-align: left;\n  max-width: 38em;", css(GOOD))
+
+    def test_layout_sets_size_leading_align_width(self):
+        roomy = dict(GOOD, layout={"size": 26, "leading": 1.8, "align": "center", "width": 24})
+        self.assertEqual(check(roomy), [])
+        out = css(roomy)
+        self.assertIn("font-size: 26px; line-height: 1.8; text-align: center;\n  max-width: 24em;", out)
+        self.assertIn("margin: 0 auto .6em", out)
+
+    def test_layout_out_of_range_fails(self):
+        bad = dict(GOOD, layout={"size": 12, "leading": "1.5", "align": "right", "gap": 2})
+        problems = check(bad)
+        for k in ("size", "leading", "align", "unknown key gap"):
+            self.assertTrue(any(k in p for p in problems), k)
+
     def test_night_mode(self):
         self.assertIn(".card.nightMode", css(GOOD))
 

@@ -18,6 +18,10 @@ theme.json:
   },
   "light": {"bg": "#FBF3E8", "text": "#3B2316", "accent": "#A24A26", "rule": "#E8CDB4"},
   "night": {"bg": "#221A15", "text": "#F3E6D8", "accent": "#F0A07A", "rule": "#4A3A30"},
+  "layout": {"size": 20, "leading": 1.6, "align": "left", "width": 38},
+                                              // optional, these are the defaults: body px (16-32),
+                                              // line height (1.2-2), left, center or justify,
+                                              // max line length in em (20-48)
   "sample": {"stage": "01 Basics", "front": "...", "back": "...", "tags": ["rescued"]}
                                               // the deck's sample note, shown in preview.html;
                                               // a Cloze sample puts the blanked text in front
@@ -38,7 +42,7 @@ Writes to <out dir>:
                 arguments, each url the same file on jsdelivr pinned to the package's version
 
 Exits 1 if any text color is below WCAG AA contrast (4.5:1) against its
-background in either mode, if a font lacks one of the deck's subsets, a weight
+background in either mode, if a "layout" value is outside its range, if a font lacks one of the deck's subsets, a weight
 or italic, if a font can't be fetched, or if the spec is malformed. Standard library only.
 """
 import asyncio
@@ -55,6 +59,9 @@ MIN_CONTRAST = 4.5
 SYSTEM = '-apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
 MODES = ("light", "night")
 KEYS = ("bg", "text", "accent", "rule")
+LAYOUT_DEFAULTS = {"size": 20, "leading": 1.6, "align": "left", "width": 38}
+LAYOUT_RANGES = {"size": (16, 32), "leading": (1.2, 2.0), "width": (20, 48)}
+ALIGNS = ("left", "center", "justify")
 
 
 def luminance(hex_color):
@@ -86,7 +93,20 @@ def check(theme):
             r = contrast(pal[k], pal["bg"])
             if r < MIN_CONTRAST:
                 problems.append(f"{mode}: {k} on bg is {r:.2f}:1, needs {MIN_CONTRAST}:1")
+    t = theme.get("layout") or {}
+    for k in set(t) - set(LAYOUT_DEFAULTS):
+        problems.append(f"layout: unknown key {k}")
+    for k, (lo, hi) in LAYOUT_RANGES.items():
+        v = t.get(k, LAYOUT_DEFAULTS[k])
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not lo <= v <= hi:
+            problems.append(f"layout: {k} is {v!r}, needs a number from {lo} to {hi}")
+    if t.get("align", "left") not in ALIGNS:
+        problems.append(f"layout: align is {t['align']!r}, needs one of {', '.join(ALIGNS)}")
     return problems
+
+
+def layout_settings(theme):
+    return dict(LAYOUT_DEFAULTS, **(theme.get("layout") or {}))
 
 
 def font_stack(font, fallback):
@@ -119,6 +139,9 @@ def css(theme, files=()):
     fonts = theme.get("fonts") or {}
     body, accent = fonts.get("body"), fonts.get("accent")
     lt, nt = theme["light"], theme["night"]
+    t = layout_settings(theme)
+    # a centered card centers the block-level rescued badge too
+    badge_margin = "margin: 0 auto .6em" if t["align"] == "center" else "margin-bottom: .6em"
     faces = font_faces(files)
     stages = "".join(
         f'.deck-label[data-deck*="::{n:02d} "]::before {{ content: "{"●" * n} "; }}\n'
@@ -128,8 +151,8 @@ def css(theme, files=()):
   --bg: {lt["bg"]}; --text: {lt["text"]}; --accent: {lt["accent"]}; --rule: {lt["rule"]};
   background: var(--bg); color: var(--text);
   --body-font: {font_stack(body, SYSTEM)}; font-family: var(--body-font);
-  font-size: 20px; line-height: 1.6; text-align: left;
-  max-width: 38em; margin: 0 auto; padding: 1.25em;
+  font-size: {t["size"]}px; line-height: {t["leading"]}; text-align: {t["align"]};
+  max-width: {t["width"]}em; margin: 0 auto; padding: 1.25em;
 }}
 .card.nightMode, .card.night_mode, .night_mode .card {{
   --bg: {nt["bg"]}; --text: {nt["text"]}; --accent: {nt["accent"]}; --rule: {nt["rule"]};
@@ -140,7 +163,7 @@ def css(theme, files=()):
 .answer[data-tags~="rescued"]::before {{
   content: "rescued"; display: table; font-family: {font_stack(accent, "var(--body-font)")};
   font-size: 12px; color: var(--accent); border: 1px solid var(--accent);
-  border-radius: 999px; padding: 0 .6em; margin-bottom: .6em;
+  border-radius: 999px; padding: 0 .6em; {badge_margin};
 }}
 """
 
