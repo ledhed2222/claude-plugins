@@ -29,7 +29,7 @@ from format_mix import mix  # noqa: E402
 from lint_cards import lint, read_cards, text  # noqa: E402
 from replies import ReplyError, call, first_field, note_type_names, notes, read  # noqa: E402
 
-_BATCH = 50  # anki-sync-mcp's default ANKI_MAX_BATCH_SIZE
+_BATCH = 50  # anki-notes-mcp-server's default ANKI_MAX_BATCH_SIZE
 
 
 def add_calls(cards):

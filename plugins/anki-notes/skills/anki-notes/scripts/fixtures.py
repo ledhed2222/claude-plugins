@@ -1,4 +1,4 @@
-"""Test support: the saved anki-sync-mcp replies in testdata/ and its real tool schemas.
+"""Test support: the saved anki-notes-mcp-server replies in testdata/ and its real tool schemas.
 
 testdata/<op>.json is the reply of the tool testdata/operations.json names for
 it. Every call a script plans goes through check_call, which checks it against

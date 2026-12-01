@@ -1,7 +1,7 @@
 {
   "name": "anki-notes",
-  "version": "0.10.0",
-  "description": "Turns what Claude teaches you into staged Anki flashcards, with per-deck charters, through the owner's hosted Anki MCP server (anki-sync-mcp).",
+  "version": "0.10.1",
+  "description": "Turns what Claude teaches you into staged Anki flashcards, with per-deck charters, through the owner's hosted Anki MCP server (anki-notes-mcp-server).",
   "author": {
     "name": "ledhed2222"
   },

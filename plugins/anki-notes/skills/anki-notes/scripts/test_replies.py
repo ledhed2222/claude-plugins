@@ -96,7 +96,7 @@ class ReadsTests(unittest.TestCase):
         self.assertTrue(error_code(e.exception)[1]["steps"])
 
     def test_css_only_update_receipt(self):
-        """Recorded: a preview and update sending only css (anki-sync-mcp#33)."""
+        """Recorded: a preview and update sending only css (anki-notes-mcp-server#33)."""
         preview, update = load("note_type_preview"), load("note_type_updated")
         self.assertFalse(preview["impact"]["full_sync_required"])
         self.assertTrue(preview["confirmation_token"])

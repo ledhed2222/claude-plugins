@@ -1,6 +1,6 @@
 # Anki tools
 
-Read this once per session, before the first Anki call. Cards reach Anki through the plugin's `anki` MCP server, a hosted anki-sync-mcp. It syncs with AnkiWeb itself, so Anki needn't be open anywhere.
+Read this once per session, before the first Anki call. Cards reach Anki through the plugin's `anki` MCP server, a hosted anki-notes-mcp-server. It syncs with AnkiWeb itself, so Anki needn't be open anywhere.
 
 | Operation | Tool |
 |---|---|
