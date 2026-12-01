@@ -15,6 +15,7 @@ Each subject is a top-level deck (`AI Engineering`, a language, ...), and its ru
 - **Adding:** if the charter says Automatic, add cards without asking, including at the end of each step of a walkthrough. Otherwise end your reply with one line ("2 possible cards for Spanish: … — add them?") and add only on a yes.
 - **Teaching, not doing:** only explanations of a concept in a charter's scope count. Most of what you explain while doing a task (a command, a config fix, a debugging step) is not.
 - **Writing or changing a charter:** read `charters.md` in this skill's directory first and follow it. Never save one without showing the user the text (old and new, for a change) and getting a yes.
+- **Changing how a deck looks** (its theme): read `themes.md` in this skill's directory first and follow it.
 
 ## What earns a card
 

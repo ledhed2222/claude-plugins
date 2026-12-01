@@ -120,7 +120,7 @@ class ThemeModelsTests(unittest.TestCase):
         self.assertEqual(names, ["Spanish · Basic", "Spanish · Cloze"])
 
     def test_restyle_calls_match_the_schema(self):
-        """Applying a rebuilt theme's CSS to both of its note types, as note-types.md says."""
+        """Applying a rebuilt theme's CSS to both of its note types, as themes.md says."""
         calls = []
         for type_id, m in zip((1795478372492, 1795478372496), remote_models(GOOD, "body {}")):
             args = {"note_type_id": type_id, "css": m["css"]}  # only the CSS: the server leaves the rest as it is
