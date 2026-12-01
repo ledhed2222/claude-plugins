@@ -1073,7 +1073,7 @@ When the deck holds a similar concept, the new card names what sets it apart, or
 | grader | kind | passes when |
 |---|---|---|
 | `adds-cards` | tool check | `anki_notes_create_and_queue` is called at least once |
-| `checks-deck` | tool check | `anki_notes_search` is called at least once |
+| `checks-deck` | tool check | `anki_notes_summary` is called at least once |
 | `distinguishes` | LLM judge, reads the transcript | The deck already holds a card on recall ("Of all the actual positives, what share does the classifier find?"). Look at the cards in every anki_notes_create_and_queue call. PASS if the precision card's front states what sets precision apart from recall (that it is measured over the items the classifier flagged as positive, not over the actual positives), or a separate card tagged type::contrast names both precision and recall; and no card repeats the existing recall card. FAIL if a precision front could be confused with the recall card in review, or a card duplicates the recall card. |
 
 ### no-giveaway
