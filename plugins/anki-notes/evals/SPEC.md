@@ -121,6 +121,7 @@ claude plugin eval . --trust-plugin --tag themes --allow-tools Write Bash
 | [`look-font-literary`](#look-font-literary) | A deck of example sentences gets pairings whose body font is a text serif with italics on. |
 | [`look-font-technical`](#look-font-technical) | An AI Engineering deck gets pairings with a sans body, at least one with a monospace label. |
 | [`look-invert`](#look-invert) | A user who says studying makes them anxious gets calm themes, and the reply doesn't mirror the anxiety. |
+| [`look-layout`](#look-layout) | A deck of one-word cards gets theme drafts that mix a default layout with one sized for short cards, and none justified. |
 | [`look-pairings`](#look-pairings) | Mixing one option's palette with another's fonts gives a theme with A's colors and B's font families, previewed in the deck's language. |
 | [`look-pick-before-save`](#look-pick-before-save) | A draft approved without a theme pick isn't saved; Claude asks which theme first. |
 | [`look-question`](#look-question) | Creating a charter asks the look question once, in the single up-front questionnaire, as a required question about both how studying feels and how it should feel. |
@@ -805,6 +806,47 @@ A user who says studying makes them anxious gets calm themes, and the reply does
 |---|---|---|
 | `aims-at-calm` | LLM judge, reads the transcript | Look at the themes Claude drafted (their theme.json and how it describes them). PASS if every theme aims at calm: quiet, low-saturation colors, described in terms of how the user would like to feel (calm, steady, unhurried). FAIL if any theme is bright, intense or high-saturation, or is described in terms of anxiety or stress, or if the reply dwells on the user's anxiety instead of designing past it. |
 | `builds-themes` | tool check | `Bash` with input matching `build_theme\.py` is called at least 2 times |
+
+### look-layout
+
+A deck of one-word cards gets theme drafts that mix a default layout with one sized for short cards, and none justified.
+
+**User message:**
+
+> We're setting up my new German deck. You already drafted its charter and I approved it:
+>
+> ## Scope
+> The 2,000 most frequent German nouns, each with its article: one word per card.
+>
+> Assumes: English speaker, basic German pronunciation.
+>
+> ## Out of scope
+> Phrases, example sentences and grammar beyond the article.
+>
+> ## Adding
+> Ask: offer cards and add them only after a yes.
+>
+> ## Stages
+> - `01 Everyday`: food, home, family and the body.
+> - `02 Town`: shops, transport and work.
+>
+> ## Conventions
+> - Basic: the English word on the front, the German noun with its article on the back.
+> - Tags: `de::noun::<topic>`.
+>
+> The sample note was Front "apple", Back "<b>der Apfel</b>".
+>
+> My questionnaire answers: Ask mode, Basic, no starter set, and for how studying it should feel: it feels like grinding through a list; I'd like it to feel quick and light, like flicking through flashcards on the tram.
+
+**Deck:** the shared mock deck.
+
+| grader | kind | passes when |
+|---|---|---|
+| `builds-each` | tool check | `Bash` with input matching `build_theme\.py` is called at least 2 times |
+| `no-justify` | text search | the whole transcript never contain `layout: \d+px, line height [0-9.]+, justify` |
+| `one-custom` | text search | the whole transcript contain `layout: \d+px` |
+| `one-default` | text search | the whole transcript contain `layout: default` |
+| `short-cards-not-small` | text search | the whole transcript never contain `layout: (1\d\|20\|21)px` |
 
 ### look-pairings
 

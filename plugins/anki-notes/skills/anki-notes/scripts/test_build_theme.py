@@ -2,7 +2,7 @@ import re
 import unittest
 
 from fixtures import check_call
-from build_theme import check, compare_page, contrast, css, font_faces, models, remote_media, remote_models, used_fonts
+from build_theme import check, compare_page, contrast, css, font_faces, layout_line, models, remote_media, remote_models, used_fonts
 
 GOOD = {
     "deck": "Spanish", "mood": "warm",
@@ -40,6 +40,27 @@ class ThemeTests(unittest.TestCase):
         self.assertNotIn("○", out)
         self.assertIn('[data-deck*="::03 "]::before { content: "●●● "; }', out)
         self.assertIn('[data-deck*="::06 "]::before { content: "●●●●●● "; }', out)
+
+    def test_layout_defaults_keep_the_old_layout(self):
+        self.assertIn("font-size: 20px; line-height: 1.6; text-align: left;\n  max-width: 38em;", css(GOOD))
+
+    def test_layout_sets_size_leading_align_width(self):
+        roomy = dict(GOOD, layout={"size": 26, "leading": 1.8, "align": "center", "width": 24})
+        self.assertEqual(check(roomy), [])
+        out = css(roomy)
+        self.assertIn("font-size: 26px; line-height: 1.8; text-align: center;\n  max-width: 24em;", out)
+        self.assertIn("margin: 0 auto .6em", out)
+
+    def test_layout_line_names_default_or_values(self):
+        self.assertEqual(layout_line(GOOD), "layout: default")
+        self.assertEqual(layout_line(dict(GOOD, layout={"size": 26, "align": "center"})),
+                         "layout: 26px, line height 1.6, center, 38em")
+
+    def test_layout_out_of_range_fails(self):
+        bad = dict(GOOD, layout={"size": 12, "leading": "1.5", "align": "right", "gap": 2})
+        problems = check(bad)
+        for k in ("size", "leading", "align", "unknown key gap"):
+            self.assertTrue(any(k in p for p in problems), k)
 
     def test_night_mode(self):
         self.assertIn(".card.nightMode", css(GOOD))
@@ -104,7 +125,7 @@ class ThemeModelsTests(unittest.TestCase):
         self.assertEqual(names, ["Spanish · Basic", "Spanish · Cloze"])
 
     def test_restyle_calls_match_the_schema(self):
-        """Applying a rebuilt theme's CSS to both of its note types, as note-types.md says."""
+        """Applying a rebuilt theme's CSS to both of its note types, as themes.md says."""
         calls = []
         for type_id, m in zip((1795478372492, 1795478372496), remote_models(GOOD, "body {}")):
             args = {"note_type_id": type_id, "css": m["css"]}  # only the CSS: the server leaves the rest as it is

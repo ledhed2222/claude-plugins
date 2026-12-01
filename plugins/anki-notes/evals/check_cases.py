@@ -9,7 +9,7 @@ Cases:
 - Every allowed Anki tool has a mock (the case's or the shared one), so no
   call can reach a real Anki, and every mocked tool is in _tools.json.
 - Every case allows Read, or the skill can't open tools.md (read before its
-  first Anki call), charters.md, note-types.md or media.md.
+  first Anki call), charters.md, note-types.md, themes.md or media.md.
 - An llm grader's focus is last_message or trace (the harness refuses anything else),
   and one with focus: trace is paired with a grader that sees every call
   (tool_used, tool_order, or regex on mock_calls).
