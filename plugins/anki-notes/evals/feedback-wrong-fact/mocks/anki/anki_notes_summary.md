@@ -1,0 +1,1 @@
+{"deck": "{{input.deck}}", "items": [{"id": 8201, "note_type": "AI Engineering · Basic", "first_field": "In the original Transformer paper (2017), how many attention heads does each attention layer of the base model use?", "first_field_truncated": false, "type": null, "media": false}], "offset": 0, "limit": 1, "total": 1, "has_more": false}

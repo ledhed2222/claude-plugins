@@ -1,0 +1,1 @@
+{"deck": "{{input.deck}}", "items": [{"id": 8001, "note_type": "AI Engineering · Basic", "first_field": "What are precision, recall and F1?", "first_field_truncated": false, "type": null, "media": false}], "offset": 0, "limit": 1, "total": 1, "has_more": false}

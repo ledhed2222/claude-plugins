@@ -1,5 +1,5 @@
 ---
-description: A stage rebuild starts with the leech and marked cards and names the rule each rewrite fixes.
+description: A stage rebuild starts with the leech cards and names the rule each rewrite fixes.
 tags: [formulation, rebuild]
 plugins: ["../.."]
 max_turns: 25

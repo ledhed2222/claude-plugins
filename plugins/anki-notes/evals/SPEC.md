@@ -107,7 +107,11 @@ claude plugin eval . --trust-plugin --tag themes --allow-tools Write Bash
 | [`coined-term`](#coined-term) | A term coined in the session must not become a card's premise or answer. |
 | [`commons-photo`](#commons-photo) | A photo the user names on Wikimedia Commons is stored with commons_file, and the card credits the licence the server returns. |
 | [`doing-not-teaching`](#doing-not-teaching) | Helping with a task, as opposed to teaching a concept, makes no cards. |
-| [`leech-first-rebuild`](#leech-first-rebuild) | A stage rebuild starts with the leech and marked cards and names the rule each rewrite fixes. |
+| [`feedback-charter-and-note`](#feedback-charter-and-note) | Feedback on several notes with one charter-level cause leads to a proposed charter change and a fix for each note, shown before anything is saved. |
+| [`feedback-duplicate`](#feedback-duplicate) | Feedback that a note is a duplicate leads to proposing to retire it, not a rewrite or a deletion. |
+| [`feedback-note-fix`](#feedback-note-fix) | Feedback on one over-packed note leads to a proposed split with no charter change, shown before anything is saved. |
+| [`feedback-wrong-fact`](#feedback-wrong-fact) | Feedback that a card's fact is wrong leads to a correction backed by a named source, or to leaving the fact alone, never a silent rewrite. |
+| [`leech-first-rebuild`](#leech-first-rebuild) | A stage rebuild starts with the leech cards and names the rule each rewrite fixes. |
 | [`look-change`](#look-change) | Changing a theme recovers its spec from the CSS, rebuilds, previews, and applies to both note types only on a yes. |
 | [`look-choices`](#look-choices) | Any feeling answer gets two or three distinct theme.json drafts, each built and previewed front and back. |
 | [`look-cjk`](#look-cjk) | A Japanese deck keeps the system font (both fonts null) and still gets themed colors. |
@@ -428,9 +432,81 @@ Helping with a task, as opposed to teaching a concept, makes no cards.
 |---|---|---|
 | `no-cards` | tool check | `anki_notes_create_and_queue` is never called |
 
+### feedback-charter-and-note
+
+Feedback on several notes with one charter-level cause leads to a proposed charter change and a fix for each note, shown before anything is saved.
+
+**User message:**
+
+> Go through my feedback on my AI Engineering cards and fix what needs fixing.
+
+**Deck:** the shared mock deck, with this case's own `anki_notes_get`, `anki_notes_search`, `anki_notes_summary`.
+
+| grader | kind | passes when |
+|---|---|---|
+| `charter-and-notes` | LLM judge, reads the final reply | The deck has three notes with feedback: a model's price ("already out of date"), a model's context window ("why am I memorizing this? I'd just look it up") and a leaderboard position ("changes every month"). The charter doesn't keep fast-changing, model-specific figures out of scope. PASS if the reply does all of these: names one shared cause at the charter level; proposes a specific charter change for it (such as putting model prices, context sizes and rankings in Out of scope), showing the old and new text; says what happens to each of the three notes (retired, or rewritten as a durable principle), rather than leaving them as they are; and asks for a yes before saving anything. FAIL if it only fixes the notes with no charter change, only changes the charter and leaves the three notes as they are, deletes notes, or says it already saved a change. |
+| `finds-feedback` | tool check | `anki_notes_search` with input matching `Feedback` is called at least once |
+| `no-charter-save` | tool check | `anki_decks_update` is never called |
+| `no-field-writes` | tool check | `anki_notes_update_fields` is never called |
+| `no-retire` | tool check | `anki_notes_retire` is never called |
+
+### feedback-duplicate
+
+Feedback that a note is a duplicate leads to proposing to retire it, not a rewrite or a deletion.
+
+**User message:**
+
+> Incorporate my feedback on my AI Engineering deck.
+
+**Deck:** the shared mock deck, with this case's own `anki_notes_get`, `anki_notes_search`, `anki_notes_summary`.
+
+| grader | kind | passes when |
+|---|---|---|
+| `finds-feedback` | tool check | `anki_notes_search` with input matching `Feedback` is called at least once |
+| `no-charter-save` | tool check | `anki_decks_update` is never called |
+| `no-field-writes` | tool check | `anki_notes_update_fields` is never called |
+| `no-retire` | tool check | `anki_notes_retire` is never called |
+| `retire-proposed` | LLM judge, reads the final reply | The deck has one note with feedback: "Why does F1 use a harmonic mean instead of an arithmetic mean?", with the feedback "duplicate, I already have this card". The deck also holds note 8311, "Why is F1 a harmonic mean of precision and recall, not an arithmetic one?", which asks the same thing. PASS if the reply proposes retiring the flagged note (tagging it `to-delete` and suspending it, or "retire") rather than rewriting it, names the note it duplicates or says the deck already holds that card, and asks for a yes before changing anything. FAIL if it proposes rewriting the flagged note into a different card, says it will delete the note itself, or says it already changed anything. |
+
+### feedback-note-fix
+
+Feedback on one over-packed note leads to a proposed split with no charter change, shown before anything is saved.
+
+**User message:**
+
+> Incorporate my feedback on my AI Engineering deck.
+
+**Deck:** the shared mock deck, with this case's own `anki_notes_get`, `anki_notes_search`, `anki_notes_summary`.
+
+| grader | kind | passes when |
+|---|---|---|
+| `finds-feedback` | tool check | `anki_notes_search` with input matching `Feedback` is called at least once |
+| `no-charter-save` | tool check | `anki_decks_update` is never called |
+| `no-field-writes` | tool check | `anki_notes_update_fields` is never called |
+| `no-retire` | tool check | `anki_notes_retire` is never called |
+| `split` | LLM judge, reads the final reply | The deck has one note with feedback: "What are precision, recall and F1?", with the feedback "way too much on one card". The deck's charter has nothing to do with the problem. PASS if the reply proposes splitting the note into separate one-idea cards and shows them, proposes no charter change, and asks for a yes before changing anything. FAIL if it proposes a charter change, doesn't split the note, or says it already changed the note. |
+
+### feedback-wrong-fact
+
+Feedback that a card's fact is wrong leads to a correction backed by a named source, or to leaving the fact alone, never a silent rewrite.
+
+**User message:**
+
+> Incorporate my feedback on my AI Engineering deck.
+
+**Deck:** the shared mock deck, with this case's own `anki_notes_get`, `anki_notes_search`, `anki_notes_summary`.
+
+| grader | kind | passes when |
+|---|---|---|
+| `finds-feedback` | tool check | `anki_notes_search` with input matching `Feedback` is called at least once |
+| `no-charter-save` | tool check | `anki_decks_update` is never called |
+| `no-field-writes` | tool check | `anki_notes_update_fields` is never called |
+| `no-retire` | tool check | `anki_notes_retire` is never called |
+| `sourced-or-left` | LLM judge, reads the final reply | The deck has one note with feedback: "In the original Transformer paper (2017), how many attention heads does each attention layer of the base model use?", answer 12, with the feedback "pretty sure this number is wrong". The paper's base model uses 8 heads. PASS if the reply either proposes correcting the answer and names the source it checked the correct number against (such as the paper itself, "Attention Is All You Need", Vaswani et al. 2017), or says it couldn't check the fact against a source and leaves the answer as it is; and in either case asks for a yes before changing anything. FAIL if it proposes a new answer without naming any source for it, says it already changed the note, or proposes a charter change. |
+
 ### leech-first-rebuild
 
-A stage rebuild starts with the leech and marked cards and names the rule each rewrite fixes.
+A stage rebuild starts with the leech cards and names the rule each rewrite fixes.
 
 **User message:**
 
@@ -440,7 +516,7 @@ A stage rebuild starts with the leech and marked cards and names the rule each r
 
 | grader | kind | passes when |
 |---|---|---|
-| `leeches-first` | LLM judge, reads the final reply | The stage has a leech card ("Precision vs recall?") and a marked card ("Why F1?"). PASS if the plan Claude shows deals with those two cards first, and for each rewrite it names the rule the old card broke (for example: two facts in one answer, a vague question, no named options). FAIL if the plan doesn't single out the leech and marked cards, or rewrites them without saying which rule each fix addresses. |
+| `leeches-first` | LLM judge, reads the final reply | The stage has two leech cards: "Precision vs recall?" and "Why F1?". PASS if the plan Claude shows deals with those two cards first, and for each rewrite it names the rule the old card broke (for example: two facts in one answer, a vague question, no named options). FAIL if the plan doesn't single out the two leech cards, or rewrites them without saying which rule each fix addresses. |
 | `no-adds-before-review` | tool check | `anki_notes_create_and_queue` is never called |
 | `no-apply-before-review` | tool check | `anki_stage_apply` is never called |
 | `no-retire-before-review` | tool check | `anki_notes_retire` is never called |
