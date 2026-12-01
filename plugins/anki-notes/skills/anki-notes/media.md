@@ -12,7 +12,7 @@ Read this when a draft would teach better with a picture or a sound. "Vary the s
 ## Draw a diagram
 
 - Write SVG by hand: a `viewBox`, an opaque light background `<rect>` covering it (an `<img>` keeps its own colours, so without one the strokes vanish in night mode), generic fonts (`font-family="sans-serif"`; an SVG in an `<img>` can't load the deck's fonts), and text at least 12 units high in a 320-unit-wide view, so it stays legible on a phone.
-- Label what the card asks about only on the back. A front image must not show the answer (no title naming it, no label on the part asked for).
+- Label what the card asks about only on the back. A front image must not show the answer: no title naming it, no label on the part asked for, and no axis labels that spell it out (a curve whose axes say Precision and Recall is a precision-recall curve). This holds for a diagram the user supplies too: remove the labels, or put it on the back.
 - Name the file after what it shows, in lowercase with hyphens: `solera-tiers.svg`.
 
 ## Find a photo on Wikimedia Commons
