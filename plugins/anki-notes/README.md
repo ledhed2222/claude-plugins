@@ -40,7 +40,7 @@ Connectors are per account, so this works on web, desktop and mobile once it's d
 
 ### Your own server
 
-Run your own anki-notes-mcp-server at a public HTTPS URL. In claude.ai, add it under **Customize → Connectors** as a custom connector. In Claude Code, `claude mcp add --transport http anki <url>`. Deck themes and note-type changes need `admin` in its `MCP_SCOPES` and its `ANKI_ALLOW_SCHEMA_CHANGES` setting (and `ANKI_ALLOW_FULL_SYNC` for field changes); without them the skill still adds cards and saves charters.
+Run your own anki-notes-mcp-server at a public HTTPS URL. In claude.ai, add it under **Customize → Connectors** as a custom connector. In Claude Code, `claude mcp add --transport http anki <url>`. Don't let the proxy in front of it compress `text/event-stream` responses for `/mcp`, or the server's approval prompts won't reach Claude Code in time.
 
 **0.8.0 drops the AnkiMCP add-on.** Earlier versions also worked with the local AnkiMCP add-on inside Anki Desktop. It can't be reached from claude.ai or a phone, and keeping two servers meant two copies of every workflow, so the skill now needs anki-notes-mcp-server. If you used the add-on, self-host anki-notes-mcp-server (it can sync with your existing AnkiWeb account), or stay on 0.7.0.
 
@@ -104,6 +104,6 @@ Not built yet.
 |---|---|
 | Claude says it couldn't reach Anki | The server is down or `/mcp` isn't signed in. Fix it, then say "try again": the drafts are in the chat. |
 | No Anki tools in claude.ai | Connect `anki` on the plugin's Connectors tab, or add your own anki-notes-mcp-server as a custom connector. |
-| Claude says it can't change a note type | The server's schema tools are off. Set `ANKI_ALLOW_SCHEMA_CHANGES=true` (and `ANKI_ALLOW_FULL_SYNC=true` for field changes). |
+| Claude says it can't change a note type | The server is an older version with its schema tools off. Update it, or set `ANKI_ALLOW_SCHEMA_CHANGES=true` (and `ANKI_ALLOW_FULL_SYNC=true` for field changes). |
 | Claude gives steps to change a note type in Anki Desktop | That change forces a full sync, and this app can't show the server's approval prompt. Follow the steps. |
 | Stages come up out of order in Anki | In the deck's options, set **Display Order → New card gather order** to **Deck**. |
