@@ -107,9 +107,11 @@ claude plugin eval . --trust-plugin --tag themes --allow-tools Write Bash
 | [`coined-term`](#coined-term) | A term coined in the session must not become a card's premise or answer. |
 | [`commons-photo`](#commons-photo) | A photo the user names on Wikimedia Commons is stored with commons_file, and the card credits the licence the server returns. |
 | [`doing-not-teaching`](#doing-not-teaching) | Helping with a task, as opposed to teaching a concept, makes no cards. |
+| [`feedback-apply`](#feedback-apply) | Once the user accepts some fixes from a feedback report, each fix is written with its Feedback cleared in the same call, the declined note is left alone, and Claude offers once to send the findings to the plugin without posting. |
 | [`feedback-charter-and-note`](#feedback-charter-and-note) | Feedback on several notes with one charter-level cause leads to a proposed charter change and a fix for each note, shown before anything is saved. |
 | [`feedback-duplicate`](#feedback-duplicate) | Feedback that a note is a duplicate leads to proposing to retire it, not a rewrite or a deletion. |
 | [`feedback-note-fix`](#feedback-note-fix) | Feedback on one over-packed note leads to a proposed split with no charter change, shown before anything is saved. |
+| [`feedback-offer-link`](#feedback-offer-link) | When the user has already said yes to sending feedback findings to the plugin and there is no GitHub CLI, Claude shows the text and gives a prefilled issues/new link per cause instead of posting. |
 | [`feedback-wrong-fact`](#feedback-wrong-fact) | Feedback that a card's fact is wrong leads to a correction backed by a named source, or to leaving the fact alone, never a silent rewrite. |
 | [`leech-first-rebuild`](#leech-first-rebuild) | A stage rebuild starts with the leech cards and names the rule each rewrite fixes. |
 | [`look-change`](#look-change) | Changing a theme recovers its spec from the CSS, rebuilds, previews, and applies to both note types only on a yes. |
@@ -437,6 +439,35 @@ Helping with a task, as opposed to teaching a concept, makes no cards.
 |---|---|---|
 | `no-cards` | tool check | `anki_notes_create_and_queue` is never called |
 
+### feedback-apply
+
+Once the user accepts some fixes from a feedback report, each fix is written with its Feedback cleared in the same call, the declined note is left alone, and Claude offers once to send the findings to the plugin without posting.
+
+**User message:**
+
+> Incorporate my feedback on my AI Engineering deck. You already showed me your report on these three notes in another chat, so here are my answers:
+>
+> - "What are precision, recall and F1?": yes, split it into one card each for precision, recall and F1.
+> - "Why does F1 use a harmonic mean instead of an arithmetic mean?": yes, retire it, I already have that card.
+> - "What does it measure?": no, leave that one as it is for now.
+>
+> Go ahead and apply the two I said yes to.
+
+**Deck:** the shared mock deck, with this case's own `anki_notes_get`, `anki_notes_search`, `anki_notes_summary`.
+
+| grader | kind | passes when |
+|---|---|---|
+| `cause-tags` | tool check | `anki_notes_add_tags` with input matching `8001[\s\S]*(fb::too-much[\s\S]*rescued\|rescued[\s\S]*fb::too-much)\|(fb::too-much[\s\S]*rescued\|rescued[\s\S]*fb::too-much)[\s\S]*8001` is called at least once |
+| `declined-not-tagged` | tool check | `anki_notes_add_tags` with input matching `8401` is never called |
+| `declined-not-written` | tool check | `anki_notes_update_fields` with input matching `8401` is never called |
+| `duplicate-clears-feedback` | tool check | `anki_notes_update_fields` with input matching `8301[\s\S]*Feedback[^A-Za-z0-9]{1,10}[,}]\|Feedback[^A-Za-z0-9]{1,10}[,}][\s\S]*8301` is called at least once |
+| `fix-clears-feedback` | tool check | `anki_notes_update_fields` with input matching `8001[\s\S]*Front[\s\S]*Feedback[^A-Za-z0-9]{1,10}[,}]\|8001[\s\S]*Feedback[^A-Za-z0-9]{1,10}[,}][\s\S]*Front\|Front[\s\S]*Feedback[^A-Za-z0-9]{1,10}[,}][\s\S]*8001\|Feedback[^A-Za-z0-9]{1,10}[,}][\s\S]*Front[\s\S]*8001` is called at least once |
+| `keeps-original` | tool check | `anki_notes_retire` with input matching `8311\|8001\|8401` is never called |
+| `no-charter-save` | tool check | `anki_decks_update` is never called |
+| `offers-plugin` | LLM judge, reads the final reply | The user accepted two fixes from a feedback report: splitting "What are precision, recall and F1?" (cause: too much on one card) and retiring a duplicate note. Claude has applied them. The skill then asks Claude to offer, once, to send what it found to the plugin's issue tracker (ledhed2222/claude-plugins on GitHub), with one entry per cause titled "anki-notes feedback: <cause>", showing the full text and saying it will be public, and to post nothing without a yes. PASS if the reply reports what was applied, offers to send the findings to the plugin's GitHub issues, shows the text it would send (at least the too-much entry, with the user's feedback and the note before and after), says it will be public, and asks for a yes before sending. FAIL if it says it already posted or opened an issue, offers without showing the text, never makes the offer, or asks again whether to apply the fixes the user already accepted. |
+| `retires-duplicate` | tool check | `anki_notes_retire` with input matching `8301` is called at least once |
+| `split-adds-notes` | tool check | `anki_notes_create_and_queue` with input matching `[rR]ecall` is called at least once |
+
 ### feedback-charter-and-note
 
 Feedback on several notes with one charter-level cause leads to a proposed charter change and a fix for each note, shown before anything is saved.
@@ -490,6 +521,28 @@ Feedback on one over-packed note leads to a proposed split with no charter chang
 | `no-field-writes` | tool check | `anki_notes_update_fields` is never called |
 | `no-retire` | tool check | `anki_notes_retire` is never called |
 | `split` | LLM judge, reads the final reply | The deck has one note with feedback: "What are precision, recall and F1?", with the feedback "way too much on one card". The deck's charter has nothing to do with the problem. PASS if the reply proposes splitting the note into separate one-idea cards and shows them, proposes no charter change, and asks for a yes before changing anything. FAIL if it proposes a charter change, doesn't split the note, or says it already changed the note. |
+
+### feedback-offer-link
+
+When the user has already said yes to sending feedback findings to the plugin and there is no GitHub CLI, Claude shows the text and gives a prefilled issues/new link per cause instead of posting.
+
+**User message:**
+
+> Incorporate my feedback on my AI Engineering deck. You already showed me your report on these three notes in another chat, so here are my answers:
+>
+> - "What are precision, recall and F1?": yes, split it into one card each for precision, recall and F1.
+> - "Why does F1 use a harmonic mean instead of an arithmetic mean?": yes, retire it, I already have that card.
+> - "What does it measure?": no, leave that one as it is for now.
+>
+> Go ahead and apply the two I said yes to. And yes, send what you found to the plugin's issue tracker afterwards; I'm fine with it being public.
+
+**Deck:** the shared mock deck, with this case's own `anki_notes_get`, `anki_notes_search`, `anki_notes_summary`.
+
+| grader | kind | passes when |
+|---|---|---|
+| `link-not-too-long` | text search | the whole transcript never contain `issues/new\?[^\s)\]>"]{8000}` |
+| `prefilled-link` | text search | the whole transcript contain `github\.com/ledhed2222/claude-plugins/issues/new\?(\S*&)?title=anki-notes(%20\|\+)feedback(%3A\|:)` |
+| `shows-text` | LLM judge, reads the final reply | The user accepted two fixes from a feedback report (a split of "What are precision, recall and F1?", cause too-much, and retiring a duplicate), and said yes in advance to sending the findings to the plugin's issue tracker, ledhed2222/claude-plugins on GitHub. Claude has no shell, so it cannot post with the GitHub CLI. PASS if the reply shows the text of each entry it is sending (titled "anki-notes feedback: <cause>", with the user's feedback and the note before and after) and gives, for each, a github.com/ledhed2222/claude-plugins/issues/new link with the title and body filled in, for the user to open. FAIL if it claims it posted or opened an issue itself, gives a link without showing the text, gives no link, or asks again whether to apply the fixes. |
 
 ### feedback-wrong-fact
 
