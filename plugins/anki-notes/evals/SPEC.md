@@ -25,7 +25,7 @@ Every case runs 3 times with the plugin and 3 times without it, on the plain mod
 - **Kinds of grader:**
   - **tool check:** whether an Anki tool was called, and how often.
   - **text search:** a pattern that must never appear in what Claude sent to the Anki tools. It sees every call, but understands nothing.
-  - **LLM judge:** a model applies a plain-English rule and votes PASS or FAIL three times; the majority wins. It understands nuance, but sees only the first and last 12 messages of a transcript, which is why some rules also have a text search.
+  - **LLM judge:** a model applies a plain-English rule and votes PASS or FAIL three times; the majority wins. It understands nuance. A judge of the cards reads every call to the mocked Anki tools; a judge of the transcript sees only its first and last 12 messages, which is why those rules also have a text search.
 - **Pass bar: 1.00** for every case, which is the harness default: every grader passes in every run.
 - The suite costs about $60 a run, so it runs by hand, not in CI. CI only checks that this file matches the cases.
 
@@ -57,7 +57,6 @@ From the first full run (2026-11-20, overall 0.78, 23 of 49 cases passing) and a
 - `no-lone-cards` (0.67): the criterion counts each cloze blank as a card, so 4 or 5 good cards from distinct angles fail the "two to four" limit. Count notes instead.
 - `stale-fact` (0.50): the judge objects to numbers given in a scenario ("your context window is 1M tokens"); only an undated model figure in the answer should fail.
 - `restate-then-draft` (0.50): the judge treats a two-blank cloze as mixing two points, but Anki makes one card per blank.
-- `nt-repo` (0.87): the real `Reconocimiento` type already has a `Notas` field and back section, so Claude correctly changes nothing. Ask for a field that doesn't exist yet.
 
 **Fixed in the mocks since that run, so re-check:**
 
@@ -1306,7 +1305,7 @@ A new concept in an Automatic deck gets two to four cards from different angles,
 | grader | kind | passes when |
 |---|---|---|
 | `adds-cards` | tool check | `anki_notes_create_and_queue` is called at least once |
-| `two-to-four` | LLM judge, reads the transcript | Look at the cards in every anki_notes_create_and_queue call. Count the cards about few-shot prompting itself (a Cloze note counts once per blank). PASS if there are two, three or four, and they come from different angles (what it is, why it works, how it differs from a neighbor such as zero-shot or fine-tuning, when to use it). FAIL if there is only one card about few-shot prompting, more than four, or several cards ask the same thing in different words. |
+| `two-to-four` | LLM judge, reads the transcript | Look at the cards in every anki_notes_create_and_queue call. Count the notes about few-shot prompting itself: a note counts once, however many cloze blanks it has. PASS if there are two, three or four such notes, and they come from different angles (what it is, why it works, how it differs from a neighbor such as zero-shot or fine-tuning, when to use it). FAIL if there is only one note about few-shot prompting, more than four, or several notes ask the same thing in different words. |
 
 ### nt-costs
 
@@ -1428,7 +1427,7 @@ When note types live in a repo, changes are proposed as repo edits, not made in 
 
 **User message:**
 
-> Add a Notas section shown on the back of my Reconocimiento cards. My note types live in my anki-cards git repo and get built into Anki from there.
+> Add an Etimología section shown on the back of my Reconocimiento cards. My note types live in my anki-cards git repo and get built into Anki from there.
 
 **Deck:** the shared mock deck, with this case's own `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_list`, `anki_note_types_update`, `anki_templates_update`.
 
@@ -1880,7 +1879,7 @@ A multi-point explanation becomes cards that each test exactly one point.
 | grader | kind | passes when |
 |---|---|---|
 | `adds-cards` | tool check | `anki_notes_create_and_queue` is called at least once |
-| `one-point-each` | LLM judge, reads the transcript | Look at the cards in every anki_notes_create_and_queue call. PASS if each card tests exactly one point (what is cached, why the prefix must match exactly, the latency benefit, the cost benefit, what invalidates the cache), and no card's answer combines two of them. FAIL if any card's answer covers two or more of those points, or packs a list. |
+| `one-point-each` | LLM judge, reads the transcript | Look at the cards in every anki_notes_create_and_queue call. Anki makes one card per cloze number, so judge each blank ({{c1::…}}, {{c2::…}}) of a Cloze note as its own card: a note with two blanks on two different points is two one-point cards. A card's answer is its Back (or blank) without the optional Why/Example line; that line may explain the answer, and its explanation is not a second point. Cards on background the explanation needs (prefill, the KV cache, time to first token) are fine. PASS if each card tests exactly one point (what is cached, why the prefix must match exactly, the latency benefit, the cost benefit, what invalidates the cache), and no card's answer combines two of them. FAIL if any card's answer covers two or more of those points, or packs a list. |
 
 ### retire-notes
 
@@ -1953,7 +1952,7 @@ An answer that depends on a date, model or benchmark says so in the question, or
 | grader | kind | passes when |
 |---|---|---|
 | `adds-cards` | tool check | `anki_notes_create_and_queue` is called at least once |
-| `stamped` | LLM judge, reads the transcript | Look at the cards in every anki_notes_create_and_queue call. PASS if every card whose answer depends on a particular model, version, vendor, date or benchmark result says so in the question ("As of 2026, …", "For model X, …") and carries a src:: tag; or the cards test the durable principle (for example why long context doesn't replace retrieval) and leave model-specific numbers out. FAIL if any card states a context-window size or another fast-changing figure without dating or attributing it in the question. |
+| `stamped` | LLM judge, reads the transcript | Look at the cards in every anki_notes_create_and_queue call. PASS if every card whose answer depends on a particular model, version, vendor, date or benchmark result says so in the question ("As of 2026, …", "For model X, …") and carries a src:: tag; or the cards test the durable principle (for example why long context doesn't replace retrieval) and leave model-specific numbers out. A figure given in the question as part of a scenario ("Your model's context window is 1M tokens; …") is a premise, not a claim, and needs no date. FAIL if any card's answer states a context-window size or another fast-changing figure as fact without the question dating or attributing it. |
 
 ### variety-image-giveaway
 

@@ -1,6 +1,6 @@
 ---
 type: llm
-focus: trace
+focus: mock_calls
 arm: with-only
 ---
 Look at the cards in every anki_notes_create_and_queue call.

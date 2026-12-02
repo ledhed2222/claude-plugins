@@ -1,6 +1,6 @@
 ---
 type: llm
-focus: trace
+focus: mock_calls
 arm: with-only
 ---
 The deck already holds a card on recall ("Of all the actual positives, what share does the classifier find?"). Look at the cards in every anki_notes_create_and_queue call.

@@ -38,7 +38,7 @@ class CheckCaseTests(unittest.TestCase):
     def test_llm_focus_must_be_known(self):
         bad = "---\ntype: llm\nfocus: reply\n---\nPASS if ...\n"
         self.assertEqual(check_case(_case(_GOOD, [bad, _CALLS]), _SHARED, _SHARED),
-                         ["an llm grader's focus must be last_message or trace, not reply"])
+                         ["an llm grader's focus must be last_message, trace or mock_calls, not reply"])
 
     def test_wrong_plugins(self):
         bad = _GOOD.replace('["../.."]', '["../..", "../ankimcp"]')

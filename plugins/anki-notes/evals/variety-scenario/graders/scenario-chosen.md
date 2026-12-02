@@ -1,6 +1,6 @@
 ---
 type: llm
-focus: trace
+focus: mock_calls
 arm: with-only
 ---
 The deck holds 200 notes, 190 of them plain definition cards. Look at the cards in every anki_notes_create_and_queue call.
