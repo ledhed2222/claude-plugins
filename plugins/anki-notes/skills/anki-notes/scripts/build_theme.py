@@ -9,7 +9,7 @@ Usage: python3 -I build_theme.py <theme.json> <out dir>
 theme.json:
 {
   "deck": "Spanish",
-  "mood": "warm, unhurried",                  // the user's words, kept as a CSS comment
+  "mood": "warm, unhurried",                  // the feel it aims at, never how studying feels now; kept as a CSS comment
   "subsets": ["latin"],                       // alphabets the deck's text uses: latin, latin-ext,
                                               // cyrillic, cyrillic-ext, greek, vietnamese
   "fonts": {                                  // null = the system font

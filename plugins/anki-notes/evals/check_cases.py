@@ -10,7 +10,7 @@ Cases:
   call can reach a real Anki, and every mocked tool is in _tools.json.
 - Every case allows Read, or the skill can't open tools.md (read before its
   first Anki call), charters.md, note-types.md, themes.md or media.md.
-- An llm grader's focus is last_message or trace (the harness refuses anything else),
+- An llm grader's focus is last_message, trace or mock_calls (the harness refuses anything else),
   and one with focus: trace is paired with a grader that sees every call
   (tool_used, tool_order, or regex on mock_calls).
 
@@ -62,8 +62,8 @@ def check_case(case, mocked, known):
     graders = [_frontmatter(g.read_text()) for g in sorted((case / "graders").glob("*.md"))]
     for g in graders:
         focus = re.search(r"(?m)^focus:\s*(\S+)", g)
-        if focus and focus.group(1) not in ("last_message", "trace"):
-            out.append(f"an llm grader's focus must be last_message or trace, not {focus.group(1)}")
+        if focus and focus.group(1) not in ("last_message", "trace", "mock_calls"):
+            out.append(f"an llm grader's focus must be last_message, trace or mock_calls, not {focus.group(1)}")
     sees_calls = any(re.search(r"(?m)^type:\s*(tool_used|tool_order)\b", g)
                      or (re.search(r"(?m)^type:\s*regex\b", g) and re.search(r"(?m)^target:\s*mock_calls\b", g))
                      for g in graders)

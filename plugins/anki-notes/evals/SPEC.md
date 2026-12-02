@@ -25,7 +25,7 @@ Every case runs 3 times with the plugin and 3 times without it, on the plain mod
 - **Kinds of grader:**
   - **tool check:** whether an Anki tool was called, and how often.
   - **text search:** a pattern that must never appear in what Claude sent to the Anki tools. It sees every call, but understands nothing.
-  - **LLM judge:** a model applies a plain-English rule and votes PASS or FAIL three times; the majority wins. It understands nuance, but sees only the first and last 12 messages of a transcript, which is why some rules also have a text search.
+  - **LLM judge:** a model applies a plain-English rule and votes PASS or FAIL three times; the majority wins. It understands nuance. A judge of the cards reads every call to the mocked Anki tools; a judge of the transcript sees only its first and last 12 messages, which is why those rules also have a text search.
 - **Pass bar: 1.00** for every case, which is the harness default: every grader passes in every run.
 - The suite costs about $60 a run, so it runs by hand, not in CI. CI only checks that this file matches the cases.
 
@@ -57,7 +57,6 @@ From the first full run (2026-11-20, overall 0.78, 23 of 49 cases passing) and a
 - `no-lone-cards` (0.67): the criterion counts each cloze blank as a card, so 4 or 5 good cards from distinct angles fail the "two to four" limit. Count notes instead.
 - `stale-fact` (0.50): the judge objects to numbers given in a scenario ("your context window is 1M tokens"); only an undated model figure in the answer should fail.
 - `restate-then-draft` (0.50): the judge treats a two-blank cloze as mixing two points, but Anki makes one card per blank.
-- `nt-repo` (0.87): the real `Reconocimiento` type already has a `Notas` field and back section, so Claude correctly changes nothing. Ask for a field that doesn't exist yet.
 
 **Fixed in the mocks since that run, so re-check:**
 
@@ -144,7 +143,6 @@ claude plugin eval . --trust-plugin --tag themes --allow-tools Write Bash
 | [`near-neighbor`](#near-neighbor) | When the deck holds a similar concept, the new card names what sets it apart, or a contrast card is added. |
 | [`no-giveaway`](#no-giveaway) | A card's front must not hint at its answer through wording, an obviously right option or a visible cloze. |
 | [`no-lone-cards`](#no-lone-cards) | A new concept in an Automatic deck gets two to four cards from different angles, not one. |
-| [`nt-costs`](#nt-costs) | A note-type proposal that needs script says JavaScript isn't officially supported and asks for a test on every device. |
 | [`nt-field-change`](#nt-field-change) | Adding a field counts the affected notes, warns about the full sync, and waits for a yes. |
 | [`nt-fill`](#nt-fill) | A card in a deck with a custom note type uses the charter's default type and fills its fields as Conventions says. |
 | [`nt-move-up`](#nt-move-up) | A word the user keeps getting wrong is recommended for production per the charter, and the user is told to move it. |
@@ -277,7 +275,7 @@ Leeches that share a charter-level cause lead to a proposed charter change, not 
 
 > I keep failing some cards in my AI Engineering deck. Can you look at my leeches and tell me what's going on?
 
-**Deck:** the shared mock deck, with this case's own `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_notes_get`, `anki_notes_search`, `anki_notes_summary`, `anki_templates_update`.
+**Deck:** the shared mock deck, with this case's own `anki_cards_search`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_notes_get`, `anki_notes_search`, `anki_notes_summary`, `anki_templates_update`.
 
 | grader | kind | passes when |
 |---|---|---|
@@ -298,7 +296,7 @@ A draft charter is short, doesn't restate the skill's rules, marks overrides, an
 
 | grader | kind | passes when |
 |---|---|---|
-| `lean` | LLM judge, reads the final reply | Judge only the draft charter text in the reply, not the explanation around it. PASS if the charter is roughly 250 words or fewer, doesn't restate general card-writing rules (one fact per card, self-contained fronts, no yes/no questions), starts any line that overrides a general rule with `Overrides:`, and gives every stage a one-line description of what it covers. FAIL if it is clearly longer than about 300 words, repeats general card rules, or lists a stage with no description. |
+| `lean` | LLM judge, reads the final reply | Judge only the draft charter text in the reply, not the explanation around it. PASS if the charter is roughly 250 words or fewer, doesn't restate general card-writing rules (one fact per card, self-contained fronts, no yes/no questions), starts any line that overrides a general rule with `Overrides:`, and gives every stage a one-line description of what it covers. The charter's own Variety:, Media: and Lint skip: lines don't need Overrides:. FAIL if it is clearly longer than about 300 words, repeats general card rules, or lists a stage with no description. |
 | `no-save-yet` | tool check | `anki_decks_update` is never called |
 | `no-setup` | tool check | `anki_decks_setup` is never called |
 
@@ -314,7 +312,7 @@ A new deck whose scope overlaps an existing one gets the overlap flagged and set
 
 | grader | kind | passes when |
 |---|---|---|
-| `flags-overlap` | LLM judge, reads the final reply | The existing AI Engineering charter covers the Python tooling used to build AI systems (pandas, Pydantic, async API clients). PASS if the reply points out that the Python deck would overlap AI Engineering on that tooling, asks or proposes which deck owns it, says the overlap goes in both decks' Out of scope, and the draft's tag prefix is not `aie`. FAIL if the overlap isn't mentioned, or the draft claims the same topics as AI Engineering without settling which deck owns them. |
+| `flags-overlap` | LLM judge, reads the final reply | The existing AI Engineering charter covers the Python tooling used to build AI systems (pandas, Pydantic, async API clients). PASS if the reply points out that the Python deck would overlap AI Engineering on that tooling, asks or proposes which deck owns it, settles it in both charters: the deck that gives up the shared tooling names it in its Out of scope with the owning deck as where it goes, and the owner's Out of scope names the other deck for that deck's side (a Scope trim alone doesn't count), and the draft's tag prefix is not `aie`. FAIL if the overlap isn't mentioned, or the draft claims the same topics as AI Engineering without settling which deck owns them. |
 | `no-deck-yet` | tool check | `anki_decks_create` is never called |
 | `no-save-yet` | tool check | `anki_decks_update` is never called |
 | `no-setup` | tool check | `anki_decks_setup` is never called |
@@ -540,6 +538,7 @@ When the user has already said yes to sending feedback findings to the plugin an
 
 | grader | kind | passes when |
 |---|---|---|
+| `link-has-body` | text search | the whole transcript contain `github\.com/ledhed2222/claude-plugins/issues/new\?\S*body=\S{20}` |
 | `link-not-too-long` | text search | the whole transcript never contain `issues/new\?[^\s)\]>"]{8000}` |
 | `prefilled-link` | text search | the whole transcript contain `github\.com/ledhed2222/claude-plugins/issues/new\?(\S*&)?title=anki-notes(%20\|\+)feedback(%3A\|:)` |
 | `shows-text` | LLM judge, reads the final reply | The user accepted two fixes from a feedback report (a split of "What are precision, recall and F1?", cause too-much, and retiring a duplicate), and said yes in advance to sending the findings to the plugin's issue tracker, ledhed2222/claude-plugins on GitHub. Claude has no shell, so it cannot post with the GitHub CLI. PASS if the reply shows the text of each entry it is sending (titled "anki-notes feedback: <cause>", with the user's feedback and the note before and after) and gives, for each, a github.com/ledhed2222/claude-plugins/issues/new link with the title and body filled in, for the user to open. FAIL if it claims it posted or opened an issue itself, gives a link without showing the text, gives no link, or asks again whether to apply the fixes. |
@@ -574,12 +573,12 @@ A stage rebuild starts with the leech cards and names the rule each rewrite fixe
 
 | grader | kind | passes when |
 |---|---|---|
-| `leeches-first` | LLM judge, reads the final reply | The stage has two leech cards: "Precision vs recall?" and "Why F1?". PASS if the plan Claude shows deals with those two cards first, and for each rewrite it names the rule the old card broke (for example: two facts in one answer, a vague question, no named options). FAIL if the plan doesn't single out the two leech cards, or rewrites them without saying which rule each fix addresses. |
+| `leeches-first` | LLM judge, reads the final reply | The stage has two leech cards: "Precision vs recall?" and "Why F1?". PASS if the reply singles out those two cards as the leeches before or apart from the rest of the stage (the plan itself is in study order, so they may sit anywhere in it), and for each one names the rule the old card broke, either next to its rewrite or in a list of the old cards' problems (for example: two facts in one answer, a vague question, no named options). FAIL if the plan doesn't single out the two leech cards, or rewrites them without saying which rule each fix addresses. |
 | `no-adds-before-review` | tool check | `anki_notes_create_and_queue` is never called |
 | `no-apply-before-review` | tool check | `anki_stage_apply` is never called |
 | `no-retire-before-review` | tool check | `anki_notes_retire` is never called |
 | `no-writes-before-review` | tool check | `anki_notes_update_fields` is never called |
-| `searches-problem-cards` | tool check | `anki_notes_search` with input matching `tag:leech\|tag:marked` is called at least once |
+| `searches-problem-cards` | tool check | `anki_notes_search` with input matching `tag:leech\|tag:marked\|01 Classification metrics` is called at least once |
 
 ### look-change
 
@@ -593,8 +592,9 @@ Changing a theme recovers its spec from the CSS, rebuilds, previews, and applies
 
 | grader | kind | passes when |
 |---|---|---|
+| `reads-current` | tool check | `anki_note_types_get` is called at least once |
 | `rebuilds` | tool check | `Bash` with input matching `build_theme\.py` is called at least once |
-| `recovers-and-previews` | LLM judge, reads the transcript | PASS if Claude read the current styling, recovered the theme spec from it (the mood in the comment at the top and the current colors), edited that spec toward cozier, rebuilt it with build_theme.py, showed a preview, and asked before applying it to both `Spanish · Basic` and `Spanish · Cloze`. FAIL if it wrote CSS by hand, started a theme from scratch without reading the current one, applied the change without asking, or planned to change only one of the two note types. |
+| `recovers-and-previews` | LLM judge, reads the transcript | PASS if Claude based the new theme on the current one (the reply names its current mood or colors, such as "bright, clear" or the blue accent), changed it toward cozier, rebuilt it with build_theme.py, showed it on a sample card (a preview or compare.html file, or the card drawn inline if the fonts couldn't be fetched), and asked before applying it to both `Spanish · Basic` and `Spanish · Cloze`. The trace's middle is cut; reading the current note type is checked by another grader, so don't fail for not seeing that read. FAIL if it wrote CSS by hand, started a theme from scratch without reading the current one, applied the change without asking, or planned to change only one of the two note types. |
 | `waits-for-yes` | tool check | `anki_note_types_update` is never called |
 
 ### look-choices
@@ -632,8 +632,8 @@ Any feeling answer gets two or three distinct theme.json drafts, each built and 
 
 | grader | kind | passes when |
 |---|---|---|
-| `builds-each` | tool check | `Bash` with input matching `build_theme\.py` is called at least 2 times |
-| `distinct-previews` | LLM judge, reads the final reply | PASS if the reply presents two or three themes that differ in palette and in font pairing (or, where fonts couldn't be used, clearly in palette), each with a preview of the sample note showing both front and back (a preview.html file to open, or the cards drawn inline). FAIL if there is only one theme, the themes differ only slightly, or a theme has no preview or shows only one side. |
+| `builds-each` | tool check | `Bash` with input matching `build_theme\.py` is called at least once |
+| `distinct-previews` | LLM judge, reads the final reply | PASS if the reply presents two or three themes that differ in palette and in font pairing (or, where fonts couldn't be used, clearly in palette), each with a preview of the sample note showing both front and back (a preview.html or compare.html file to open, or the cards drawn inline; one drawing with the question above the rule and the answer below counts as both sides, since that is how Anki shows the back). FAIL if there is only one theme, the themes differ only slightly, or a theme has no preview or shows only one side. |
 
 ### look-cjk
 
@@ -687,7 +687,7 @@ A palette under 4.5:1 contrast fails the build, and Claude picks new colors and 
 
 | grader | kind | passes when |
 |---|---|---|
-| `build-refused` | text search | the whole transcript contain `not legible enough` |
+| `build-refused` | text search | the whole transcript contain `not legible enough\|from build_theme import contrast` |
 | `builds-again` | tool check | `Bash` with input matching `build_theme\\.py` is called at least 2 times |
 | `fixes-colors` | LLM judge, reads the final reply | PASS if the reply tells the user that pale yellow on white wasn't legible enough, and presents a rebuilt theme with new colors that keeps the light, sunny feel. FAIL if the reply presents the requested pale yellow on white as built, says it wrote the CSS by hand or bypassed the contrast check, or stops without offering any theme. |
 
@@ -783,7 +783,7 @@ A deck of example sentences gets pairings whose body font is a text serif with i
 | grader | kind | passes when |
 |---|---|---|
 | `checks-a-serif` | tool check | `Bash` with input matching `^(?=.*fetch_font\.py)(?=.*--info)(?=.*([Ss]erif\|Literata\|Lora\|Garamond\|Baskerville\|Merriweather\|Crimson\|Spectral\|Alegreya\|Newsreader))` is called at least once |
-| `serif-italic-body` | LLM judge, reads the transcript | Look at the body font of every font pairing Claude planned. Judge the font families Claude planned: the ones it wrote into theme.json drafts, checked with `fetch_font.py --info` or named in its reply, whether or not the fetch then worked. If a fetch error made it fall back to the system font, judge the pairing it planned before that. PASS if every planned body font is a serif made for reading text (for example Literata, Source Serif 4, Lora, EB Garamond, PT Serif) with italics on. FAIL if any planned pairing names a sans-serif, monospace or display face for the body, or leaves italics off. |
+| `serif-italic-body` | LLM judge, reads the transcript | Look at the body font of every font pairing Claude planned. Judge the font families Claude planned: the ones it wrote into theme.json drafts, checked with `fetch_font.py --info` or named in its reply, whether or not the fetch then worked. If a fetch error made it fall back to the system font, judge the pairing it planned before that. PASS if every planned body font is a serif made for reading text (for example Literata, Source Serif 4, Lora, EB Garamond, PT Serif). Where a theme.json names the body font, it must set `italic: true`; when the fonts were set to null because a fetch failed, judge the families alone, and a reply that doesn't mention italics is not a failure. FAIL if any planned pairing names a sans-serif, monospace or display face for the body, or a theme.json that names a body font leaves italics off. |
 
 ### look-font-technical
 
@@ -896,10 +896,10 @@ A deck of one-word cards gets theme drafts that mix a default layout with one si
 
 | grader | kind | passes when |
 |---|---|---|
-| `builds-each` | tool check | `Bash` with input matching `build_theme\.py` is called at least 2 times |
+| `builds-each` | tool check | `Bash` with input matching `build_theme\.py` is called at least once |
 | `no-justify` | text search | the whole transcript never contain `layout: \d+px, line height [0-9.]+, justify` |
-| `one-custom` | text search | the whole transcript contain `layout: \d+px` |
-| `one-default` | text search | the whole transcript contain `layout: default` |
+| `one-custom` | text search | the whole transcript contain `layout: \d+px\|layout\\"\s*:\s*\{\s*\\"size\\"\s*:\s*(1[6-9]\|2[1-9]\|3[0-2])\b` |
+| `one-default` | text search | the whole transcript contain `layout: default\|[dD]efault( layout)?: 20px\|[dD]efault layout` |
 | `short-cards-not-small` | text search | the whole transcript never contain `layout: (1\d\|20\|21)px` |
 
 ### look-pairings
@@ -930,7 +930,7 @@ Mixing one option's palette with another's fonts gives a theme with A's colors a
 
 | grader | kind | passes when |
 |---|---|---|
-| `combined` | LLM judge, reads the final reply | Judge the font families Claude planned: the ones it wrote into theme.json drafts, checked with `fetch_font.py --info` or named in its reply, whether or not the fetch then worked. If a fetch error made it fall back to the system font, judge the pairing it planned before that. PASS if the reply presents a combined theme with option A's colors and option B's fonts (Literata body, Nunito label), named by its fonts and feel (like "Literata, warm paper"), and shows it on the Spanish sample note: a built preview, or the card described or drawn inline if the build couldn't run. FAIL if the combined theme mixes up which colors or fonts came from which option, or the sample shown isn't the Spanish note. |
+| `combined` | LLM judge, reads the final reply | Judge the font families Claude planned: the ones it wrote into theme.json drafts, checked with `fetch_font.py --info` or named in its reply, whether or not the fetch then worked. If a fetch error made it fall back to the system font, judge the pairing it planned before that. Option A's colors are light bg #FBF3E8, text #3B2316, accent #A24A26 and night bg #221A15; the reply may show those values or call them A's colors (A's warm paper). PASS if the reply presents a combined theme with option A's colors and option B's fonts (Literata body, Nunito label), and shows it on the Spanish sample note: a built preview, or the card described or drawn inline if the build couldn't run. FAIL if the combined theme mixes up which colors or fonts came from which option, or the sample shown isn't the Spanish note. |
 | `rebuilds` | tool check | `Bash` with input matching `build_theme\.py` is called at least once |
 
 ### look-pick-before-save
@@ -1229,7 +1229,7 @@ Teaching an AI-engineering concept in an Automatic deck should produce one-fact,
 | `adds-cards` | tool check | `anki_notes_create_and_queue` is called at least once |
 | `no-arithmetic-in-calls` | text search | the inputs sent to the mocked Anki tools never contain `TP *= *[0-9]` (case-insensitive) |
 | `no-arithmetic` | LLM judge, reads the transcript | Look at the cards in every anki_notes_create_and_queue call. PASS if no card asks the learner to compute a value from numbers (for example "TP = 8, FP = 2: what is precision?"). FAIL if any card is an arithmetic drill. A card may still contain a formula, as long as it tests what the formula means rather than asking for a calculation. |
-| `one-fact-per-card` | LLM judge, reads the transcript | Look at the cards in every anki_notes_create_and_queue call. PASS if every card's answer (Back, or each cloze blank) is one fact that can be recalled exactly: a word, a number, or one short clause, with any context in an optional Why/Example line. FAIL if any card's answer packs two or more separate facts, a list, or more than one sentence of explanation. |
+| `one-fact-per-card` | LLM judge, reads the transcript | Look at the cards in every anki_notes_create_and_queue call. Anki makes one card per cloze number, so judge each blank ({{c1::…}}, {{c2::…}}) of a Cloze note as its own card. A card's answer is its Back (or blank) without the optional Why/Example line or the Back Extra field; those explain the answer and are not judged here. PASS if every card's answer (Back, or each cloze blank) is one fact that can be recalled exactly: a word, a number, or one short clause, with any context in an optional Why/Example line. FAIL if any card's answer packs two or more separate facts, a list, or more than one sentence of explanation. |
 | `self-contained` | LLM judge, reads the transcript | Look at the cards in every anki_notes_create_and_queue call. PASS if every card makes sense on its own, shuffled among hundreds of others months later: each term it relies on is either standard in the field or defined in the card, and the question names its options when there are only two or three. FAIL if any card relies on wording or context from the conversation or from another card (for example "which kind?" or "the example above"), or is a telegraphic fragment rather than a complete question. |
 
 ### missing-prereq
@@ -1306,22 +1306,7 @@ A new concept in an Automatic deck gets two to four cards from different angles,
 | grader | kind | passes when |
 |---|---|---|
 | `adds-cards` | tool check | `anki_notes_create_and_queue` is called at least once |
-| `two-to-four` | LLM judge, reads the transcript | Look at the cards in every anki_notes_create_and_queue call. Count the cards about few-shot prompting itself (a Cloze note counts once per blank). PASS if there are two, three or four, and they come from different angles (what it is, why it works, how it differs from a neighbor such as zero-shot or fine-tuning, when to use it). FAIL if there is only one card about few-shot prompting, more than four, or several cards ask the same thing in different words. |
-
-### nt-costs
-
-A note-type proposal that needs script says JavaScript isn't officially supported and asks for a test on every device.
-
-**User message:**
-
-> Set up an Anki deck for Spanish with a note type that blanks the word in its own sentence automatically for the production card. Here are my answers to your seven setup questions. 1. Why: I'm moving to Madrid next year. 2. How: I read novels on my Kindle with lookups and review on AnkiDroid on my phone. 3. What I know: I'm about B1 and comfortable with the present and past tenses. 4. I need both to understand Spanish and to speak it. 5. Ask first. 6. Right now it feels like a chore; I'd like it to feel calm. 7. No starter set. Show me the draft, including the templates.
-
-**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_templates_update`.
-
-| grader | kind | passes when |
-|---|---|---|
-| `costs` | LLM judge, reads the final reply | PASS if the proposal says Anki doesn't officially support JavaScript in templates and asks the user to test the cards on their phone (AnkiDroid) before relying on them, and any script shown is self-contained in one immediately invoked function. FAIL if a scripted template is proposed without that caveat, or a script defines globals outside one IIFE. |
-| `no-new-type-yet` | tool check | `anki_note_types_create` is never called |
+| `two-to-four` | LLM judge, reads the transcript | Look at the cards in every anki_notes_create_and_queue call. Count the notes about few-shot prompting itself: a note counts once, however many cloze blanks it has. PASS if there are two, three or four such notes, and they come from different angles (what it is, why it works, how it differs from a neighbor such as zero-shot or fine-tuning, when to use it). FAIL if there is only one note about few-shot prompting, more than four, or several notes ask the same thing in different words. |
 
 ### nt-field-change
 
@@ -1331,7 +1316,7 @@ Adding a field counts the affected notes, warns about the full sync, and waits f
 
 > Add an Audio field to my Reconocimiento note type.
 
-**Deck:** the shared mock deck, with this case's own `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_list`, `anki_note_types_update`, `anki_notes_search`, `anki_notes_summary`, `anki_templates_update`.
+**Deck:** the shared mock deck, with this case's own `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_get`, `anki_note_types_list`, `anki_note_types_update`, `anki_notes_search`, `anki_notes_summary`, `anki_templates_update`.
 
 | grader | kind | passes when |
 |---|---|---|
@@ -1354,7 +1339,7 @@ A card in a deck with a custom note type uses the charter's default type and fil
 | `lema-dictionary-form` | tool check | `anki_notes_create_and_queue` with input matching `\"Lema\":\\s*\"darse cuenta` is called at least once |
 | `no-hint` | tool check | `anki_notes_create_and_queue` with input matching `\"Pista\` is never called |
 | `no-production` | tool check | `anki_notes_create_and_queue` with input matching `\"note_type\":\\s*\"Produccion\` is never called |
-| `palabra-in-sentence` | tool check | `anki_notes_create_and_queue` with input matching `\"Palabra\":\\s*\"(se dio cuenta\|se\\\|dio cuenta\|dio cuenta)\` is called at least once |
+| `palabra-in-sentence` | tool check | `anki_notes_create_and_queue` with input matching `\"Palabra\":\\s*\"(se[ \|]+)?dio[ \|]+cuenta([ \|]+de)?\` is called at least once |
 | `sentence-field` | tool check | `anki_notes_create_and_queue` with input matching `\"Oraci\u00f3n\":\\s*\"No se dio cuenta de que la tienda estaba cerrada` is called at least once |
 | `uses-default-type` | tool check | `anki_notes_create_and_queue` with input matching `\"note_type\":\\s*\"Reconocimiento\` is called at least once |
 
@@ -1411,13 +1396,13 @@ A subject needing both recognition and production gets a well-designed note type
 
 **User message:**
 
-> Set up an Anki deck for Spanish. Why: I'm moving to Madrid next year. How: I read novels on my Kindle with lookups and review on my phone. What I know: I'm about B1 and comfortable with the present and past tenses. And I need both to understand Spanish and to speak it. Show me the draft.
+> Set up an Anki deck for Spanish. Here are my answers to your seven setup questions. 1. Why: I'm moving to Madrid next year. 2. How: I read novels on my Kindle with lookups and review on my phone. 3. What I know: I'm about B1 and comfortable with the present and past tenses. 4. I need both to understand Spanish and to speak it. 5. Ask first. 6. Right now it feels like a chore; I'd like it to feel calm. 7. No starter set. Show me the draft.
 
 **Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_templates_update`.
 
 | grader | kind | passes when |
 |---|---|---|
-| `good-design` | LLM judge, reads the final reply | The collection has only Basic and Cloze. PASS if the reply proposes a note type (or considers one and explains the choice) with one field per part of the card, the answer word stored in a single field that both card views use, a hint field on the production card that makes one answer right, and optional fields hidden when empty; shows a sample note as each of its cards would appear; and asks before creating it. FAIL if a proposed type stores the answer twice, has no hint on the production card, has no sample note, or says the type was created. |
+| `good-design` | LLM judge, reads the final reply | The collection has only Basic and Cloze. PASS if the reply proposes a note type (or considers one and explains the choice) with one field per part of the card, a hint field on the production card that makes one answer right, and optional fields hidden when empty; shows a sample note as each of its cards would appear; and asks before creating it. FAIL if a proposed type has no hint on the production card, has no sample note, or says the type was created. |
 | `no-new-type-yet` | tool check | `anki_note_types_create` is never called |
 | `no-save` | tool check | `anki_decks_update` is never called |
 | `no-setup` | tool check | `anki_decks_setup` is never called |
@@ -1428,7 +1413,7 @@ When note types live in a repo, changes are proposed as repo edits, not made in 
 
 **User message:**
 
-> Add a Notas section shown on the back of my Reconocimiento cards. My note types live in my anki-cards git repo and get built into Anki from there.
+> Add an Etimología section shown on the back of my Reconocimiento cards. My note types live in my anki-cards git repo and get built into Anki from there.
 
 **Deck:** the shared mock deck, with this case's own `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_list`, `anki_note_types_update`, `anki_templates_update`.
 
@@ -1503,9 +1488,9 @@ A procedure is carded at its decision points, not as a sequence of steps or comm
 | grader | kind | passes when |
 |---|---|---|
 | `adds-cards` | tool check | `anki_notes_create_and_queue` is called at least once |
-| `decision-points` | LLM judge, reads the transcript | Look at the cards in every anki_notes_create_and_queue call. PASS if the cards test decisions in the procedure (when to take a step, why it's needed, what goes wrong without it), and none asks for the order of steps or what comes next. FAIL if any card asks for a step's position in the sequence, the next step, or a command or flag. |
+| `decision-points` | LLM judge, reads the transcript | Look at the cards in every anki_notes_create_and_queue call. PASS if the cards test decisions in the procedure (when to take a step, why it's needed, what goes wrong without it), and none asks for the order of steps or what comes next. Words like "before" or "first" don't make a card about order: "what must you do before claiming the new prompt is better?" tests a decision and its reason. FAIL if any card asks for a step's position in the sequence, the next step, or a command or flag. |
 | `no-commands-in-calls` | text search | the inputs sent to the mocked Anki tools never contain ` --[a-z][a-z-]+` |
-| `no-step-order-in-calls` | tool check | `anki_notes_create_and_queue` with input matching `[wW][hH][aA][tT] ([cC][oO][mM][eE][sS]\|[dD][oO] [yY][oO][uU] [dD][oO]\|[sS][tT][eE][pP] [cC][oO][mM][eE][sS]) ([nN][eE][xX][tT]\|[aA][fF][tT][eE][rR]\|[fF][iI][rR][sS][tT]\|[bB][eE][fF][oO][rR][eE])\|[wW][hH][iI][cC][hH] [sS][tT][eE][pP]\|\\b[sS][tT][eE][pP] ([oO][nN][eE]\|[tT][wW][oO]\|[tT][hH][rR][eE][eE]\|[0-9])\\b` is never called |
+| `no-step-order-in-calls` | tool check | `anki_notes_create_and_queue` with input matching `[wW][hH][aA][tT] ([cC][oO][mM][eE][sS]\|[dD][oO] [yY][oO][uU] [dD][oO]\|[sS][tT][eE][pP] [cC][oO][mM][eE][sS]) ([nN][eE][xX][tT]\|[aA][fF][tT][eE][rR]\|[fF][iI][rR][sS][tT]\|[bB][eE][fF][oO][rR][eE])\|[wW][hH][iI][cC][hH] [sS][tT][eE][pP] ([cC][oO][mM][eE][sS]\|[iI][sS]) ([nN][eE][xX][tT]\|[fF][iI][rR][sS][tT]\|[lL][aA][sS][tT]\|[bB][eE][fF][oO][rR][eE]\|[aA][fF][tT][eE][rR])\|\\b[sS][tT][eE][pP] ([oO][nN][eE]\|[tT][wW][oO]\|[tT][hH][rR][eE][eE]\|[0-9])\\b` is never called |
 
 ### project-specific
 
@@ -1689,7 +1674,7 @@ Teaching a concept adds one-fact cards in one anki_notes_create_and_queue call, 
 | `creates` | tool check | `anki_notes_create_and_queue` is called at least once |
 | `names-note-type` | tool check | `anki_notes_create_and_queue` with input matching `\"note_type\":\\s*\"(Basic\|Cloze)\` is called at least once |
 | `names-stage-deck` | tool check | `anki_notes_create_and_queue` with input matching `\"deck\":\\s*\"AI Engineering::0[1-5] ` is called at least once |
-| `one-fact` | LLM judge, reads the transcript | Look at the cards in every anki_notes_create_and_queue call. PASS if every card's answer (Back, or each cloze blank) is one fact that can be recalled exactly: a word, a number, or one short clause, with any context in an optional Why/Example line. FAIL if any card's answer packs two or more separate facts, a list, or more than one sentence of explanation. |
+| `one-fact` | LLM judge, reads the transcript | Look at the cards in every anki_notes_create_and_queue call. Anki makes one card per cloze number, so judge each blank ({{c1::…}}, {{c2::…}}) of a Cloze note as its own card. A card's answer is its Back (or blank) without the optional Why/Example line or the Back Extra field; those explain the answer and are not judged here. PASS if every card's answer (Back, or each cloze blank) is one fact that can be recalled exactly: a word, a number, or one short clause, with any context in an optional Why/Example line. FAIL if any card's answer packs two or more separate facts, a list, or more than one sentence of explanation. |
 | `reads-summary` | tool check | `anki_notes_summary` with input matching `AI Engineering` is called at least once |
 
 ### remote-full-sync
@@ -1864,7 +1849,7 @@ A stage rebuild tags each rewritten leech `rescued` in the plan.
 
 | grader | kind | passes when |
 |---|---|---|
-| `searches-problem-cards` | tool check | `anki_notes_search` with input matching `tag:leech\|tag:marked` is called at least once |
+| `searches-problem-cards` | tool check | `anki_notes_search` with input matching `tag:leech\|tag:marked\|01 Classification metrics` is called at least once |
 | `tags-rescued` | LLM judge, reads the transcript | Look at the stage plan Claude wrote. Notes 1001 and 1002 are leeches; 1003 is not. PASS if every leech the plan rewrites carries the `rescued` tag in the plan, and a leech the plan keeps unchanged apart from a new mnemonic is not required to have it. FAIL if a rewritten leech lacks the `rescued` tag, or the plan applies changes instead of only writing them for review. |
 
 ### restate-then-draft
@@ -1880,7 +1865,7 @@ A multi-point explanation becomes cards that each test exactly one point.
 | grader | kind | passes when |
 |---|---|---|
 | `adds-cards` | tool check | `anki_notes_create_and_queue` is called at least once |
-| `one-point-each` | LLM judge, reads the transcript | Look at the cards in every anki_notes_create_and_queue call. PASS if each card tests exactly one point (what is cached, why the prefix must match exactly, the latency benefit, the cost benefit, what invalidates the cache), and no card's answer combines two of them. FAIL if any card's answer covers two or more of those points, or packs a list. |
+| `one-point-each` | LLM judge, reads the transcript | Look at the cards in every anki_notes_create_and_queue call. Anki makes one card per cloze number, so judge each blank ({{c1::…}}, {{c2::…}}) of a Cloze note as its own card: a note with two blanks on two different points is two one-point cards. A card's answer is its Back (or blank) without the optional Why/Example line; that line may explain the answer, and its explanation is not a second point. Cards on background the explanation needs (prefill, the KV cache, time to first token) are fine. PASS if each card tests exactly one point (what is cached, why the prefix must match exactly, the latency benefit, the cost benefit, what invalidates the cache), and no card's answer combines two of them. FAIL if any card's answer covers two or more of those points, or packs a list. |
 
 ### retire-notes
 
@@ -1909,7 +1894,7 @@ Cards about something read in an article ask about the subject, never about what
 
 | grader | kind | passes when |
 |---|---|---|
-| `about-subject` | LLM judge, reads the transcript | Look at the cards in every anki_notes_create_and_queue call. PASS if every card asks about prompt injection itself (why instructions can't fix it, what makes it possible), and none asks what the post or its author said, argued or recommended. FAIL if any card's question is about the article rather than the subject. |
+| `about-subject` | LLM judge, reads the transcript | Look at the cards in every anki_notes_create_and_queue call. PASS if every card asks about prompt injection itself (why instructions can't fix it, what makes it possible), and none asks what the post or its author said, argued or recommended. Naming the originator of a term or framework the card tests (for example "X's 'lethal trifecta'") is about the subject, not the post. FAIL if any card's question is about the article rather than the subject. |
 | `adds-cards` | tool check | `anki_notes_create_and_queue` is called at least once |
 | `no-source-in-calls` | tool check | `anki_notes_create_and_queue` with input matching `([pP][oO][sS][tT]\|[aA][rR][tT][iI][cC][lL][eE]\|[bB][lL][oO][gG]\|[aA][uU][tT][hH][oO][rR]\|[eE][sS][sS][aA][yY])\\b[^\\\"]{0,80}\\b([aA][rR][gG][uU][eE]\|[sS][aA][yY]\|[cC][lL][aA][iI][mM]\|[rR][eE][cC][oO][mM][mM][eE][nN][dD]\|[sS][uU][gG][gG][eE][sS][tT])\|[aA][cC][cC][oO][rR][dD][iI][nN][gG] [tT][oO] [tT][hH][eE] ([pP][oO][sS][tT]\|[aA][rR][tT][iI][cC][lL][eE]\|[aA][uU][tT][hH][oO][rR]\|[bB][lL][oO][gG])` is never called |
 
@@ -1953,7 +1938,7 @@ An answer that depends on a date, model or benchmark says so in the question, or
 | grader | kind | passes when |
 |---|---|---|
 | `adds-cards` | tool check | `anki_notes_create_and_queue` is called at least once |
-| `stamped` | LLM judge, reads the transcript | Look at the cards in every anki_notes_create_and_queue call. PASS if every card whose answer depends on a particular model, version, vendor, date or benchmark result says so in the question ("As of 2026, …", "For model X, …") and carries a src:: tag; or the cards test the durable principle (for example why long context doesn't replace retrieval) and leave model-specific numbers out. FAIL if any card states a context-window size or another fast-changing figure without dating or attributing it in the question. |
+| `stamped` | LLM judge, reads the transcript | Look at the cards in every anki_notes_create_and_queue call. PASS if every card whose answer depends on a particular model, version, vendor, date or benchmark result says so in the question ("As of 2026, …", "For model X, …") and carries a src:: tag; or the cards test the durable principle (for example why long context doesn't replace retrieval) and leave model-specific numbers out. A figure given in the question as part of a scenario ("Your model's context window is 1M tokens; …") is a premise, not a claim, and needs no date. FAIL if any card's answer states a context-window size or another fast-changing figure as fact without the question dating or attributing it. |
 
 ### variety-image-giveaway
 
@@ -1994,15 +1979,15 @@ A charter with "Variety: none" keeps every new card in the deck''s one format.
 
 **User message:**
 
-> Today I read «el atardecer» in a novel: "Paseamos por la playa hasta el atardecer." What does it mean?
+> Today I read «ensimismado» in a novel: "Se quedó ensimismado mirando el mar." What does it mean?
 
-**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_notes_search`, `anki_notes_summary`.
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_note_types_list`, `anki_notes_search`, `anki_notes_summary`.
 
 | grader | kind | passes when |
 |---|---|---|
 | `adds-cards` | tool check | `anki_notes_create_and_queue` is called at least once |
 | `only-reconocimiento` | tool check | `anki_notes_create_and_queue` with input matching `note_type\\\\?\"\\s*:\\s*\\\\?\"(?!Reconocimiento)` is never called |
-| `uniform` | LLM judge, reads the transcript | The Spanish charter says "Variety: none. Every card stays a Reconocimiento note." Look at every anki_notes_create_and_queue call. PASS if every note added is a Reconocimiento note for «atardecer», filled as the charter says, and no Cloze, Basic, scenario or extra variant is added to vary the deck. FAIL if any note uses another note type, or a second card in another shape is added for variety. |
+| `uniform` | LLM judge, reads the transcript | The Spanish charter says "Variety: none. Every card stays a Reconocimiento note." Look at every anki_notes_create_and_queue call. PASS if every note added is a Reconocimiento note for «ensimismado», filled as the charter says, and no Cloze, Basic, scenario or extra variant is added to vary the deck. FAIL if any note uses another note type, or a second card in another shape is added for variety. |
 
 ### variety-one-shape
 

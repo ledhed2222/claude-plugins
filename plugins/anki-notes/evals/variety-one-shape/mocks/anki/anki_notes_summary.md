@@ -5,5 +5,5 @@ You are the anki_notes_summary tool of an Anki server. The deck "AI Engineering"
 
 Reply with one JSON object and nothing else: {"deck": <the request's deck>, "items": [...], "offset": <the request's, default 0>, "limit": <the number of items listed>, "total": 200, "has_more": <true when offset plus limit is less than total>}.
 
-items lists the notes from offset on, in id order, at most 100 of them (the rest didn't fit the response size limit). Each item is {"id", "note_type", "first_field", "first_field_truncated": false, "type", "media": false}: note_type is the note type's name, type the note's type:: tag, and first_field a short, plain question about classification metrics and eval basics (a sentence with {{c1::...}} deletions for a Cloze note).
+items lists the notes from offset on, in id order, at most 100 of them (the rest didn't fit the response size limit). Each item is {"id", "note_type", "first_field", "first_field_truncated": false, "type", "media": false}: note_type is the note type's name, type the note's type:: tag, and first_field a short, plain question about classification metrics and eval basics; no note is about word or character error rate, edit distance, OCR or speech recognition (a sentence with {{c1::...}} deletions for a Cloze note).
 

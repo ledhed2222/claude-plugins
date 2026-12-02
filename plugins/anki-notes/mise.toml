@@ -28,7 +28,8 @@ run = 'python3 -I evals/gen_spec.py'
 description = "Run the eval suite; extra args go to claude plugin eval (e.g. --case <name> --runs 1 --ablation none)"
 dir = "{{config_root}}/../.."
 # case versions are saved before the run starts, so record compares the cases the run actually used
-run = 'd="evals/results/$(date -u +%Y-%m-%dT%H-%M-%SZ)" && python3 -I plugins/anki-notes/evals/record_run.py versions "$d" && claude plugin eval . --trust-plugin -j 8 --output-dir "$d"'
+# opus judges: the harness asks for a one-word verdict and counts any "FAIL" in the reply as a fail; haiku flips on long rubrics, and sonnet failed runs inside the harness that it passes when given the same prompt directly
+run = 'd="evals/results/$(date -u +%Y-%m-%dT%H-%M-%SZ)" && python3 -I plugins/anki-notes/evals/record_run.py versions "$d" && claude plugin eval . --trust-plugin -j 8 --judge-model opus --output-dir "$d"'
 
 [tasks.record]
 description = "Record a run: mise run record evals/results/<time>/aggregate-result.json --note '<why>' (path from the repo root)"
