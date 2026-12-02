@@ -6,7 +6,7 @@ Read this once per session, before the first Anki call. Cards reach Anki through
 |---|---|
 | List decks | `anki_decks_list` (page while `has_more`: the next `offset` is this one plus the reply's `limit`, which can be smaller than the one you sent) |
 | Read a charter | `anki_decks_get(name)`: its `description`, and its `id` for saving (`name` is the full deck path, matched without regard to case) |
-| Save a charter | `anki_decks_update(deck_id, description)` |
+| Save a charter | `anki_decks_update(deck_id, description)`: it also turns on Anki's "Interpret as Markdown" for the deck |
 | Set up a new deck | `anki_decks_setup(name, charter, stages, note_types, media)`: see `charters.md` step 8 |
 | Create a deck | `anki_decks_create(name)` |
 | Deck summary | `anki_notes_summary(deck)`: one row per note (`id`, `note_type`, `first_field`, `type`, `media`), for `cards.py check`; the whole deck in one reply unless `has_more` (then the next `offset` is this one plus the reply's `limit`) |
