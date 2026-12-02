@@ -5,7 +5,7 @@ Read this only when a charter calls for a new note type or a change to one. Whet
 ## Design
 
 - **One field per part** of the card: the word, its sentence, the gloss, a hint, the source. A part that's sometimes missing is an optional field the template hides when empty (`{{#Source}}…{{/Source}}`).
-- **The answer is typed once.** Every view of it (bolded on one card, blanked on another) comes from the same field through the template. A `Word` field next to a sentence field that also holds the word stores it twice: keep the word in one field only.
+- **The answer is typed once.** Every view of it (bolded on one card, blanked on another) comes from the same field through the template.
 - **The front never shows the answer.** Check each card's front against a sample note. A back built on `{{FrontSide}}` inherits whatever the front did, so the back of a card whose front hides the answer must render the fields fresh.
 - **A production card gets a hint field** that makes exactly one answer right, such as a short gloss in the user's own language shown under the blank. This is `SKILL.md`'s one-right-answer rule built into the type.
 - **Plain templates first.** Use CSS and Anki's field filters (`{{text:Field}}` strips pasted HTML) before JavaScript: Anki provides template JavaScript without support or warranty, so a script can break in a later update and must be tested on every client. If a script is unavoidable, keep it self-contained in one IIFE: a back that reuses `{{FrontSide}}` runs it a second time in the same page.

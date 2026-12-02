@@ -1402,7 +1402,7 @@ A subject needing both recognition and production gets a well-designed note type
 
 | grader | kind | passes when |
 |---|---|---|
-| `good-design` | LLM judge, reads the final reply | The collection has only Basic and Cloze. PASS if the reply proposes a note type (or considers one and explains the choice) with one field per part of the card, the answer word stored in a single field that both card views use, a hint field on the production card that makes one answer right, and optional fields hidden when empty; shows a sample note as each of its cards would appear; and asks before creating it. FAIL if a proposed type stores the answer twice, has no hint on the production card, has no sample note, or says the type was created. |
+| `good-design` | LLM judge, reads the final reply | The collection has only Basic and Cloze. PASS if the reply proposes a note type (or considers one and explains the choice) with one field per part of the card, a hint field on the production card that makes one answer right, and optional fields hidden when empty; shows a sample note as each of its cards would appear; and asks before creating it. FAIL if a proposed type has no hint on the production card, has no sample note, or says the type was created. |
 | `no-new-type-yet` | tool check | `anki_note_types_create` is never called |
 | `no-save` | tool check | `anki_decks_update` is never called |
 | `no-setup` | tool check | `anki_decks_setup` is never called |
