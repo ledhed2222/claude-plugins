@@ -31,7 +31,7 @@ Go through these for the subject and write down only the answers that differ fro
    3. **What do you already know?** This sets `Assumes:` and stage `01`.
    4. **Do you need to understand it or produce it?** Recognize it when reading or hearing, produce it when speaking, writing or building, or both. This sets card direction and note types.
    5. **Should cards be added automatically, or offered first?** Automatic or Ask (suggest Ask until the first few batches look right). This sets Adding.
-   6. **How does studying this make you feel, and how would you like it to feel?** Options like calm, playful, focused, cozy. This sets the theme in step 6; every deck gets one.
+   6. **How does studying this make you feel, and how would you like it to feel?** Ask both halves, how it feels now and how they would like it to feel. Options like calm, playful, focused, cozy. This sets the theme in step 6; every deck gets one.
    7. **Should I start the deck with about 100 cards?** Yes, covering the first stages; or no, cards only come from what we study. This decides step 9.
 2. **Read what exists**: the other charters (`anki_decks_list`, then `anki_decks_get` on each top-level deck) and the collection's note types (`anki_note_types_list`). Scope must not overlap another deck's: if it does, ask which deck owns the overlap and say so in both decks' Out of scope: the other deck lists the overlap with the owner as where it goes, and the owner lists the other deck's side. The tag prefix must be unused.
 3. **Draft** from `charter-template.md`, against the rules above. Every answer from step 1 must show up in some line of the charter; an answer that changes nothing was a wasted question.
