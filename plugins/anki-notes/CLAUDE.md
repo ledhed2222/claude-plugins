@@ -37,7 +37,7 @@ The skill supports one MCP server, anki-notes-mcp-server (https://github.com/led
 - **`test_fixtures.py` enforces the rest**: every fixture is listed, every listed tool exists, every `anki_*` tool named in `SKILL.md` or a guide exists, and every tool a script calls exists.
 - **Server-side over client-side.** When a workflow step is mechanical (no judgment about the cards), prefer a server tool over a script that prints calls for Claude to relay. Lint and close-match checks stay in the plugin: they enforce the skill's own rules and never need Anki.
 
-When the server's tools change, save its `tools/list` again (start it from its repo with `ANKI_ALLOW_SCHEMA_CHANGES=true` and `ANKI_ALLOW_FULL_SYNC=true`, so the schema tools are listed), record any reply whose shape changed into `testdata/`, and run the tests.
+When the server's tools change, save its `tools/list` again (start it from its repo; it lists every tool, schema tools included), record any reply whose shape changed into `testdata/`, and run the tests.
 
 ## Async
 
