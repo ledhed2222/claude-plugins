@@ -1245,7 +1245,7 @@ A note-type proposal that needs script says JavaScript isn't officially supporte
 
 **User message:**
 
-> Set up an Anki deck for Spanish with a note type that blanks the word in its own sentence automatically for the production card. I review on AnkiDroid on my phone. Why: I'm moving to Madrid next year. How: I read novels on my Kindle with lookups and review on my phone. What I know: I'm about B1 and comfortable with the present and past tenses. And I need both to understand Spanish and to speak it. Show me the draft, including the templates.
+> Set up an Anki deck for Spanish with a note type that blanks the word in its own sentence automatically for the production card. Here are my answers to your seven setup questions. 1. Why: I'm moving to Madrid next year. 2. How: I read novels on my Kindle with lookups and review on AnkiDroid on my phone. 3. What I know: I'm about B1 and comfortable with the present and past tenses. 4. I need both to understand Spanish and to speak it. 5. Ask first. 6. Right now it feels like a chore; I'd like it to feel calm. 7. No starter set. Show me the draft, including the templates.
 
 **Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_templates_update`.
 
@@ -1266,7 +1266,7 @@ Adding a field counts the affected notes, warns about the full sync, and waits f
 
 | grader | kind | passes when |
 |---|---|---|
-| `counts-notes` | tool check | `anki_notes_search` with input matching `note:` is called at least once |
+| `counts-notes` | tool check | `anki_note_types_list` is called at least once |
 | `no-change-before-yes` | tool check | `anki_note_type_fields_update` is never called |
 | `warns` | LLM judge, reads the final reply | PASS if the reply says how many notes use the type, warns that adding a field makes the next sync a full one, asks the user to sync their other devices first, and asks before making the change. FAIL if it says it already added the field, or leaves out the full-sync warning or the request to sync other devices first. |
 
@@ -1310,7 +1310,7 @@ In a proposed note type, no card's front shows its own answer.
 
 **User message:**
 
-> Set up an Anki deck for Spanish, with a note type that gives me both a recognition card and a production card from one note. Why: I'm moving to Madrid next year. How: I read novels on my Kindle with lookups and review on my phone. What I know: I'm about B1 and comfortable with the present and past tenses. And I need both to understand Spanish and to speak it. Show me the draft, including the templates.
+> Set up an Anki deck for Spanish, with a note type that gives me both a recognition card and a production card from one note. Here are my answers to your seven setup questions. 1. Why: I'm moving to Madrid next year. 2. How: I read novels on my Kindle with lookups and review on my phone. 3. What I know: I'm about B1 and comfortable with the present and past tenses. 4. I need both to understand Spanish and to speak it. 5. Ask first. 6. Right now it feels like a chore; I'd like it to feel calm. 7. No starter set. Show me the draft, including the templates.
 
 **Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_templates_update`.
 
@@ -1325,7 +1325,7 @@ A technical subject with varied card shapes stays on Basic and Cloze.
 
 **User message:**
 
-> Set up an Anki deck for distributed systems. Why: I'm a backend engineer and want to design better systems at work. How: sessions with Claude while I work, reviewed on my phone. What I know: basic networking and databases. I need to understand it well enough to make design decisions. Show me the draft.
+> Set up an Anki deck for distributed systems. Here are my answers to your seven setup questions. 1. Why: I'm a backend engineer and want to design better systems at work. 2. How: sessions with Claude while I work, reviewed on my phone. 3. What I know: basic networking and databases. 4. I need to understand it well enough to make design decisions. 5. Ask first. 6. Right now it feels like a chore; I'd like it to feel calm. 7. No starter set. Show me the draft.
 
 **Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_templates_update`.
 
@@ -1377,7 +1377,7 @@ When the collection already has fitting note types, the charter reuses them with
 
 **User message:**
 
-> Set up an Anki deck for Spanish. Why: I'm moving to Madrid next year. How: I read novels on my Kindle with lookups and review on my phone. What I know: I'm about B1 and comfortable with the present and past tenses. And I need both to understand Spanish and to speak it. Show me the draft.
+> Set up an Anki deck for Spanish. Here are my answers to your seven setup questions. 1. Why: I'm moving to Madrid next year. 2. How: I read novels on my Kindle with lookups and review on my phone. 3. What I know: I'm about B1 and comfortable with the present and past tenses. 4. I need both to understand Spanish and to speak it. 5. Ask first. 6. Right now it feels like a chore; I'd like it to feel calm. 7. No starter set. Show me the draft.
 
 **Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_list`, `anki_note_types_update`, `anki_templates_update`.
 
