@@ -5,10 +5,10 @@ Read this only when a charter calls for a new note type or a change to one. Whet
 ## Design
 
 - **One field per part** of the card: the word, its sentence, the gloss, a hint, the source. A part that's sometimes missing is an optional field the template hides when empty (`{{#Source}}…{{/Source}}`).
-- **The answer is typed once.** Every view of it (bolded on one card, blanked on another) comes from the same field through the template.
+- **The answer is typed once.** Every view of it (bolded on one card, blanked on another) comes from the same field through the template. A `Word` field next to a sentence field that also holds the word stores it twice: keep the word in one field only.
 - **The front never shows the answer.** Check each card's front against a sample note. A back built on `{{FrontSide}}` inherits whatever the front did, so the back of a card whose front hides the answer must render the fields fresh.
 - **A production card gets a hint field** that makes exactly one answer right, such as a short gloss in the user's own language shown under the blank. This is `SKILL.md`'s one-right-answer rule built into the type.
-- **Plain templates first.** Use CSS and Anki's field filters (`{{text:Field}}` strips pasted HTML) before JavaScript. If a script is unavoidable, keep it self-contained in one IIFE: a back that reuses `{{FrontSide}}` runs it a second time in the same page.
+- **Plain templates first.** Use CSS and Anki's field filters (`{{text:Field}}` strips pasted HTML) before JavaScript, and tell the user why: Anki doesn't officially support JavaScript in templates, and it is unreliable on AnkiDroid. If a script is unavoidable, keep it self-contained in one IIFE: a back that reuses `{{FrontSide}}` runs it a second time in the same page.
 - **The last field is `Feedback`, in no template.** It's where the user, while reviewing, types why a note is badly made; it never shows on a card, only in the note editor. `build_theme.py` adds it to a theme's types; add it to any other type you create. `render_note.py` errors if a template shows it, or if a new type's design or create arguments lack it.
 - **Name fields for good.** Templates refer to fields by exact name, accents included.
 - Close void tags in templates: `<br />`, `<hr />`.
