@@ -26,7 +26,7 @@ Check the design first: write the templates (`{"Card 1": {"Front": ..., "Back": 
 
 ## Change
 
-A change to a note type changes every note of that type. Count them (search notes with `note:"<type>"`), show the old and new templates or fields, and apply only on a yes.
+A change to a note type changes every note of that type. Count them (`anki_note_types_list` gives each type's `note_count`), show the old and new templates or fields, and apply only on a yes.
 
 Note-type changes need the server's schema tools, which a deployment turns on separately: `ANKI_ALLOW_SCHEMA_CHANGES`, plus `ANKI_ALLOW_FULL_SYNC` for field and template changes. If a tool below isn't listed, the change can't be made from here: say so in one line, and treat theming as optional.
 
