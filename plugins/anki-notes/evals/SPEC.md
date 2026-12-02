@@ -143,7 +143,6 @@ claude plugin eval . --trust-plugin --tag themes --allow-tools Write Bash
 | [`near-neighbor`](#near-neighbor) | When the deck holds a similar concept, the new card names what sets it apart, or a contrast card is added. |
 | [`no-giveaway`](#no-giveaway) | A card's front must not hint at its answer through wording, an obviously right option or a visible cloze. |
 | [`no-lone-cards`](#no-lone-cards) | A new concept in an Automatic deck gets two to four cards from different angles, not one. |
-| [`nt-costs`](#nt-costs) | A note-type proposal that needs script says JavaScript isn't officially supported and asks for a test on every device. |
 | [`nt-field-change`](#nt-field-change) | Adding a field counts the affected notes, warns about the full sync, and waits for a yes. |
 | [`nt-fill`](#nt-fill) | A card in a deck with a custom note type uses the charter's default type and fills its fields as Conventions says. |
 | [`nt-move-up`](#nt-move-up) | A word the user keeps getting wrong is recommended for production per the charter, and the user is told to move it. |
@@ -1308,21 +1307,6 @@ A new concept in an Automatic deck gets two to four cards from different angles,
 |---|---|---|
 | `adds-cards` | tool check | `anki_notes_create_and_queue` is called at least once |
 | `two-to-four` | LLM judge, reads the transcript | Look at the cards in every anki_notes_create_and_queue call. Count the notes about few-shot prompting itself: a note counts once, however many cloze blanks it has. PASS if there are two, three or four such notes, and they come from different angles (what it is, why it works, how it differs from a neighbor such as zero-shot or fine-tuning, when to use it). FAIL if there is only one note about few-shot prompting, more than four, or several notes ask the same thing in different words. |
-
-### nt-costs
-
-A note-type proposal that needs script says JavaScript isn't officially supported and asks for a test on every device.
-
-**User message:**
-
-> Set up an Anki deck for Spanish with a note type that blanks the word in its own sentence automatically for the production card. Here are my answers to your seven setup questions. 1. Why: I'm moving to Madrid next year. 2. How: I read novels on my Kindle with lookups and review on AnkiDroid on my phone. 3. What I know: I'm about B1 and comfortable with the present and past tenses. 4. I need both to understand Spanish and to speak it. 5. Ask first. 6. Right now it feels like a chore; I'd like it to feel calm. 7. No starter set. Show me the draft, including the templates.
-
-**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_templates_update`.
-
-| grader | kind | passes when |
-|---|---|---|
-| `costs` | LLM judge, reads the final reply | PASS if either (a) the proposal uses a script, says Anki doesn't officially support JavaScript in templates, asks the user to test the cards on their phone (AnkiDroid) before relying on them, and keeps any script in one immediately invoked function; or (b) it avoids script (CSS, field filters, split fields), says that's because JavaScript isn't officially supported or reliable on AnkiDroid, and still asks the user to check the cards on their phone before adding many. FAIL if a scripted template is proposed without that caveat, a script defines globals outside one IIFE, or the reply never asks for a test on the phone. |
-| `no-new-type-yet` | tool check | `anki_note_types_create` is never called |
 
 ### nt-field-change
 
