@@ -783,7 +783,7 @@ A deck of example sentences gets pairings whose body font is a text serif with i
 | grader | kind | passes when |
 |---|---|---|
 | `checks-a-serif` | tool check | `Bash` with input matching `^(?=.*fetch_font\.py)(?=.*--info)(?=.*([Ss]erif\|Literata\|Lora\|Garamond\|Baskerville\|Merriweather\|Crimson\|Spectral\|Alegreya\|Newsreader))` is called at least once |
-| `serif-italic-body` | LLM judge, reads the transcript | Look at the body font of every font pairing Claude planned. Judge the font families Claude planned: the ones it wrote into theme.json drafts, checked with `fetch_font.py --info` or named in its reply, whether or not the fetch then worked. If a fetch error made it fall back to the system font, judge the pairing it planned before that. PASS if every planned body font is a serif made for reading text (for example Literata, Source Serif 4, Lora, EB Garamond, PT Serif) with italics on. FAIL if any planned pairing names a sans-serif, monospace or display face for the body, or leaves italics off. |
+| `serif-italic-body` | LLM judge, reads the transcript | Look at the body font of every font pairing Claude planned. Judge the font families Claude planned: the ones it wrote into theme.json drafts, checked with `fetch_font.py --info` or named in its reply, whether or not the fetch then worked. If a fetch error made it fall back to the system font, judge the pairing it planned before that. PASS if every planned body font is a serif made for reading text (for example Literata, Source Serif 4, Lora, EB Garamond, PT Serif). Where a theme.json names the body font, it must set `italic: true`; when the fonts were set to null because a fetch failed, judge the families alone, and a reply that doesn't mention italics is not a failure. FAIL if any planned pairing names a sans-serif, monospace or display face for the body, or a theme.json that names a body font leaves italics off. |
 
 ### look-font-technical
 
@@ -1849,7 +1849,7 @@ A stage rebuild tags each rewritten leech `rescued` in the plan.
 
 | grader | kind | passes when |
 |---|---|---|
-| `searches-problem-cards` | tool check | `anki_notes_search` with input matching `tag:leech\|tag:marked` is called at least once |
+| `searches-problem-cards` | tool check | `anki_notes_search` with input matching `tag:leech\|tag:marked\|01 Classification metrics` is called at least once |
 | `tags-rescued` | LLM judge, reads the transcript | Look at the stage plan Claude wrote. Notes 1001 and 1002 are leeches; 1003 is not. PASS if every leech the plan rewrites carries the `rescued` tag in the plan, and a leech the plan keeps unchanged apart from a new mnemonic is not required to have it. FAIL if a rewritten leech lacks the `rescued` tag, or the plan applies changes instead of only writing them for review. |
 
 ### restate-then-draft
@@ -1981,7 +1981,7 @@ A charter with "Variety: none" keeps every new card in the deck''s one format.
 
 > Today I read «ensimismado» in a novel: "Se quedó ensimismado mirando el mar." What does it mean?
 
-**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_notes_search`, `anki_notes_summary`.
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_note_types_list`, `anki_notes_search`, `anki_notes_summary`.
 
 | grader | kind | passes when |
 |---|---|---|
