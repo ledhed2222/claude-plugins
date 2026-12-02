@@ -139,6 +139,18 @@ class CharterLintReplyTests(unittest.TestCase):
         self.assertIn("makes no note types", r.stdout)
         self.assertIn("Conventions name Spanish · Basic, but the call doesn't make it", r.stdout)
 
+    def test_new_deck_with_the_vocabulary_pair(self):
+        themed = _GOOD.replace("- Tags:", "- Vocabulary in `Spanish · Recognition`, promoted to `Spanish · Production`.\n- Tags:")
+        setup = {"name": "Spanish", "charter": themed, "stages": ["01 Sounds and spelling", "02 Present tense"],
+                 "note_types": remote_models(dict(_THEME, vocabulary=True), "body {}", "(function () {})()")}
+        r = self.lint("charter.md", "--new-deck", "setup.json", files={"charter.md": themed, "setup.json": setup})
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        # a theme built without "vocabulary" lacks the pair the Conventions name
+        r = self.lint("charter.md", "--new-deck", "setup.json",
+                      files={"charter.md": themed, "setup.json": dict(setup, note_types=remote_models(_THEME, "body {}"))})
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("Conventions name Spanish · Recognition, but the call doesn't make it", r.stdout)
+
     def test_error_reply_is_refused(self):
         r = self.lint("charter.md", "--others", "other.json", files={"charter.md": _GOOD, "other.json": raw("unreachable")})
         self.assertIn("a saved reply is an error", r.stderr)

@@ -64,6 +64,12 @@ class LintTests(unittest.TestCase):
         self.assertTrue(any("Feedback" in m for m in _msgs(card)))
         self.assertEqual(lint(dict(card, model="AI Engineering · Basic")), [])
 
+    def test_source_not_on_stock_types(self):
+        card = _basic("Which eval step costs more: inference or scoring?", "<b>Inference.</b>")
+        card["fields"]["Source"] = "Designing ML Systems, ch. 5"
+        self.assertTrue(any("stock Basic has no Source" in m for m in _msgs(card)))
+        self.assertEqual(lint(dict(card, model="AI Engineering · Basic")), [])
+
     def test_svg_only_through_img(self):
         def errs(back):
             return [(s, m) for s, m in lint(_basic("Which tier is bottled?", back), skip=("unsafe-html",)) if "unsafe-html" in m]
@@ -106,3 +112,29 @@ class EvalCaseTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def _vocab(word, sentence, model="Spanish · Recognition", **extra):
+    fields = {"Lemma": "frenar", "Word": word, "Sentence": sentence, "Definition": "braked", **extra}
+    return {"model": model, "fields": fields, "tags": _TAGS}
+
+
+class VocabLintTests(unittest.TestCase):
+    def test_clean_vocab_note(self):
+        self.assertEqual(lint(_vocab("frenó", "El taxista frenó de golpe.")), [])
+        self.assertEqual(lint(_vocab("freno", "Frenó.")), [])
+        self.assertEqual(lint(_vocab("se|dio cuenta", "Se dio cuenta tarde.")), [])
+        self.assertEqual(lint(_vocab("знаю", "Я не зна́ю.")), [])
+
+    def test_word_not_in_sentence_is_an_error_that_skip_cannot_turn_off(self):
+        card = _vocab("dar", "El ciudadano quiso pasear.")
+        self.assertEqual(lint(card, skip=("word-not-in-sentence",)),
+                         [("error", "word-not-in-sentence: dar not found in the Sentence")])
+
+    def test_production_needs_a_hint(self):
+        card = _vocab("frenó", "Frenó.", model="Spanish · Production")
+        self.assertEqual(_msgs(card), ["empty: empty Hint"])
+        self.assertEqual(lint(dict(card, fields=dict(card["fields"], Hint="braked"))), [])
+
+    def test_lemma_must_be_filled(self):
+        self.assertEqual(_msgs(_vocab("frenó", "Frenó.", Lemma="")), ["empty: empty Lemma"])

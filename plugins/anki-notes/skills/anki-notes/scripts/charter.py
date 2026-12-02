@@ -13,8 +13,8 @@ anki_decks_get reply for the one in Anki. Optional saved replies add checks:
 match the stages; --others (the other top-level decks' description replies)
 checks the tag prefix isn't already taken. --new-deck takes the anki_decks_setup
 arguments about to be sent and checks, before a new deck is saved, that the call
-makes note types, each with a Feedback field that no template shows, and that
-Conventions name the deck's theme note types ("<name> · Basic" or "<name> · Cloze")
+makes note types, each with Source and Feedback fields (no template shows Feedback), and that
+Conventions name the deck's theme note types ("<name> · Basic", "· Cloze", "· Recognition" or "· Production")
 among them. Exit 1 on any error.
 
 edit replaces one section's body, writes the full new text to out.md and
@@ -93,13 +93,16 @@ def lint(text, other_prefixes=(), subdecks=None, themed_deck=None):
             out.append(("warn", f"subdeck {s} is not a stage"))
 
     conventions = secs.get("Conventions", "")
-    if themed_deck and not any(f"{themed_deck} · {kind}" in conventions for kind in ("Basic", "Cloze")):
+    if themed_deck and not any(f"{themed_deck} · {kind}" in conventions for kind in _THEME_KINDS):
         out.append(("error", f"Conventions name no theme note type (`{themed_deck} · Basic` or `{themed_deck} · Cloze`)"))
     return out
 
 
+_THEME_KINDS = ("Basic", "Cloze", "Recognition", "Production")  # build_theme.py's note types
+
+
 def note_type_findings(note_types):
-    """A new deck's note types: at least one, each with a Feedback field no template shows."""
+    """A new deck's note types: at least one, each with Source and Feedback fields, no template showing Feedback."""
     from render_note import create_findings
     if not note_types:
         return [("error", "the call makes no note types: send the theme build's models.json entries")]
@@ -178,7 +181,7 @@ async def main():
         types = setup.get("note_types") or []
         findings += note_type_findings(types)
         made = {t.get("name") for t in types}
-        for kind in ("Basic", "Cloze"):
+        for kind in _THEME_KINDS:
             theme = f"{setup['name']} · {kind}"
             if theme in _sections(text).get("Conventions", "") and theme not in made:
                 findings.append(("error", f"Conventions name {theme}, but the call doesn't make it"))

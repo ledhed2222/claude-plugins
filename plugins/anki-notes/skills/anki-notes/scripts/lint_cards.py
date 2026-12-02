@@ -19,6 +19,7 @@ import asyncio
 import json
 import re
 import sys
+import unicodedata
 
 _YESNO = re.compile(r"^\s*(is|are|was|were|does|do|did|can|could|should|will|would|has|have|had)\b", re.I)
 _LIST_ASK = re.compile(r"\b(name|list|give|state)\s+(all|the\s+(two|three|four|five|six|\d+))\b|\ban example of\b|\bgive an? example\b", re.I)
@@ -60,6 +61,22 @@ def unsafe_html(html):
     return out
 
 
+def _fold(s):
+    return "".join(c for c in unicodedata.normalize("NFD", s) if not unicodedata.combining(c)).casefold()
+
+
+def word_missing(word, sentence):
+    """The parts of a vocabulary note's Word (split on |) that vocab.js can't find in its Sentence, even
+    ignoring accents and case. A part it can't find leaves the production front unblanked: the answer shows."""
+    hay = _fold(text(sentence))
+    out = []
+    for part in [p.strip() for p in text(word).split("|") if p.strip()]:
+        pat = r"\s+".join(re.escape(w) for w in _fold(part).split())
+        if not re.search(rf"(?<![^\W\d_])(?:{pat})(?![^\W\d_])", hay):
+            out.append(part)
+    return out
+
+
 def lint(card, prefix=None, skip=()):
     out = []
     f = card.get("fields", {})
@@ -82,6 +99,14 @@ def lint(card, prefix=None, skip=()):
                 add("warn", "long-answer", f"cloze answer is long ({len(text(ans).split())} words): split the note")
         if re.search(r"\{\{c\d+::\s*\}\}", body):
             add("error", "cloze", "empty cloze deletion")
+    elif model.endswith((" · Recognition", " · Production")):  # a deck theme's vocabulary pair
+        need = ["Lemma", "Word", "Sentence", "Definition"] + (["Hint"] if model.endswith(" · Production") else [])
+        empty = [n for n in need if not text(f.get(n, ""))]
+        if empty:
+            add("error", "empty", f"empty {', '.join(empty)}")
+        elif missing := word_missing(f["Word"], f["Sentence"]):
+            # not skippable: the production card would show its answer
+            out.append(("error", f"word-not-in-sentence: {', '.join(missing)} not found in the Sentence"))
     else:
         front, back = f.get("Front", ""), f.get("Back", "")
         if not text(front) or not text(back):
@@ -102,8 +127,9 @@ def lint(card, prefix=None, skip=()):
             if re.search(r"<(br|hr)\s*>", val):
                 add("warn", "void-tag", f"{name}: close void tags (<br />)")
 
-    if model in ("Basic", "Cloze") and "Feedback" in f:
-        add("error", "fields", f"stock {model} has no Feedback field; only the note types the skill creates do")
+    for name in ("Source", "Feedback"):
+        if model in ("Basic", "Cloze") and name in f:
+            add("error", "fields", f"stock {model} has no {name} field; only the note types the skill creates do")
 
     for name, val in f.items():
         # not skippable: a charter's Lint skip must never let script into a card

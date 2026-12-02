@@ -1,0 +1,7 @@
+{
+  "private": true,
+  "description": "Development only: jsdom for the vocab.js tests. Nothing here ships to users' Anki.",
+  "devDependencies": {
+    "jsdom": "26.1.0"
+  }
+}

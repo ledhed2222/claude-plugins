@@ -15,9 +15,13 @@ run = [
   'cd skills/anki-notes/scripts && python3 -m unittest',
 ]
 
+[tasks.test-js]
+description = "Run vocab.js's tests in jsdom (development only: Anki runs the script, not node)"
+run = 'npm ci --silent && node --test skills/anki-notes/scripts/test_vocab.mjs'
+
 [tasks.ci]
 description = "This plugin's CI checks"
-depends = ["check", "test"]
+depends = ["check", "test", "test-js"]
 
 [tasks.spec]
 description = "Regenerate SPEC.md"

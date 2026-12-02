@@ -15,13 +15,13 @@ back template uses and the front doesn't, or the cloze being tested. Errors:
 a front shows its answer (skipped when the front names its choices, "A or B?"),
 or a back reuses {{FrontSide}} although its scripted front has to hide the
 answer inside another field. Also an error: a template shows the Feedback field, or
-a new design (spec.json) has no Feedback field; for an existing type (--templates)
-a missing one is only a warning. Template JavaScript is not run: a front with
+a new design (spec.json) lacks a Source or Feedback field; for an existing type
+(--templates) a missing one is only a warning. Template JavaScript is not run: a front with
 <script> is warned about instead of checked, so preview it in Anki.
 Prints every card's front and back as text, for showing the user.
 
 --create checks anki_note_types_create arguments (one object, or a list of them)
-before they are sent: each type's fields include Feedback and no template shows it.
+before they are sent: each type's fields include Source and Feedback, and no template shows Feedback.
 """
 import asyncio
 import json
@@ -30,6 +30,7 @@ import re
 import sys
 
 FEEDBACK = "Feedback"  # the reviewer's hidden note on every note type the skill creates (build_theme.py)
+SOURCE = "Source"  # where a note's material comes from; also on every note type the skill creates
 _TAG = re.compile(r"\{\{([#^/]?)\s*([^}]*?)\s*\}\}")
 
 
@@ -97,12 +98,14 @@ def _cards(templates, note):
 
 
 def create_findings(note_types):
-    """anki_note_types_create arguments: each type has a Feedback field and no template shows it."""
+    """anki_note_types_create arguments: each type has Source and Feedback fields and no template shows Feedback."""
     out = []
     for t in note_types:
         name = t.get("name", "?")
         if FEEDBACK not in t.get("fields", []):
             out.append(("error", f"{name}: no {FEEDBACK} field; every note type the skill creates ends with one"))
+        if SOURCE not in t.get("fields", []):
+            out.append(("error", f"{name}: no {SOURCE} field; every note type the skill creates has one"))
         shown = [tpl.get("name", "?") for tpl in t.get("templates", [])
                  if FEEDBACK in _refs(tpl.get("question_format", "")) | _refs(tpl.get("answer_format", ""))]
         if shown:
@@ -118,6 +121,8 @@ def check(templates, note, new=False):
     if FEEDBACK not in note:
         findings.append(("error" if new else "warn",
                          f"no {FEEDBACK} field: every note type the skill creates ends with one, in no template"))
+    if SOURCE not in note:
+        findings.append(("error" if new else "warn", f"no {SOURCE} field: every note type the skill creates has one"))
     for label, n, ft, bt in _cards(templates, note):
         front = _render(ft, note, n, "front")
         back = _render(bt, note, n, "back", front_side=front)

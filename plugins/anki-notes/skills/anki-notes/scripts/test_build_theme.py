@@ -1,3 +1,5 @@
+import json
+import os
 import re
 import unittest
 
@@ -87,8 +89,8 @@ class ThemeTests(unittest.TestCase):
 
     def test_models_keep_stock_fields(self):
         basic, cloze = models(GOOD, "")
-        self.assertEqual(basic["in_order_fields"], ["Front", "Back", "Feedback"])
-        self.assertEqual(cloze["in_order_fields"], ["Text", "Extra", "Feedback"])
+        self.assertEqual(basic["in_order_fields"], ["Front", "Back", "Source", "Feedback"])
+        self.assertEqual(cloze["in_order_fields"], ["Text", "Extra", "Source", "Feedback"])
         self.assertTrue(cloze["is_cloze"])
         self.assertEqual(basic["model_name"], "Spanish · Basic")
 
@@ -97,6 +99,13 @@ class ThemeTests(unittest.TestCase):
             self.assertEqual(m["in_order_fields"][-1], "Feedback")
             for t in m["card_templates"]:
                 self.assertNotIn("Feedback", t["Front"] + t["Back"])
+
+    def test_every_type_has_source_shown_only_on_the_back_when_filled(self):
+        for m in models(dict(GOOD, vocabulary=True), "", "x"):
+            self.assertIn("Source", m["in_order_fields"], m["model_name"])
+            for t in m["card_templates"]:
+                self.assertNotIn("{{Source}}", t["Front"])
+                self.assertIn("{{#Source}}<div class=\"source\">{{Source}}</div>{{/Source}}", t["Back"])
 
     def test_no_front_shows_the_answer(self):
         for m in models(GOOD, ""):
@@ -181,3 +190,85 @@ class ThemeModelsTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class VocabularyTests(unittest.TestCase):
+    """The recognition/production pair: each test guards a failure that would be silent on the card."""
+
+    VOCAB = dict(GOOD, vocabulary=True)
+    SCRIPT = "(function () {})()\n"
+
+    def pair(self):
+        rec, prod = models(self.VOCAB, "", self.SCRIPT)[2:]
+        return rec, prod
+
+    def test_only_built_when_asked(self):
+        self.assertEqual(len(models(GOOD, "")), 2)
+        self.assertEqual([m["model_name"] for m in self.pair()], ["Spanish · Recognition", "Spanish · Production"])
+
+    def test_production_first_card_is_recognitions_card(self):
+        """Promotion is a note type change: cards map by template name, then position, so the
+        recognition card keeps its scheduling only if Production's first card is the same template."""
+        rec, prod = self.pair()
+        self.assertEqual([t["Name"] for t in prod["card_templates"]], ["Recognition", "Production"])
+        self.assertEqual(prod["card_templates"][0], rec["card_templates"][0])
+        self.assertEqual(prod["in_order_fields"], rec["in_order_fields"][:-1] + ["Hint", "Feedback"])
+
+    def test_lemma_is_the_first_field(self):
+        """Anki's duplicate check and sort field run on the first field."""
+        for m in self.pair():
+            self.assertEqual(m["in_order_fields"][0], "Lemma")
+
+    def test_production_back_never_uses_frontside(self):
+        back = self.pair()[1]["card_templates"][1]["Back"]
+        self.assertNotIn("{{FrontSide}}", back)
+        self.assertNotIn("data-mode", back)
+        self.assertIn(self.SCRIPT, back)
+
+    def test_only_the_production_front_blanks(self):
+        rec, prod = self.pair()
+        sides = [(t["Name"], side, t[side]) for t in prod["card_templates"] for side in ("Front", "Back")]
+        blanking = [(n, s) for n, s, html in sides if 'data-mode="production"' in html]
+        self.assertEqual(blanking, [("Production", "Front")])
+
+    def test_every_front_carries_the_script_and_reads_the_word_as_text(self):
+        for m in self.pair():
+            for t in m["card_templates"]:
+                self.assertIn(self.SCRIPT, t["Front"])
+                self.assertIn("{{text:Word}}", t["Front"])
+                self.assertNotIn("{{Definition}}", t["Front"])
+
+    def test_cards_map_one_to_one_onto_the_spanish_types(self):
+        """Moving the old ES Reconocimiento and ES Producción notes onto the pair keeps every card:
+        Change Note Type maps cards by position, so each old type needs as many templates, in the same roles."""
+        fixtures = os.path.join(os.path.dirname(__file__), "..", "..", "..", "evals", "mocks", "anki", "fixtures", "note_types")
+        old = []
+        for i in (1700000000103, 1700000000104):
+            with open(os.path.join(fixtures, f"{i}.json")) as f:
+                old.append(json.load(f))
+        for before, after in zip(old, self.pair()):
+            self.assertEqual(len(before["templates"]), len(after["card_templates"]), after["model_name"])
+            # every old field has a home on the new type, so the field map drops nothing
+            self.assertEqual(len(before["fields"]), len([f for f in after["in_order_fields"] if f != "Feedback"]))
+
+    def test_create_calls_match_the_schema(self):
+        calls = [{"tool": "anki_note_types_create", "args": dict(m, confirmation_token="token")}
+                 for m in remote_models(self.VOCAB, "", self.SCRIPT)]
+        self.assertEqual([p for c in calls for p in check_call(c)], [])
+
+
+class VocabScriptTests(unittest.TestCase):
+    """Static checks on vocab.js for what jsdom can't catch: AnkiMobile's WKWebView and re-runs."""
+
+    def setUp(self):
+        with open(os.path.join(os.path.dirname(__file__), "vocab.js")) as f:
+            src = f.read()
+        self.code = "\n".join(l for l in src.splitlines() if not l.lstrip().startswith("//")).strip()
+
+    def test_wrapped_in_an_iife(self):
+        self.assertTrue(self.code.startswith(";(function () {") and self.code.endswith("})()"))
+
+    def test_no_lookbehind_no_word_boundary_no_innerhtml(self):
+        self.assertNotRegex(self.code, r"\(\?<[=!]")
+        self.assertNotIn("\\b", self.code)
+        self.assertNotIn("innerHTML", self.code)
