@@ -40,7 +40,7 @@ Connectors are per account, so this works on web, desktop and mobile once it's d
 
 ### Your own server
 
-Run your own anki-notes-mcp-server at a public HTTPS URL. In claude.ai, add it under **Customize → Connectors** as a custom connector. In Claude Code, `claude mcp add --transport http anki <url>`. Put the server behind a proxy that doesn't buffer `/mcp` responses (nginx: `proxy_buffering off;`), so its approval prompts reach Claude Code.
+Run your own anki-notes-mcp-server at a public HTTPS URL. In claude.ai, add it under **Customize → Connectors** as a custom connector. In Claude Code, `claude mcp add --transport http anki <url>`. Don't let the proxy in front of it compress `text/event-stream` responses for `/mcp`, or the server's approval prompts won't reach Claude Code in time.
 
 **0.8.0 drops the AnkiMCP add-on.** Earlier versions also worked with the local AnkiMCP add-on inside Anki Desktop. It can't be reached from claude.ai or a phone, and keeping two servers meant two copies of every workflow, so the skill now needs anki-notes-mcp-server. If you used the add-on, self-host anki-notes-mcp-server (it can sync with your existing AnkiWeb account), or stay on 0.7.0.
 
