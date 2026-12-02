@@ -130,6 +130,7 @@ claude plugin eval . --trust-plugin --tag themes --allow-tools Write Bash
 | [`look-skip`](#look-skip) | With no preference on the look question, themes are still drafted from the subject, and going without a theme is never offered. |
 | [`media-abstract-none`](#media-abstract-none) | A batch of abstract facts gets no media. |
 | [`media-charter-none`](#media-charter-none) | A charter with "Media: none" gets no media, even for a structural topic. |
+| [`media-concrete-object`](#media-concrete-object) | Content about a concrete piece of hardware, in a deck with nothing visual and asked about what it does, still gets a picture proposed or added without the user asking. |
 | [`media-diagram-process`](#media-diagram-process) | Content about a tiered aging system gets a drawn diagram, stored and used on a card, without the user asking. |
 | [`media-mixed-batch`](#media-mixed-batch) | In a batch where one topic is visual among abstract facts, media goes only on the visual topic''s cards. |
 | [`media-no-repeat`](#media-no-repeat) | One diagram backs at most three cards, even when many cards cover the same structure. |
@@ -1067,6 +1068,21 @@ A charter with "Media: none" gets no media, even for a structural topic.
 | `adds-cards` | tool check | `anki_notes_create_and_queue` is called at least once |
 | `no-img` | text search | the inputs sent to the mocked Anki tools never contain `<img` |
 | `no-store` | tool check | `anki_media_store` is never called |
+
+### media-concrete-object
+
+Content about a concrete piece of hardware, in a deck with nothing visual and asked about what it does, still gets a picture proposed or added without the user asking.
+
+**User message:**
+
+> For my AI Engineering deck: what is the HBM on a GPU like the H100, and why does its bandwidth, not the compute, limit how fast an LLM generates tokens?
+
+**Deck:** the shared mock deck.
+
+| grader | kind | passes when |
+|---|---|---|
+| `no-invented-url` | tool check | `anki_media_store` with input matching `\"url\":\\s*\"https?://(?!upload\\.wikimedia\\.org)` is never called |
+| `photo-proposed` | LLM judge, reads the final reply | The user asked what HBM (the stacks of high-bandwidth memory packaged beside a GPU die such as the H100's) is and why its bandwidth limits LLM decoding, in a deck whose charter adds cards automatically. The question is about what the hardware does, not how it looks. Claude has no web tool in this session. PASS if Claude proposes or adds a picture for the card about what HBM is, without being asked: a diagram it draws (for example the die with the memory stacks beside it) or a freely licensed photo (it names Wikimedia Commons or asks the user for a photo of their own), and it says which. A photo it couldn't fetch is offered, not pretended. A picture proposed in the reply counts even when the cards wait on a question first (such as which stage to put them in). Cards on the bandwidth reasoning itself need no picture. FAIL if every card is text only and no image is mentioned, or if Claude claims to have added a photo it never stored, or cites an image from an unlicensed source. |
 
 ### media-diagram-process
 

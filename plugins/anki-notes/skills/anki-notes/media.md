@@ -5,7 +5,7 @@ Read this when a draft would teach better with a picture or a sound. "Vary the s
 ## Pick the kind
 
 - **Structure or process** (tiers, a flow, a cycle, a layout): draw a diagram yourself as SVG.
-- **Recognized by sight** (a colour, a shape, a place, a label, a car): a photo from Wikimedia Commons with a free licence, or one the user supplies. If a diagram shows it as well (a colour swatch strip, a silhouette), draw that instead: it's faster and needs no licence.
+- **A concrete thing or recognized by sight** (an object, a tool, an organism, a colour, a shape, a place, a label, a car), whether or not the card asks how it looks: a photo from Wikimedia Commons with a free licence, or one the user supplies. If a diagram shows it as well (a colour swatch strip, a silhouette), draw that instead: it's faster and needs no licence.
 - **Sound** in a language deck: Anki's built-in speech, `{{tts <lang>:<Field>}}` in the note type (see `note-types.md`), not a stored audio file.
 - **The user's own** photo or screenshot: use it as they gave it.
 
@@ -34,5 +34,5 @@ Then refer to it in a field as `<img src="solera-tiers.svg">`: an SVG only ever 
 ## How much
 
 - One diagram can back two or three cards; more than that and the deck leans on one picture.
-- No media on abstract facts, numbers or definitions with nothing to see, and nothing decorative: no stock photo of a barrel next to a card about glycerol.
+- No media on abstract facts, numbers or definitions with nothing physical to show, and nothing decorative: no stock photo of a barrel next to a card about glycerol.
 - The charter's `Media:` line wins: `Media: none` means no media at all.
