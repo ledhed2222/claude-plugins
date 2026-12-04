@@ -1,0 +1,10 @@
+/* preview.html's page around the theme's cards; build_theme.py adds it after the theme's stylesheet */
+body {
+  margin: 0;
+  background: #888;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}

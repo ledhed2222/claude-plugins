@@ -1,9 +1,11 @@
 import unittest
 
 from fixtures import raw, run_script
-from build_theme import remote_models
+from build_theme import read_templates, remote_models
 from render_note import check, create_findings
 from test_build_theme import GOOD as _THEME
+
+TEMPLATES = read_templates()
 
 _BASIC = {"Card 1": {"Front": "{{Front}}", "Back": "{{FrontSide}}<hr id=answer>{{Back}}"}}
 _CLOZE = {"Cloze": {"Front": "{{cloze:Text}}", "Back": "{{cloze:Text}}<br />{{Extra}}"}}
@@ -81,11 +83,11 @@ class CreateArgsTests(unittest.TestCase):
         return run_script("render_note.py", "--create", "args.json", files={"args.json": args})
 
     def test_theme_build_passes(self):
-        r = self.create(remote_models(_THEME, "body {}"))
+        r = self.create(remote_models(_THEME, "body {}", TEMPLATES))
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
     def test_missing_or_shown_feedback_fails(self):
-        basic, cloze = remote_models(_THEME, "body {}")
+        basic, cloze = remote_models(_THEME, "body {}", TEMPLATES)
         r = self.create(dict(basic, fields=["Front", "Back"]))
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn("Spanish · Basic: no Feedback field", r.stdout)
@@ -93,7 +95,7 @@ class CreateArgsTests(unittest.TestCase):
         self.assertEqual(create_findings([shown]), [("error", "Spanish · Cloze: Cloze shows Feedback on a card; no template may")])
 
     def test_missing_source_fails(self):
-        basic, _ = remote_models(_THEME, "body {}")
+        basic, _ = remote_models(_THEME, "body {}", TEMPLATES)
         self.assertEqual(create_findings([dict(basic, fields=["Front", "Back", "Feedback"])]),
                          [("error", "Spanish · Basic: no Source field; every note type the skill creates has one")])
 

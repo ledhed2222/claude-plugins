@@ -25,18 +25,20 @@ depends = ["install"]
 run = 'node --test skills/anki-notes/scripts/test_vocab.mjs'
 
 [tasks.lint]
-description = "Lint and format-check vocab.js, then lint the templates and CSS build_theme.py generates"
+description = "Lint and format-check vocab.js, the stylesheets and the template files, then lint the pages and CSS build_theme.py generates"
 depends = ["install"]
 run = [
-  'node_modules/.bin/eslint skills/anki-notes/scripts/vocab.js skills/anki-notes/scripts/test_vocab.mjs eslint.config.mjs',
-  'node_modules/.bin/prettier --check skills/anki-notes/scripts/vocab.js skills/anki-notes/scripts/test_vocab.mjs eslint.config.mjs',
+  'node_modules/.bin/eslint skills/anki-notes/scripts/vocab.js skills/anki-notes/scripts/test_vocab.mjs eslint.config.mjs dev/lint_pages.mjs',
+  'node_modules/.bin/stylelint skills/anki-notes/scripts/*.css',
+  'node_modules/.bin/htmlhint-config-lint skills/anki-notes/scripts/templates',
+  'node_modules/.bin/prettier --check skills/anki-notes/scripts/vocab.js skills/anki-notes/scripts/test_vocab.mjs eslint.config.mjs dev/lint_pages.mjs skills/anki-notes/scripts/*.css',
   'python3 -I dev/lint_generated.py',
 ]
 
 [tasks.format]
-description = "Prettier over the hand-written JS (never the templates: formatters don't understand Anki's mustache tags)"
+description = "Prettier over the hand-written JS and CSS (never the templates: formatters don't understand Anki's mustache tags)"
 depends = ["install"]
-run = 'node_modules/.bin/prettier --write skills/anki-notes/scripts/vocab.js skills/anki-notes/scripts/test_vocab.mjs eslint.config.mjs'
+run = 'node_modules/.bin/prettier --write skills/anki-notes/scripts/vocab.js skills/anki-notes/scripts/test_vocab.mjs eslint.config.mjs dev/lint_pages.mjs skills/anki-notes/scripts/*.css'
 
 [tasks.ci]
 description = "This plugin's CI checks"

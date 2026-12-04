@@ -147,40 +147,30 @@ def font_faces(files):
         for f in files)
 
 
-def css(theme, files=()):
+_HERE = os.path.dirname(os.path.realpath(__file__))
+# the stylesheets: card.css is every theme's rules, the other two style the pages build_theme.py writes
+CARD_CSS, PREVIEW_CSS, COMPARE_CSS = (os.path.join(_HERE, n) for n in ("card.css", "preview.css", "compare.css"))
+
+
+def css(theme, card, files=()):
+    """The theme's stylesheet: its font files and values as custom properties, then card (card.css's text)."""
     fonts = theme.get("fonts") or {}
     body, accent = fonts.get("body"), fonts.get("accent")
     lt, nt = theme["light"], theme["night"]
     t = layout_settings(theme)
     # a centered card centers the block-level rescued badge too
-    badge_margin = "margin: 0 auto .6em" if t["align"] == "center" else "margin-bottom: .6em"
-    faces = font_faces(files)
-    stages = "".join(
-        f'.deck-label[data-deck*="::{n:02d} "]::before {{ content: "{"●" * n} "; }}\n'
-        for n in range(1, 10))
+    badge_margin = "0 auto .6em" if t["align"] == "center" else "0 0 .6em"
     return f"""/* {theme["deck"]} theme. Mood: {theme.get("mood") or "(none given)"}. Built by build_theme.py; edit theme.json, not this. */
-{faces}.card {{
+{font_faces(files)}:root {{
   --bg: {lt["bg"]}; --text: {lt["text"]}; --accent: {lt["accent"]}; --rule: {lt["rule"]};
-  background: var(--bg); color: var(--text);
-  --body-font: {font_stack(body, SYSTEM)}; font-family: var(--body-font);
-  font-size: {t["size"]}px; line-height: {t["leading"]}; text-align: {t["align"]};
-  max-width: {t["width"]}em; margin: 0 auto; padding: 1.25em;
+  --body-font: {font_stack(body, SYSTEM)}; --accent-font: {font_stack(accent, "var(--body-font)")};
+  --size: {t["size"]}px; --leading: {t["leading"]}; --align: {t["align"]}; --width: {t["width"]}em;
+  --badge-margin: {badge_margin};
 }}
+
+{card}
 .card.nightMode, .card.night_mode, .night_mode .card {{
   --bg: {nt["bg"]}; --text: {nt["text"]}; --accent: {nt["accent"]}; --rule: {nt["rule"]};
-}}
-.deck-label {{ font-family: {font_stack(accent, "var(--body-font)")}; font-size: 14px; color: var(--accent); margin-bottom: 1em; }}
-{stages}hr#answer {{ border: 0; border-top: 1px solid var(--rule); margin: 1em 0; }}
-.answer b, .answer strong, .cloze {{ color: var(--accent); font-weight: 600; }}
-.sentence .hit, .sentence .gap {{ color: var(--accent); font-weight: 700; }}
-#word {{ display: none; }}
-.hint, .source, .notes {{ font-size: .85em; margin-top: .6em; }}
-.source, .notes {{ border-top: 1px solid var(--rule); padding-top: .6em; }}
-.no-match {{ border-left: 3px solid var(--accent); padding-left: .5em; }}
-.answer[data-tags~="rescued"]::before {{
-  content: "rescued"; display: table; font-family: {font_stack(accent, "var(--body-font)")};
-  font-size: 12px; color: var(--accent); border: 1px solid var(--accent);
-  border-radius: 999px; padding: 0 .6em; {badge_margin};
 }}
 """
 
@@ -189,33 +179,40 @@ def css(theme, files=()):
 FEEDBACK = "Feedback"
 # where a note's material comes from; every note type the skill creates has it, shown on the back when filled
 SOURCE = "Source"
-SOURCE_LINE = '{{#Source}}<div class="source">{{Source}}</div>{{/Source}}'
-LABEL = '<div class="deck-label" data-deck="{{Deck}}">{{Subdeck}}</div>'
 
 
 # the vocabulary pair: a word lives in one of the two at a time, and is promoted by changing its note
 # type, so Production's first card must stay the same template as Recognition's only card
 VOCAB_FIELDS = ["Lemma", "Word", "Sentence", "Definition", SOURCE, "Notes"]
-_SCRIPT = os.path.join(os.path.dirname(os.path.realpath(__file__)), "vocab.js")
+_SCRIPT = os.path.join(_HERE, "vocab.js")
+# every card side, as Anki stores it: <kind>.front.html and <kind>.back.html. The vocabulary sides load
+# vocab.js with _SCRIPT_TAG, which the build replaces with the script itself; production.back.html never
+# uses {{FrontSide}}, which would carry the blanked sentence over and hide the answer
+TEMPLATES = os.path.join(_HERE, "templates")
+_SCRIPT_TAG = '<script src="vocab.js"></script>'
 
 
-def _sentence(mode=""):
-    attr = f' data-mode="{mode}"' if mode else ""
-    return f'<div id="sentence" class="question sentence"{attr}>{{{{Sentence}}}}</div>\n<div id="word">{{{{text:Word}}}}</div>'
+def _read(path):
+    with open(path) as f:
+        return f.read()
 
 
-def vocab_models(theme, stylesheet, script):
+def read_templates():
+    """{"basic.front": text, ...} for every file in templates/."""
+    return {n[:-len(".html")]: _read(os.path.join(TEMPLATES, n)).rstrip("\n")
+            for n in sorted(os.listdir(TEMPLATES)) if n.endswith(".html")}
+
+
+def _card(name, kind, templates, script=""):
+    inline = f"<script>\n{script}</script>"
+    return {"Name": name, "Front": templates[f"{kind}.front"].replace(_SCRIPT_TAG, inline),
+            "Back": templates[f"{kind}.back"].replace(_SCRIPT_TAG, inline)}
+
+
+def vocab_models(theme, stylesheet, templates, script):
     deck = theme["deck"]
-    tag = f"<script>\n{script}</script>"
-    details = ("<hr id=\"answer\" />\n<div class=\"answer\" data-tags=\"{{Tags}}\">{{Definition}}</div>\n"
-               + SOURCE_LINE + "\n"
-               "{{#Notes}}<div class=\"notes\">{{Notes}}</div>{{/Notes}}")
-    recognition = {"Name": "Recognition", "Front": LABEL + "\n" + _sentence() + "\n" + tag,
-                   "Back": "{{FrontSide}}\n" + details}
-    production = {"Name": "Production",
-                  "Front": LABEL + "\n" + _sentence("production") + "\n<div class=\"hint\">{{Hint}}</div>\n" + tag,
-                  # never {{FrontSide}}: it would carry the blanked sentence over and hide the answer
-                  "Back": LABEL + "\n" + _sentence() + "\n" + tag + "\n" + details}
+    recognition = _card("Recognition", "recognition", templates, script)
+    production = _card("Production", "production", templates, script)
     return [
         {"model_name": f"{deck} · Recognition", "in_order_fields": VOCAB_FIELDS + [FEEDBACK], "is_cloze": False,
          "css": stylesheet, "card_templates": [recognition]},
@@ -224,32 +221,23 @@ def vocab_models(theme, stylesheet, script):
     ]
 
 
-def _read_script():
-    with open(_SCRIPT) as f:
-        return f.read()
-
-
-def models(theme, stylesheet, script=""):
-    """script is vocab.js's text, needed when the theme asks for "vocabulary"."""
+def models(theme, stylesheet, templates, script=""):
+    """templates is read_templates()'s result; script is vocab.js's text, needed when the theme asks for "vocabulary"."""
     deck = theme["deck"]
-    vocab = vocab_models(theme, stylesheet, script) if theme.get("vocabulary") else []
+    vocab = vocab_models(theme, stylesheet, templates, script) if theme.get("vocabulary") else []
     return [
         {"model_name": f"{deck} · Basic", "in_order_fields": ["Front", "Back", SOURCE, FEEDBACK], "is_cloze": False, "css": stylesheet,
-         "card_templates": [{"Name": "Card 1",
-                             "Front": LABEL + "\n<div class=\"question\">{{Front}}</div>",
-                             "Back": "{{FrontSide}}\n<hr id=\"answer\" />\n<div class=\"answer\" data-tags=\"{{Tags}}\">{{Back}}</div>\n" + SOURCE_LINE}]},
+         "card_templates": [_card("Card 1", "basic", templates)]},
         {"model_name": f"{deck} · Cloze", "in_order_fields": ["Text", "Extra", SOURCE, FEEDBACK], "is_cloze": True, "css": stylesheet,
-         "card_templates": [{"Name": "Cloze",
-                             "Front": LABEL + "\n<div class=\"question\">{{cloze:Text}}</div>",
-                             "Back": LABEL + "\n<div class=\"question\">{{cloze:Text}}</div>\n<hr id=\"answer\" />\n<div class=\"answer\" data-tags=\"{{Tags}}\">{{Extra}}</div>\n" + SOURCE_LINE}]},
+         "card_templates": [_card("Cloze", "cloze", templates)]},
     ] + vocab
 
 
-def remote_models(theme, stylesheet, script=""):
+def remote_models(theme, stylesheet, templates, script=""):
     """models() as anki_note_types_create arguments."""
     return [{"name": m["model_name"], "kind": "cloze" if m["is_cloze"] else "standard", "fields": m["in_order_fields"], "css": m["css"],
              "templates": [{"name": t["Name"], "question_format": t["Front"], "answer_format": t["Back"]} for t in m["card_templates"]]}
-            for m in models(theme, stylesheet, script)]
+            for m in models(theme, stylesheet, templates, script)]
 
 
 def remote_media(f):
@@ -258,7 +246,7 @@ def remote_media(f):
     return {"filename": f["filename"], "url": f["url"], "idempotency_key": "media-" + hashlib.sha256(f["url"].encode()).hexdigest()[:32]}
 
 
-def preview(theme, stylesheet, sample):
+def preview(theme, stylesheet, sample, page_css):
     def render(mode, side):
         cls = "card" + (" nightMode" if mode == "night" else "")
         label = f'<div class="deck-label" data-deck="{theme["deck"]}::{sample["stage"]}">{sample["stage"]}</div>'
@@ -271,12 +259,12 @@ def preview(theme, stylesheet, sample):
     return f"""<!DOCTYPE html>
 <html><head><meta charset="utf-8" /><title>{theme["deck"]} theme</title>
 <style>{stylesheet}
-body {{ margin: 0; background: #888; }} .grid {{ display: grid; grid-template-columns: 1fr 1fr; }}</style></head>
+{page_css}</style></head>
 <body><div class="grid">{cells}</div></body></html>
 """
 
 
-def compare_page(page, dirs):
+def compare_page(page, dirs, page_css):
     base = os.path.dirname(os.path.abspath(page))
     sections = "".join(
         f'<h2>{html.escape(os.path.basename(os.path.normpath(d)))}</h2>'
@@ -285,8 +273,7 @@ def compare_page(page, dirs):
     # an iframe per theme keeps each theme's stylesheet from restyling the others
     return f"""<!DOCTYPE html>
 <html><head><meta charset="utf-8" /><title>Theme options</title>
-<style>body {{ margin: 0 16px; font-family: {SYSTEM}; }}
-iframe {{ width: 100%; height: 640px; border: 0; }}</style></head>
+<style>{page_css}</style></head>
 <body>{sections}</body></html>
 """
 
@@ -304,7 +291,7 @@ def _write(path, text):
 async def main():
     if len(sys.argv) > 3 and sys.argv[1] == "--compare":
         page, dirs = sys.argv[2], sys.argv[3:]
-        await asyncio.to_thread(_write, page, compare_page(page, dirs))
+        await asyncio.to_thread(_write, page, compare_page(page, dirs, await asyncio.to_thread(_read, COMPARE_CSS)))
         print(f"wrote {page} comparing {len(dirs)} theme(s)")
         return
     if len(sys.argv) != 3:
@@ -328,16 +315,18 @@ async def main():
     if any(not f["url"] for f in files):
         sys.exit("font problem: a Fontsource package has no version, so its files have no pinned url")
     media = [remote_media(f) for f in files]
-    stylesheet = css(theme, files)
-    script = await asyncio.to_thread(_read_script) if theme.get("vocabulary") else ""
+    card, page_css, templates, script = await asyncio.gather(
+        asyncio.to_thread(_read, CARD_CSS), asyncio.to_thread(_read, PREVIEW_CSS), asyncio.to_thread(read_templates),
+        asyncio.to_thread(_read, _SCRIPT) if theme.get("vocabulary") else asyncio.sleep(0, ""))
+    stylesheet = css(theme, card, files)
     sample = theme.get("sample") or {"stage": "01 Basics", "front": "Which eval step costs more: inference or scoring?",
                                       "back": "<b>Inference.</b>", "tags": ["rescued"]}
     await asyncio.gather(
         asyncio.to_thread(_write, os.path.join(out, "media.json"), json.dumps(media, indent=1)),
         asyncio.to_thread(_write, os.path.join(out, "theme.css"), stylesheet),
         asyncio.to_thread(_write, os.path.join(out, "models.json"),
-                          json.dumps(remote_models(theme, stylesheet, script), ensure_ascii=False, indent=1)),
-        asyncio.to_thread(_write, os.path.join(out, "preview.html"), preview(theme, stylesheet, sample)),
+                          json.dumps(remote_models(theme, stylesheet, templates, script), ensure_ascii=False, indent=1)),
+        asyncio.to_thread(_write, os.path.join(out, "preview.html"), preview(theme, stylesheet, sample, page_css)),
     )
     for mode in MODES:
         p = theme[mode]

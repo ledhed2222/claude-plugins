@@ -1,11 +1,13 @@
 import unittest
 
-from build_theme import remote_models
+from build_theme import read_templates, remote_models
 from charter import edit, lint, note_type_findings, prefix, stages
 from test_build_theme import GOOD as _THEME
 
 from fixtures import check_call, load, raw, run_script
 from replies import ReplyError, description, error_code
+
+TEMPLATES = read_templates()
 
 _GOOD = """## Scope
 Spanish for living in Madrid: everyday conversation and reading. In: present and past tenses, ser vs estar, common verbs.
@@ -95,13 +97,13 @@ class EvalCaseTests(unittest.TestCase):
 
 class NoteTypeFindingsTests(unittest.TestCase):
     def test_theme_build_passes(self):
-        self.assertEqual(note_type_findings(remote_models(_THEME, "body {}")), [])
+        self.assertEqual(note_type_findings(remote_models(_THEME, "body {}", TEMPLATES)), [])
 
     def test_none_made(self):
         self.assertTrue(any("makes no note types" in m for _, m in note_type_findings([])))
 
     def test_feedback_missing_or_shown(self):
-        basic, cloze = remote_models(_THEME, "body {}")
+        basic, cloze = remote_models(_THEME, "body {}", TEMPLATES)
         no_field = dict(basic, fields=["Front", "Back"])
         shown = dict(cloze, templates=[dict(cloze["templates"][0], answer_format="{{cloze:Text}}<hr>{{text:Feedback}}")])
         msgs = [m for _, m in note_type_findings([no_field, shown])]
@@ -131,7 +133,7 @@ class CharterLintReplyTests(unittest.TestCase):
     def test_new_deck_checks_the_setup_call(self):
         themed = _GOOD.replace("- Tags:", "- `Spanish · Basic` and `Spanish · Cloze`.\n- Tags:")
         setup = {"name": "Spanish", "charter": themed, "stages": ["01 Sounds and spelling", "02 Present tense"],
-                 "note_types": remote_models(_THEME, "body {}")}
+                 "note_types": remote_models(_THEME, "body {}", TEMPLATES)}
         r = self.lint("charter.md", "--new-deck", "setup.json", files={"charter.md": themed, "setup.json": setup})
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         r = self.lint("charter.md", "--new-deck", "setup.json", files={"charter.md": themed, "setup.json": dict(setup, note_types=[])})
@@ -142,12 +144,12 @@ class CharterLintReplyTests(unittest.TestCase):
     def test_new_deck_with_the_vocabulary_pair(self):
         themed = _GOOD.replace("- Tags:", "- Vocabulary in `Spanish · Recognition`, promoted to `Spanish · Production`.\n- Tags:")
         setup = {"name": "Spanish", "charter": themed, "stages": ["01 Sounds and spelling", "02 Present tense"],
-                 "note_types": remote_models(dict(_THEME, vocabulary=True), "body {}", "(function () {})()")}
+                 "note_types": remote_models(dict(_THEME, vocabulary=True), "body {}", TEMPLATES, "(function () {})()")}
         r = self.lint("charter.md", "--new-deck", "setup.json", files={"charter.md": themed, "setup.json": setup})
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         # a theme built without "vocabulary" lacks the pair the Conventions name
         r = self.lint("charter.md", "--new-deck", "setup.json",
-                      files={"charter.md": themed, "setup.json": dict(setup, note_types=remote_models(_THEME, "body {}"))})
+                      files={"charter.md": themed, "setup.json": dict(setup, note_types=remote_models(_THEME, "body {}", TEMPLATES))})
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn("Conventions name Spanish · Recognition, but the call doesn't make it", r.stdout)
 

@@ -2,8 +2,9 @@
 
 Usage: python3 -I dev/lint_generated.py   (from plugins/anki-notes, after npm ci)
 
-Each template is written to its own .html file for htmlhint-config-lint, and theme.css is
-checked with stylelint under dev/stylelintrc.generated.json: build_theme.py writes compact CSS
+Each template is written to its own .html file for htmlhint-config-lint; the built preview.html
+and a --compare page over that build go to dev/lint_pages.mjs, the same preset with the rules
+those pages break on purpose turned off; and theme.css is checked with stylelint under dev/stylelintrc.generated.json: build_theme.py writes compact CSS
 on purpose, so that config turns off the layout rules and keeps the rest. Nothing is fixed in
 place: the templates hold Anki's {{...}} syntax, which formatters don't understand.
 """
@@ -44,6 +45,9 @@ async def main():
         script = os.path.join(_ROOT, "skills", "anki-notes", "scripts", "build_theme.py")
         if await _run(sys.executable, "-I", script, os.path.join(_HERE, "theme.json"), build):
             sys.exit("build_theme.py failed")
+        pages = [os.path.join(build, "preview.html"), os.path.join(build, "compare.html")]
+        if await _run(sys.executable, "-I", script, "--compare", pages[1], build):
+            sys.exit("build_theme.py --compare failed")
 
         def dump():
             with open(os.path.join(build, "models.json")) as f:
@@ -54,9 +58,10 @@ async def main():
                     f.write(text)
             return len(files)
         n = await asyncio.to_thread(dump)
-        print(f"linting {n} generated templates and theme.css")
+        print(f"linting {n} generated templates, preview.html, compare.html and theme.css")
         codes = await asyncio.gather(
             _run(os.path.join(_BIN, "htmlhint-config-lint"), tpl),
+            _run("node", os.path.join(_HERE, "lint_pages.mjs"), *pages),
             _run(os.path.join(_BIN, "stylelint"), "--config", os.path.join(_HERE, "stylelintrc.generated.json"),
                  os.path.join(build, "theme.css")),
         )

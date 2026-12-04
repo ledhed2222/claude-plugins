@@ -4,7 +4,9 @@ import re
 import unittest
 
 from fixtures import check_call
-from build_theme import check, compare_page, contrast, css, font_faces, layout_line, models, remote_media, remote_models, used_fonts
+from build_theme import CARD_CSS, check, compare_page, contrast, css, font_faces, layout_line, models, read_templates, remote_media, remote_models, used_fonts
+
+TEMPLATES = read_templates()
 
 GOOD = {
     "deck": "Spanish", "mood": "warm",
@@ -12,6 +14,14 @@ GOOD = {
     "light": {"bg": "#FBF3E8", "text": "#3B2316", "accent": "#A24A26", "rule": "#E8CDB4"},
     "night": {"bg": "#221A15", "text": "#F3E6D8", "accent": "#F0A07A", "rule": "#4A3A30"},
 }
+
+
+with open(CARD_CSS) as _f:
+    CARD = _f.read()
+
+
+def _css(theme, files=()):
+    return css(theme, CARD, files)
 
 
 _FONT = {"filename": "_fraunces-latin-400.woff2",
@@ -35,23 +45,23 @@ class ThemeTests(unittest.TestCase):
         self.assertTrue(any("missing" in p for p in check(bad)))
 
     def test_nothing_moves(self):
-        self.assertNotIn("animation", css(dict(GOOD, motion=True)))
+        self.assertNotIn("animation", _css(dict(GOOD, motion=True)))
 
     def test_stage_dots_imply_no_total(self):
-        out = css(GOOD)
+        out = _css(GOOD)
         self.assertNotIn("○", out)
-        self.assertIn('[data-deck*="::03 "]::before { content: "●●● "; }', out)
-        self.assertIn('[data-deck*="::06 "]::before { content: "●●●●●● "; }', out)
+        self.assertIn("[data-deck*='::03 ']::before {\n  content: '●●● ';", out)
+        self.assertIn("[data-deck*='::06 ']::before {\n  content: '●●●●●● ';", out)
 
     def test_layout_defaults_keep_the_old_layout(self):
-        self.assertIn("font-size: 20px; line-height: 1.6; text-align: left;\n  max-width: 38em;", css(GOOD))
+        self.assertIn("--size: 20px; --leading: 1.6; --align: left; --width: 38em;", _css(GOOD))
 
     def test_layout_sets_size_leading_align_width(self):
         roomy = dict(GOOD, layout={"size": 26, "leading": 1.8, "align": "center", "width": 24})
         self.assertEqual(check(roomy), [])
-        out = css(roomy)
-        self.assertIn("font-size: 26px; line-height: 1.8; text-align: center;\n  max-width: 24em;", out)
-        self.assertIn("margin: 0 auto .6em", out)
+        out = _css(roomy)
+        self.assertIn("--size: 26px; --leading: 1.8; --align: center; --width: 24em;", out)
+        self.assertIn("--badge-margin: 0 auto .6em", out)
 
     def test_layout_line_names_default_or_values(self):
         self.assertEqual(layout_line(GOOD), "layout: default")
@@ -65,7 +75,12 @@ class ThemeTests(unittest.TestCase):
             self.assertTrue(any(k in p for p in problems), k)
 
     def test_night_mode(self):
-        self.assertIn(".card.nightMode", css(GOOD))
+        self.assertIn(".card.nightMode", _css(GOOD))
+
+    def test_card_css_uses_only_properties_the_theme_sets(self):
+        out = _css(GOOD)
+        for name in set(re.findall(r"var\((--[a-z-]+)", CARD)):
+            self.assertIn(f"{name}:", out.split(CARD)[0], name)
 
     def test_font_faces_carry_unicode_range_weight_style(self):
         files = [{"family": "Literata", "filename": "_literata-cyrillic-700-italic.woff2", "weight": 700,
@@ -74,7 +89,7 @@ class ThemeTests(unittest.TestCase):
         self.assertIn('src: url("_literata-cyrillic-700-italic.woff2") format("woff2")', face)
         self.assertIn("font-weight: 700; font-style: italic;", face)
         self.assertIn("unicode-range: U+0400-045F;", face)
-        self.assertIn(face, css(GOOD, files))
+        self.assertIn(face, _css(GOOD, files))
 
     def test_used_fonts_defaults(self):
         self.assertEqual(used_fonts(GOOD), [("accent", "Fraunces", [400], False)])
@@ -84,37 +99,37 @@ class ThemeTests(unittest.TestCase):
 
     def test_no_inherit_in_font_lists(self):
         # `inherit` is invalid inside a font-family list and silently drops the declaration
-        self.assertNotRegex(css(GOOD), r"font-family:[^;]*inherit")
-        self.assertIn('font-family: "Fraunces", var(--body-font)', css(GOOD))
+        self.assertNotRegex(_css(GOOD), r"(font-family|-font):[^;]*inherit")
+        self.assertIn('--accent-font: "Fraunces", var(--body-font)', _css(GOOD))
 
     def test_models_keep_stock_fields(self):
-        basic, cloze = models(GOOD, "")
+        basic, cloze = models(GOOD, "", TEMPLATES)
         self.assertEqual(basic["in_order_fields"], ["Front", "Back", "Source", "Feedback"])
         self.assertEqual(cloze["in_order_fields"], ["Text", "Extra", "Source", "Feedback"])
         self.assertTrue(cloze["is_cloze"])
         self.assertEqual(basic["model_name"], "Spanish · Basic")
 
     def test_feedback_is_last_and_in_no_template(self):
-        for m in models(GOOD, ""):
+        for m in models(GOOD, "", TEMPLATES):
             self.assertEqual(m["in_order_fields"][-1], "Feedback")
             for t in m["card_templates"]:
                 self.assertNotIn("Feedback", t["Front"] + t["Back"])
 
     def test_every_type_has_source_shown_only_on_the_back_when_filled(self):
-        for m in models(dict(GOOD, vocabulary=True), "", "x"):
+        for m in models(dict(GOOD, vocabulary=True), "", TEMPLATES, "x"):
             self.assertIn("Source", m["in_order_fields"], m["model_name"])
             for t in m["card_templates"]:
                 self.assertNotIn("{{Source}}", t["Front"])
                 self.assertIn("{{#Source}}<div class=\"source\">{{Source}}</div>{{/Source}}", t["Back"])
 
     def test_no_front_shows_the_answer(self):
-        for m in models(GOOD, ""):
+        for m in models(GOOD, "", TEMPLATES):
             for t in m["card_templates"]:
                 self.assertNotIn("{{Back}}", t["Front"])
                 self.assertNotIn("{{Extra}}", t["Front"])
 
     def test_compare_page_frames_each_preview_relative_to_the_page(self):
-        page = compare_page("/tmp/themes/compare.html", ["/tmp/themes/literata-paper", "/tmp/themes/lora/"])
+        page = compare_page("/tmp/themes/compare.html", ["/tmp/themes/literata-paper", "/tmp/themes/lora/"], "")
         self.assertIn('<h2>literata-paper</h2><iframe src="literata-paper/preview.html">', page)
         self.assertIn('<h2>lora</h2><iframe src="lora/preview.html">', page)
 
@@ -124,7 +139,7 @@ class ThemeModelsTests(unittest.TestCase):
 
     def create_calls(self):
         out = []
-        for m in remote_models(GOOD, "body {}"):
+        for m in remote_models(GOOD, "body {}", TEMPLATES):
             out += [{"tool": "anki_note_types_change_preview", "args": dict(m, operation="create")},
                     {"tool": "anki_note_types_create", "args": dict(m, confirmation_token="token")}]
         return out
@@ -136,7 +151,7 @@ class ThemeModelsTests(unittest.TestCase):
     def test_restyle_calls_match_the_schema(self):
         """Applying a rebuilt theme's CSS to both of its note types, as themes.md says."""
         calls = []
-        for type_id, m in zip((1795478372492, 1795478372496), remote_models(GOOD, "body {}")):
+        for type_id, m in zip((1795478372492, 1795478372496), remote_models(GOOD, "body {}", TEMPLATES)):
             args = {"note_type_id": type_id, "css": m["css"]}  # only the CSS: the server leaves the rest as it is
             calls += [{"tool": "anki_note_types_change_preview", "args": dict(args, operation="update")},
                       {"tool": "anki_note_types_update", "args": dict(args, confirmation_token="token")}]
@@ -147,7 +162,7 @@ class ThemeModelsTests(unittest.TestCase):
         """charters.md step 8: models.json and media.json go into anki_decks_setup unchanged."""
         call = {"tool": "anki_decks_setup", "args": {
             "name": "Spanish", "charter": "## Scope\n...", "stages": ["01 Sounds"],
-            "note_types": remote_models(GOOD, "body {}"), "media": [remote_media(_FONT)]}}
+            "note_types": remote_models(GOOD, "body {}", TEMPLATES), "media": [remote_media(_FONT)]}}
         self.assertEqual(check_call(call), [])
 
     def test_media_calls_match_the_schema(self):
@@ -160,7 +175,7 @@ class ThemeModelsTests(unittest.TestCase):
 
     def test_basic_copy_keeps_stock_fields_and_templates(self):
         basic = next(c["args"] for c in self.create_calls() if "Basic" in c["args"]["name"])
-        base = models(GOOD, "body {}")[0]
+        base = models(GOOD, "body {}", TEMPLATES)[0]
         self.assertEqual((basic["name"], basic["fields"], basic["css"]), (base["model_name"], base["in_order_fields"], base["css"]))
         self.assertEqual([(t["question_format"], t["answer_format"]) for t in basic["templates"]],
                          [(t["Front"], t["Back"]) for t in base["card_templates"]])
@@ -174,12 +189,12 @@ class ThemeModelsTests(unittest.TestCase):
         self.assertEqual(args, remote_media(_FONT))
 
     def test_cloze_copy_is_created_as_cloze(self):
-        kinds = {m["name"]: m["kind"] for m in remote_models(GOOD, "")}
+        kinds = {m["name"]: m["kind"] for m in remote_models(GOOD, "", TEMPLATES)}
         self.assertEqual(kinds, {"Spanish · Basic": "standard", "Spanish · Cloze": "cloze"})
 
     def test_cloze_copy_has_one_cloze_template(self):
         """anki-notes-mcp-server refuses a cloze type without exactly one template using {{cloze:<field>}}."""
-        cloze = next(m for m in remote_models(GOOD, "") if m["kind"] == "cloze")
+        cloze = next(m for m in remote_models(GOOD, "", TEMPLATES) if m["kind"] == "cloze")
         self.assertEqual(len(cloze["templates"]), 1)
         # the literal form only (anki-notes-mcp-server#30): a filter chain like {{text:cloze:Text}} is refused
         named = re.findall(r"\{\{cloze:([^}:]+)\}\}", cloze["templates"][0]["question_format"])
@@ -199,11 +214,11 @@ class VocabularyTests(unittest.TestCase):
     SCRIPT = "(function () {})()\n"
 
     def pair(self):
-        rec, prod = models(self.VOCAB, "", self.SCRIPT)[2:]
+        rec, prod = models(self.VOCAB, "", TEMPLATES, self.SCRIPT)[2:]
         return rec, prod
 
     def test_only_built_when_asked(self):
-        self.assertEqual(len(models(GOOD, "")), 2)
+        self.assertEqual(len(models(GOOD, "", TEMPLATES)), 2)
         self.assertEqual([m["model_name"] for m in self.pair()], ["Spanish · Recognition", "Spanish · Production"])
 
     def test_production_first_card_is_recognitions_card(self):
@@ -223,7 +238,15 @@ class VocabularyTests(unittest.TestCase):
         back = self.pair()[1]["card_templates"][1]["Back"]
         self.assertNotIn("{{FrontSide}}", back)
         self.assertNotIn("data-mode", back)
-        self.assertIn(self.SCRIPT, back)
+
+    def test_script_is_inlined_on_every_vocab_side(self):
+        """The template files load vocab.js by src for linting; Anki has no such file, so the build inlines it."""
+        for m in self.pair():
+            for t in m["card_templates"]:
+                for side in (t["Front"], t["Back"]):
+                    self.assertNotIn('src="vocab.js"', side)
+                    self.assertEqual(side.count("<script>"), side.count(self.SCRIPT))
+        self.assertIn(self.SCRIPT, self.pair()[1]["card_templates"][1]["Back"])
 
     def test_only_the_production_front_blanks(self):
         rec, prod = self.pair()
@@ -253,7 +276,7 @@ class VocabularyTests(unittest.TestCase):
 
     def test_create_calls_match_the_schema(self):
         calls = [{"tool": "anki_note_types_create", "args": dict(m, confirmation_token="token")}
-                 for m in remote_models(self.VOCAB, "", self.SCRIPT)]
+                 for m in remote_models(self.VOCAB, "", TEMPLATES, self.SCRIPT)]
         self.assertEqual([p for c in calls for p in check_call(c)], [])
 
 

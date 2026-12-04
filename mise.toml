@@ -6,7 +6,6 @@ python = "latest"
 node = "lts"
 yq = "latest"
 
-
 [tasks.validate]
 description = "Validate the marketplace and every plugin, and parse every SKILL.md frontmatter as strict YAML"
 run = "scripts/validate.sh"
