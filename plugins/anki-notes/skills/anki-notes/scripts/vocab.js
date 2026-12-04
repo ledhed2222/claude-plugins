@@ -13,9 +13,9 @@
 //   prefix of a non-letter.
 // - Never replace the sentence's innerHTML: only its text nodes are rewritten.
 ;(function () {
-  var SEPARATOR = '|'
-  var GAP = '[…]'
-  var LETTER = '\\p{L}\\p{M}'
+  const SEPARATOR = '|'
+  const GAP = '[…]'
+  const LETTER = '\\p{L}\\p{M}'
 
   function esc(s) {
     return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -23,51 +23,59 @@
 
   // the text without diacritics, and for each folded character the index it came from
   function fold(text) {
-    var out = ''
-    var map = []
-    for (var i = 0; i < text.length; i++) {
-      var f = text[i].normalize('NFD').replace(/\p{M}/gu, '')
-      for (var j = 0; j < f.length; j++) {
+    let out = ''
+    const map = []
+    for (let i = 0; i < text.length; i++) {
+      const f = text[i].normalize('NFD').replace(/\p{M}/gu, '')
+      for (let j = 0; j < f.length; j++) {
         out += f[j]
         map.push(i)
       }
     }
     map.push(text.length)
-    return { text: out, map: map }
+    return { text: out, map }
   }
 
   function build(targets) {
-    var alts = targets.map(function (t) {
+    const alts = targets.map(function (t) {
       return esc(t).replace(/\s+/g, '\\s+')
     })
-    return new RegExp('(^|[^' + LETTER + '])(' + alts.join('|') + ')(?![' + LETTER + '])', 'giu')
+    return new RegExp(
+      `(^|[^${LETTER}])(${alts.join('|')})(?![${LETTER}])`,
+      'giu',
+    )
   }
 
   function highlight(root, targets, loose, hide) {
-    var re = build(
+    const re = build(
       loose
         ? targets.map(function (t) {
             return fold(t).text
           })
         : targets,
     )
-    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null, false)
-    var nodes = []
-    var hits = 0
+    const walker = document.createTreeWalker(
+      root,
+      NodeFilter.SHOW_TEXT,
+      null,
+      false,
+    )
+    const nodes = []
+    let hits = 0
     while (walker.nextNode()) {
       nodes.push(walker.currentNode)
     }
     nodes.forEach(function (node) {
-      var text = node.nodeValue
-      var f = loose ? fold(text) : null
-      var s = loose ? f.text : text
-      var frag = null
-      var last = 0
-      var m
+      const text = node.nodeValue
+      const f = loose ? fold(text) : null
+      const s = loose ? f.text : text
+      let frag = null
+      let last = 0
+      let m
       re.lastIndex = 0
       while ((m = re.exec(s)) !== null) {
-        var a = m.index + m[1].length
-        var b = a + m[2].length
+        let a = m.index + m[1].length
+        let b = a + m[2].length
         if (loose) {
           a = f.map[a]
           b = f.map[b]
@@ -76,7 +84,7 @@
           frag = document.createDocumentFragment()
         }
         frag.appendChild(document.createTextNode(text.slice(last, a)))
-        var el
+        let el
         if (hide) {
           el = document.createElement('span')
           el.className = 'gap'
@@ -99,13 +107,13 @@
   }
 
   function main() {
-    var host = document.getElementById('sentence')
-    var wordEl = document.getElementById('word')
+    const host = document.getElementById('sentence')
+    const wordEl = document.getElementById('word')
     if (!host || !wordEl) {
       return
     }
-    var hide = host.getAttribute('data-mode') === 'production'
-    var targets = (wordEl.textContent || '')
+    const hide = host.getAttribute('data-mode') === 'production'
+    const targets = (wordEl.textContent || '')
       .split(SEPARATOR)
       .map(function (s) {
         return s.trim()
@@ -124,7 +132,10 @@
     if (host.querySelector('.hit, .gap')) {
       return
     }
-    if (!highlight(host, targets, false, hide) && !highlight(host, targets, true, hide)) {
+    if (
+      !highlight(host, targets, false, hide) &&
+      !highlight(host, targets, true, hide)
+    ) {
       host.classList.add('no-match')
     }
   }

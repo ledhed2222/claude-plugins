@@ -1,7 +1,16 @@
 {
   "private": true,
-  "description": "Development only: jsdom for the vocab.js tests. Nothing here ships to users' Anki.",
+  "description": "Development only: jsdom for the vocab.js tests, and the linters and formatter for vocab.js and the templates build_theme.py generates. Nothing here ships to users' Anki.",
+  "prettier": "@ledhed2222/prettier-config",
   "devDependencies": {
-    "jsdom": "26.1.0"
+    "@ledhed2222/eslint-config": "^2.0.0",
+    "@ledhed2222/htmlhint-config": "^1.1.0",
+    "@ledhed2222/prettier-config": "^1.1.0",
+    "@ledhed2222/stylelint-config": "^2.0.0",
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0",
+    "jsdom": "^31.0.1",
+    "prettier": "^3.10.2",
+    "stylelint": "^18.2.0"
   }
 }

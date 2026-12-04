@@ -1,0 +1,10 @@
+{
+  "deck": "Spanish",
+  "mood": "warm, unhurried",
+  "subsets": ["latin"],
+  "fonts": {"body": null, "accent": null},
+  "light": {"bg": "#FBF3E8", "text": "#3B2316", "accent": "#A24A26", "rule": "#E8CDB4"},
+  "night": {"bg": "#221A15", "text": "#F3E6D8", "accent": "#F0A07A", "rule": "#4A3A30"},
+  "vocabulary": true,
+  "sample": {"stage": "01 Vocabulario", "front": "¿Qué significa «frenar»?", "back": "To brake."}
+}

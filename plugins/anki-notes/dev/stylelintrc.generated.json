@@ -1,0 +1,12 @@
+{
+  "extends": "../.stylelintrc.json",
+  "rules": {
+    "@stylistic/block-opening-brace-newline-after": null,
+    "@stylistic/block-closing-brace-newline-before": null,
+    "@stylistic/declaration-block-semicolon-newline-after": null,
+    "custom-property-empty-line-before": null,
+    "declaration-empty-line-before": null,
+    "rule-empty-line-before": null,
+    "value-keyword-case": null
+  }
+}

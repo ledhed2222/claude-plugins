@@ -6,7 +6,10 @@ import path from 'node:path'
 import { test } from 'node:test'
 import { JSDOM } from 'jsdom'
 
-const SCRIPT = fs.readFileSync(path.join(import.meta.dirname, 'vocab.js'), 'utf8')
+const SCRIPT = fs.readFileSync(
+  path.join(import.meta.dirname, 'vocab.js'),
+  'utf8',
+)
 
 function render(sentence, word, mode, runs = 1) {
   const attr = mode ? ` data-mode="${mode}"` : ''
@@ -14,26 +17,38 @@ function render(sentence, word, mode, runs = 1) {
     `<!doctype html><div id="sentence"${attr}>${sentence}</div><div id="word">${word}</div>`,
     { runScripts: 'outside-only' },
   )
-  for (let i = 0; i < runs; i++) dom.window.eval(SCRIPT)
+  for (let i = 0; i < runs; i++) {
+    dom.window.eval(SCRIPT)
+  }
   return dom.window.document.getElementById('sentence')
 }
 
 const hits = (el) => [...el.querySelectorAll('b.hit')].map((n) => n.textContent)
 
 test('bolds every occurrence, including at the start', () => {
-  assert.deepEqual(hits(render('Frenó, y frenó otra vez.', 'frenó')), ['Frenó', 'frenó'])
+  assert.deepEqual(hits(render('Frenó, y frenó otra vez.', 'frenó')), [
+    'Frenó',
+    'frenó',
+  ])
 })
 
 test('does not match inside a longer word', () => {
-  assert.deepEqual(hits(render('El ciudadano quiso dar un paseo.', 'dar')), ['dar'])
+  assert.deepEqual(hits(render('El ciudadano quiso dar un paseo.', 'dar')), [
+    'dar',
+  ])
 })
 
 test('falls back to an accent-insensitive match', () => {
-  assert.deepEqual(hits(render('El taxista frenó de golpe.', 'freno')), ['frenó'])
+  assert.deepEqual(hits(render('El taxista frenó de golpe.', 'freno')), [
+    'frenó',
+  ])
 })
 
 test('a split phrase is found part by part', () => {
-  assert.deepEqual(hits(render('Se lo dio cuenta.', 'se|dio cuenta')), ['Se', 'dio cuenta'])
+  assert.deepEqual(hits(render('Se lo dio cuenta.', 'se|dio cuenta')), [
+    'Se',
+    'dio cuenta',
+  ])
 })
 
 test('keeps the sentence markup', () => {
