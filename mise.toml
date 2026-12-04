@@ -1,6 +1,8 @@
 # development and CI only: users run the shipped scripts on their own python3
 [tools]
 python = "latest"
+# before node, so this npm comes ahead of the one node bundles on PATH
+"npm:npm" = "latest"
 node = "lts"
 yq = "latest"
 
