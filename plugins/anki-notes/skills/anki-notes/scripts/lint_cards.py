@@ -123,9 +123,6 @@ def lint(card, prefix=None, skip=()):
             leaked = [] if re.search(r"\bor\b", text(front), re.I) else sorted(set(_words(answer)) & set(_words(text(front))) - _choices(text(front)))
             if leaked:
                 add("warn", "answer-in-question", f"answer word(s) appear in the question: {', '.join(leaked)}")
-        for name, val in f.items():
-            if re.search(r"<(br|hr)\s*>", val):
-                add("warn", "void-tag", f"{name}: close void tags (<br />)")
 
     for name in ("Source", "Feedback"):
         if model in ("Basic", "Cloze") and name in f:

@@ -54,9 +54,8 @@ class LintTests(unittest.TestCase):
         self.assertTrue(any("src::" in m for m in _msgs(_basic("Q?", "A.", tags=["type::formula"]))))
         self.assertTrue(any("es::" in m for m in _msgs(_basic("Q?", "A.", tags=_TAGS), prefix="es")))
 
-    def test_empty_and_void_tags(self):
+    def test_empty(self):
         self.assertTrue(any("empty" in m for m in _msgs(_basic("", "A."))))
-        self.assertTrue(any("void" in m for m in _msgs(_basic("Q?", "A.<br>B."))))
 
     def test_feedback_not_on_stock_types(self):
         card = _basic("Which eval step costs more: inference or scoring?", "<b>Inference.</b>")

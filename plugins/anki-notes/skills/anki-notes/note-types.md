@@ -13,7 +13,6 @@ Read this only when a charter calls for a new note type or a change to one. Whet
 - **The last field is `Feedback`, in no template.** It's where the user, while reviewing, types why a note is badly made; it never shows on a card, only in the note editor. `build_theme.py` adds it to a theme's types; add it to any other type you create. `render_note.py` errors if a template shows it, or if a new type's design or create arguments lack it.
 - **`Source` and `Feedback` are not optional.** When the user's own design leaves them out, add them and say so in one line. Never offer a version without them: every note type the skill creates has both.
 - **Name fields for good.** Templates refer to fields by exact name, accents included.
-- Close void tags in templates: `<br />`, `<hr />`.
 
 ## Propose before building
 
