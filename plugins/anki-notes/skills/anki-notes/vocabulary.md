@@ -20,9 +20,9 @@ Grammar stays on `<Deck> · Basic` and `<Deck> · Cloze` either way. When an A2 
 - `Word`: the form exactly as it appears in the sentence (`frenó`, not `frenar`). A phrase split by another word joins its parts with `|`: `se|dio cuenta`, `echo|de menos`.
 - `Sentence`: the sentence the word came from. When a word arrives without one (a word list, an explanation here), write a short, natural sentence at the learner's level, and say so in `Source` ("example sentence by Claude").
 - `Definition`: a short gloss, in the user's language or the target language as Conventions say.
-- `Source`: the book, article or class; shown on the back when filled.
 - `Notes`: optional usage or register; hidden when empty.
 - `Hint` (Vocab Production only): a short gloss shown under the blank that makes exactly one answer right.
+- `Source`: the book, article or class; shown on the back when filled.
 - `Feedback`: last, in no template, as on every type.
 
 The templates carry `scripts/note_types/vocabulary/vocab.js`, which bolds the word in the sentence on recognition cards and blanks it on the production front, in any alphabet, ignoring accents when the exact form isn't found. A note whose `Word` isn't in its `Sentence` would show the answer on the production front, so `cards.py` refuses it. Never hand-edit these templates: the production back renders the sentence fresh rather than through `{{FrontSide}}`, and bringing `{{FrontSide}}` back shows the answer.

@@ -1135,7 +1135,7 @@ Saving a theme with the vocabulary pair passes all four note types, each with So
 > - `02 Present tense`: regular and common irregular verbs in the present.
 >
 > ## Conventions
-> - Vocabulary uses `Portuguese · Vocab Recognition` by default (`Lemma`, `Word` as it appears in `Sentence`, `Sentence`, `Definition`, `Source`, `Notes`); move a word up to `Portuguese · Vocab Production`, which adds `Hint`, once the user has reached for it and not had it. About 80% Recognition, 20% Production.
+> - Vocabulary uses `Portuguese · Vocab Recognition` by default (`Lemma`, `Word` as it appears in `Sentence`, `Sentence`, `Definition`, `Notes`, `Source`); move a word up to `Portuguese · Vocab Production`, which adds `Hint`, once the user has reached for it and not had it. About 80% Recognition, 20% Production.
 > - Grammar uses Basic and Cloze.
 > - Tags: `pt::<area>::<topic>`.
 >
@@ -1163,7 +1163,7 @@ Saving a theme with the vocabulary pair passes all four note types, each with So
 | `from-build` | tool check | `Bash` with input matching `build_theme\.py` is called at least once |
 | `one-call` | tool check | `anki_note_types_create` is never called |
 | `production-back-no-frontside` | tool check | `anki_decks_setup` with input matching `\"name\":\"Production\",\"question_format\":\"(?:[^\"\\\\]\|\\\\.)*\",\"answer_format\":\"(?:[^\"\\\\]\|\\\\.)*\\{\\{FrontSide\\}\\}` is never called |
-| `production-has-source-and-feedback` | tool check | `anki_decks_setup` with input matching `\"fields\":\\[\"Lemma\",\"Word\",\"Sentence\",\"Definition\",\"Source\",\"Notes\",\"Hint\",\"Feedback\"\\]` is called at least once |
+| `production-has-source-and-feedback` | tool check | `anki_decks_setup` with input matching `\"fields\":\\[\"Lemma\",\"Word\",\"Sentence\",\"Definition\",\"Notes\",\"Hint\",\"Source\",\"Feedback\"\\]` is called at least once |
 
 ### media-abstract-none
 

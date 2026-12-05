@@ -24,7 +24,7 @@ Ask: offer cards and add them only after a yes.
 - `02 Present tense`: regular and common irregular verbs in the present.
 
 ## Conventions
-- Vocabulary uses `Portuguese · Vocab Recognition` by default (`Lemma`, `Word` as it appears in `Sentence`, `Sentence`, `Definition`, `Source`, `Notes`); move a word up to `Portuguese · Vocab Production`, which adds `Hint`, once the user has reached for it and not had it. About 80% Recognition, 20% Production.
+- Vocabulary uses `Portuguese · Vocab Recognition` by default (`Lemma`, `Word` as it appears in `Sentence`, `Sentence`, `Definition`, `Notes`, `Source`); move a word up to `Portuguese · Vocab Production`, which adds `Hint`, once the user has reached for it and not had it. About 80% Recognition, 20% Production.
 - Grammar uses Basic and Cloze.
 - Tags: `pt::<area>::<topic>`.
 

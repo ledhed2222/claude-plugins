@@ -149,7 +149,7 @@ def font_faces(files):
 
 
 _HERE = os.path.dirname(os.path.realpath(__file__))
-# one folder per note type's templates, and card.css, every theme's rules for all of them
+# one folder per note type: its templates and fields.json; and card.css, every theme's rules for all of them
 NOTE_TYPES = os.path.join(_HERE, "note_types")
 CARD_CSS = os.path.join(NOTE_TYPES, "card.css")
 # the stylesheets of the pages build_theme.py writes
@@ -179,70 +179,74 @@ def css(theme, card, files=()):
 """
 
 
-# the reviewer's note on a badly made card; no template shows it, so it never reaches a card
-FEEDBACK = "Feedback"
-# where a note's material comes from; every note type the skill creates has it, shown on the back when filled
+# the only fields every note type has, after its own (each folder's fields.json): where a note's material
+# comes from, shown on the back when filled, then the reviewer's note on a badly made card, in no template
 SOURCE = "Source"
+FEEDBACK = "Feedback"
 
 
 # the vocabulary pair: a word lives in one of the two at a time, and is promoted by changing its note
-# type, so Production's first card must stay the same template as Recognition's only card
-VOCAB_FIELDS = ["Lemma", "Word", "Sentence", "Definition", SOURCE, "Notes"]
+# type, so Vocab Production's first card must stay the same template as Vocab Recognition's only card
 VOCAB_JS = os.path.join(NOTE_TYPES, "vocabulary", "vocab.js")
-# every card side, as Anki stores it: basic/front.html, vocabulary/recognition.front.html and so on.
+# every card side, as Anki stores it: basic/front.html, vocabulary/recognition.front.html and so on, and each
+# folder's fields.json: {type name: its own fields}.
 # The vocabulary sides load vocab.js with _SCRIPT_TAG, which the build replaces with the script itself;
 # production.back.html never uses {{FrontSide}}, which would carry the blanked sentence over and hide the answer
 _SCRIPT_TAG = '<script src="vocab.js"></script>'
 
 
-def _template_paths():
+def _part_paths():
     return sorted(os.path.relpath(os.path.join(d, n), NOTE_TYPES)
-                  for d, _, names in os.walk(NOTE_TYPES) for n in names if n.endswith(".html"))
+                  for d, _, names in os.walk(NOTE_TYPES) for n in names if n.endswith((".html", ".json")))
 
 
-async def read_templates():
-    """{"basic/front": text, "vocabulary/recognition.front": text, ...} for every .html file under note_types/."""
-    paths = await asyncio.to_thread(_template_paths)
+async def read_parts():
+    """Every card side and fields.json under note_types/, by path without its extension:
+    {"basic/front": text, "basic/fields": {"Basic": [...]}, "vocabulary/recognition.front": text, ...}."""
+    paths = await asyncio.to_thread(_part_paths)
     texts = await asyncio.gather(*(read_text(os.path.join(NOTE_TYPES, p)) for p in paths))
-    return {p[:-len(".html")]: t.rstrip("\n") for p, t in zip(paths, texts)}
+    return {os.path.splitext(p)[0]: json.loads(t) if p.endswith(".json") else t.rstrip("\n") for p, t in zip(paths, texts)}
 
 
-def _card(name, prefix, templates, script=""):
+def _fields(parts, folder, name):
+    return parts[f"{folder}/fields"][name] + [SOURCE, FEEDBACK]
+
+
+def _card(name, prefix, parts, script=""):
     """prefix: the sides' path under note_types/ up to "front" or "back", such as "basic/"."""
     inline = f"<script>\n{script}</script>"
-    return {"Name": name, "Front": templates[f"{prefix}front"].replace(_SCRIPT_TAG, inline),
-            "Back": templates[f"{prefix}back"].replace(_SCRIPT_TAG, inline)}
+    return {"Name": name, "Front": parts[f"{prefix}front"].replace(_SCRIPT_TAG, inline),
+            "Back": parts[f"{prefix}back"].replace(_SCRIPT_TAG, inline)}
 
 
-def vocab_models(theme, stylesheet, templates, script):
+def vocab_models(theme, stylesheet, parts, script):
     deck = theme["deck"]
-    recognition = _card("Recognition", "vocabulary/recognition.", templates, script)
-    production = _card("Production", "vocabulary/production.", templates, script)
+    recognition = _card("Recognition", "vocabulary/recognition.", parts, script)
+    production = _card("Production", "vocabulary/production.", parts, script)
     return [
-        {"model_name": f"{deck} · Vocab Recognition", "in_order_fields": VOCAB_FIELDS + [FEEDBACK], "is_cloze": False,
-         "css": stylesheet, "card_templates": [recognition]},
-        {"model_name": f"{deck} · Vocab Production", "in_order_fields": VOCAB_FIELDS + ["Hint", FEEDBACK], "is_cloze": False,
-         "css": stylesheet, "card_templates": [recognition, production]},
+        {"model_name": f"{deck} · {name}", "in_order_fields": _fields(parts, "vocabulary", name), "is_cloze": False,
+         "css": stylesheet, "card_templates": cards}
+        for name, cards in (("Vocab Recognition", [recognition]), ("Vocab Production", [recognition, production]))
     ]
 
 
-def models(theme, stylesheet, templates, script=""):
-    """templates is read_templates()'s result; script is vocab.js's text, needed when the theme asks for "vocabulary"."""
+def models(theme, stylesheet, parts, script=""):
+    """parts is read_parts()'s result; script is vocab.js's text, needed when the theme asks for "vocabulary"."""
     deck = theme["deck"]
-    vocab = vocab_models(theme, stylesheet, templates, script) if theme.get("vocabulary") else []
+    vocab = vocab_models(theme, stylesheet, parts, script) if theme.get("vocabulary") else []
     return [
-        {"model_name": f"{deck} · Basic", "in_order_fields": ["Front", "Back", SOURCE, FEEDBACK], "is_cloze": False, "css": stylesheet,
-         "card_templates": [_card("Card 1", "basic/", templates)]},
-        {"model_name": f"{deck} · Cloze", "in_order_fields": ["Text", "Extra", SOURCE, FEEDBACK], "is_cloze": True, "css": stylesheet,
-         "card_templates": [_card("Cloze", "cloze/", templates)]},
+        {"model_name": f"{deck} · Basic", "in_order_fields": _fields(parts, "basic", "Basic"), "is_cloze": False, "css": stylesheet,
+         "card_templates": [_card("Card 1", "basic/", parts)]},
+        {"model_name": f"{deck} · Cloze", "in_order_fields": _fields(parts, "cloze", "Cloze"), "is_cloze": True, "css": stylesheet,
+         "card_templates": [_card("Cloze", "cloze/", parts)]},
     ] + vocab
 
 
-def remote_models(theme, stylesheet, templates, script=""):
+def remote_models(theme, stylesheet, parts, script=""):
     """models() as anki_note_types_create arguments."""
     return [{"name": m["model_name"], "kind": "cloze" if m["is_cloze"] else "standard", "fields": m["in_order_fields"], "css": m["css"],
              "templates": [{"name": t["Name"], "question_format": t["Front"], "answer_format": t["Back"]} for t in m["card_templates"]]}
-            for m in models(theme, stylesheet, templates, script)]
+            for m in models(theme, stylesheet, parts, script)]
 
 
 def remote_media(f):
@@ -310,8 +314,8 @@ async def main():
     if any(not f["url"] for f in files):
         sys.exit("font problem: a Fontsource package has no version, so its files have no pinned url")
     media = [remote_media(f) for f in files]
-    card, page_css, templates, script = await asyncio.gather(
-        read_text(CARD_CSS), read_text(PREVIEW_CSS), read_templates(),
+    card, page_css, parts, script = await asyncio.gather(
+        read_text(CARD_CSS), read_text(PREVIEW_CSS), read_parts(),
         read_text(VOCAB_JS) if theme.get("vocabulary") else asyncio.sleep(0, ""))
     stylesheet = css(theme, card, files)
     sample = theme.get("sample") or {"stage": "01 Basics", "front": "Which eval step costs more: inference or scoring?",
@@ -320,7 +324,7 @@ async def main():
         write_text(os.path.join(out, "media.json"), json.dumps(media, indent=1)),
         write_text(os.path.join(out, "theme.css"), stylesheet),
         write_text(os.path.join(out, "models.json"),
-                   json.dumps(remote_models(theme, stylesheet, templates, script), ensure_ascii=False, indent=1)),
+                   json.dumps(remote_models(theme, stylesheet, parts, script), ensure_ascii=False, indent=1)),
         write_text(os.path.join(out, "preview.html"), preview(theme, stylesheet, sample, page_css)),
     )
     for mode in MODES:
