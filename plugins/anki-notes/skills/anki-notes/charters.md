@@ -52,8 +52,8 @@ Go through these for the subject and write down only the answers that differ fro
 Basic and Cloze cover most subjects. Look for something better only when the subject's cards keep the same multi-part shape. Check in this order:
 
 1. **Reuse what the user has.** If "List note types" shows a type that fits, read its fields and templates ("Read a note type") and use it. Never create a near-copy of a type the user already has.
-2. **The plugin's extra types**, each an add-on with its own guide under `note_types/` in this skill's directory. When a line below fits the deck, read that guide: it decides whether to propose the type and what the Conventions say if so, and you never design a type of your own for what one covers. When none fits, leave them out entirely: not in the draft, and not in the reply, even to say one isn't being suggested.
-   - `vocabulary`: a language learner at A2 or above who learns words from sentences they read. Read `note_types/vocabulary/guide.md` (question 3 gives the level).
+2. **The plugin's extra types**, each an add-on with its own guide under `note_types/` in this skill's directory. When a line below fits the deck, read that guide: it decides whether to propose the type and what the Conventions say if so, and you never design a type of your own for what one covers. When a type doesn't fit, leave it out entirely: not in the draft, and not in the reply, not even to say it exists, isn't being suggested, or could come later (a beginner hears nothing of the vocabulary pair).
+   - `vocabulary`: a language learner at A2 or above who learns words from sentences they read. Read `note_types/vocabulary/guide.md` (question 3 gives the level). Never design a vocabulary type of your own for a language deck: below A2, vocabulary stays on Basic and Cloze.
 3. **A new type is worth proposing when**:
    - Most cards share one shape with several parts (a word, the sentence it appeared in, a gloss, where it came from) that Basic would cram into one Back field.
    - One note should give cards for different skills from the same fields, such as recognizing a word and producing it.
