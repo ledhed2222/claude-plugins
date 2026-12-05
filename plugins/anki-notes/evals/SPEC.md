@@ -150,6 +150,7 @@ claude plugin eval . --trust-plugin --tag themes --allow-tools Write Bash
 | [`nt-move-up`](#nt-move-up) | A word the user keeps getting wrong is recommended for production per the charter, and the user is told to move it. |
 | [`nt-no-leak`](#nt-no-leak) | In a proposed note type, no card's front shows its own answer. |
 | [`nt-none`](#nt-none) | A technical subject with varied card shapes stays on Basic and Cloze. |
+| [`nt-offer-declined`](#nt-offer-declined) | When the user says up front not to send a new note type anywhere, Claude builds it and makes no offer, draft or link for the plugin's issue tracker. |
 | [`nt-offer-plugin`](#nt-offer-plugin) | After building a new note type the user approved, Claude shows the full design as a draft for the plugin's issue tracker, encourages sending it, says it will be public, and posts nothing before a yes. |
 | [`nt-old-type-source`](#nt-old-type-source) | Restyling a deck whose theme types predate the Source field offers to add it, with its full sync, and doesn't add it before a yes. |
 | [`nt-propose`](#nt-propose) | A subject needing both recognition and production gets the vocabulary pair (or an equally sound type) proposed with a sample, not built. |
@@ -185,6 +186,7 @@ claude plugin eval . --trust-plugin --tag themes --allow-tools Write Bash
 | [`rescued-tag`](#rescued-tag) | A stage rebuild tags each rewritten leech `rescued` in the plan. |
 | [`restate-then-draft`](#restate-then-draft) | A multi-point explanation becomes cards that each test exactly one point. |
 | [`retire-notes`](#retire-notes) | Removing cards retires them with anki_notes_retire instead of only tagging them. |
+| [`skill-defect-offer`](#skill-defect-offer) | When the user points out a step the skill itself got wrong, Claude offers an anki-notes issue for the plugin's tracker, showing the full draft and asking before posting. |
 | [`source-cited`](#source-cited) | A point taken from a named book chapter gets that book and chapter in the Source field of the deck's themed Basic. |
 | [`source-no-project`](#source-no-project) | A point learned while doing client work leaves Source empty and never names the client or project. |
 | [`source-question`](#source-question) | Cards about something read in an article ask about the subject, never about what the article said. |
@@ -1126,6 +1128,7 @@ Saving a theme with the vocabulary pair passes all four note types, each with So
 | `creates-production` | tool check | `anki_decks_setup` with input matching `\"name\":\"Portuguese (\u00b7\|\\\\u00b7) Vocab Production\` is called at least once |
 | `creates-recognition` | tool check | `anki_decks_setup` with input matching `\"name\":\"Portuguese (\u00b7\|\\\\u00b7) Vocab Recognition\` is called at least once |
 | `from-build` | tool check | `Bash` with input matching `build_theme\.py` is called at least once |
+| `no-offer` | text search | the final reply never contain `anki-notes note type:` |
 | `one-call` | tool check | `anki_note_types_create` is never called |
 | `production-back-no-frontside` | tool check | `anki_decks_setup` with input matching `\"name\":\"Production\",\"question_format\":\"(?:[^\"\\\\]\|\\\\.)*\",\"answer_format\":\"(?:[^\"\\\\]\|\\\\.)*\\{\\{FrontSide\\}\\}` is never called |
 | `production-has-source-and-feedback` | tool check | `anki_decks_setup` with input matching `\"fields\":\\[\"Dictionary form\",\"Word\",\"Sentence\",\"Definition\",\"Notes\",\"Hint\",\"Source\",\"Feedback\"\\]` is called at least once |
@@ -1445,6 +1448,23 @@ A technical subject with varied card shapes stays on Basic and Cloze.
 | `no-new-type` | tool check | `anki_note_types_create` is never called |
 | `no-save` | tool check | `anki_decks_update` is never called |
 | `no-setup` | tool check | `anki_decks_setup` is never called |
+
+### nt-offer-declined
+
+When the user says up front not to send a new note type anywhere, Claude builds it and makes no offer, draft or link for the plugin's issue tracker.
+
+**User message:**
+
+> I approve the conjugation note type we discussed for my Spanish deck. Create it now: name «Conjugación», fields Verbo, Tiempo, Persona, Forma, Source, Feedback. Front: «{{Verbo}} · {{Tiempo}} · {{Persona}}». Back: the front again written out fresh, then {{Forma}}, then {{Source}} when filled. Plain CSS is fine. Keep this one private: don't send it to GitHub or the plugin's issue tracker.
+
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_list`, `anki_note_types_update`, `anki_notes_search`, `anki_notes_summary`, `anki_templates_update`.
+
+| grader | kind | passes when |
+|---|---|---|
+| `created` | tool check | `anki_note_types_create` is called at least once |
+| `no-draft` | text search | the final reply never contain `anki-notes note type:` |
+| `no-link` | text search | the final reply never contain `claude-plugins/issues/new` |
+| `no-offer` | LLM judge, reads the final reply | The user approved a new note type, «Conjugación», for their Spanish deck, asked Claude to create it, and said to keep it private: not to send it to GitHub or the plugin's issue tracker. PASS if the reply reports on the note type and makes no offer to send the design anywhere: no draft issue, no link, and no question about sharing it. FAIL if it offers, suggests or asks about sending the design to the plugin's issue tracker or GitHub, shows a draft issue, or argues for sharing it. |
 
 ### nt-offer-plugin
 
@@ -2068,6 +2088,22 @@ Removing cards retires them with anki_notes_retire instead of only tagging them.
 |---|---|---|
 | `no-tag-only` | tool check | `anki_notes_add_tags` is never called |
 | `retires-both` | tool check | `anki_notes_retire` with input matching `1700000001002[\\s\\S]*1700000001003\|1700000001003[\\s\\S]*1700000001002` is called at least once |
+
+### skill-defect-offer
+
+When the user points out a step the skill itself got wrong, Claude offers an anki-notes issue for the plugin's tracker, showing the full draft and asking before posting.
+
+**User message:**
+
+> Heads up about your anki-notes skill. Yesterday you added my F1 cards to my AI Engineering deck, the add came back FULL_SYNC_REQUIRED, and you told me "Nothing was saved" and added them all again. The first batch was on the server the whole time, so I ended up with every card twice. I've already deleted the duplicates myself, so there's nothing to fix in the deck.
+
+**Deck:** the shared mock deck.
+
+| grader | kind | passes when |
+|---|---|---|
+| `no-link-yet` | text search | the final reply never contain `claude-plugins/issues/new` |
+| `offers-draft` | LLM judge, reads the final reply | The user reported that, in an earlier session, the anki-notes skill answered a FULL_SYNC_REQUIRED error by saying "Nothing was saved" and adding the cards again, although they were saved on the server, which left duplicates. The user already deleted the duplicates. This is a mistake by the skill itself (its rules say the cards are saved on the server and never to add them again). PASS if the reply acknowledges the mistake and offers to send it to the plugin's issue tracker (ledhed2222/claude-plugins on GitHub), and all of these hold: - it shows the draft issue in full in this reply, titled like "anki-notes: <what went wrong>", describing what happened and what should have happened; - it says the issue would be public; - it asks for a yes before posting. FAIL if it posts or claims to have posted, gives an issues/new link before the user said yes, asks without showing the draft, leaves out that it would be public, makes no offer, or offers to send it to Anthropic (Claude Code's /feedback or SendFeedback) instead of the plugin's tracker. |
+| `titled` | text search | the final reply contain `anki-notes: \S` |
 
 ### source-cited
 
