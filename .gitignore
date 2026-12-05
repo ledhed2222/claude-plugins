@@ -1,6 +1,12 @@
 # claude plugin eval reports
 evals/results/
-*.applied.json
+
+# python artifacts
 __pycache__/
 *.pyc
+
+# node installed packages
 node_modules/
+
+# macos artifacts
+.DS_Store

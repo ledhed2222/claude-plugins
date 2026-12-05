@@ -121,6 +121,8 @@ For a bulk restructure (re-reviewing or rebuilding a whole stage), read `stage-r
 
 To work through the user's feedback on cards ("incorporate my feedback", "fix my cards from my feedback"), read `feedback.md` first and follow it.
 
+When the user corrects something this skill itself got wrong (a step it skipped, a rule that misled you, a script that failed for a reason other than the cards), fix it for them first. Then offer it to the plugin's issue tracker, even when the skill's text already says the right thing: a rule that wasn't followed needs clearer wording or a check, and the plugin only learns that from a report. Offer it as `plugin-issues.md` says, titled `anki-notes: <what went wrong>`, with no template, each in its own issue. Never make a Claude Code `SendFeedback` draft for it: that goes to Anthropic, and the plugin never sees it.
+
 Edits to existing cards (`anki_notes_update_fields`) keep review history. Never delete notes yourself: retire them with `anki_notes_retire` (tags them `to-delete` and suspends their cards) and tell the user, who deletes them in the browser.
 
 ## When Anki can't be reached
