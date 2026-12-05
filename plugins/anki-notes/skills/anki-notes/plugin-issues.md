@@ -1,6 +1,6 @@
 # Sending what you learned to the plugin
 
-Read this when `feedback.md` or `note-types.md` sends you here with drafts for the plugin's issue tracker (`ledhed2222/claude-plugins` on GitHub).
+Read this when `feedback.md` or `note-types.md` sends you here with drafts for the plugin's issue tracker (`ledhed2222/claude-plugins` on GitHub). The guide that sends you says which issue template its drafts use and whether drafts with the same title collect in one issue.
 
 What one user's deck teaches is the best material the plugin has: a rule a card broke, or a note type nobody had needed before, is how the skill improves for everyone who uses it. The vocabulary pair began as one user's note type. So make the offer warmly and mean it: say that sending it makes the skill better for every learner, this user included the next time a deck needs the same thing, and that it takes one yes.
 
@@ -13,5 +13,5 @@ What one user's deck teaches is the best material the plugin has: a rule a card 
 
 ## Posting
 
-- **With the GitHub CLI** (a shell with `gh` signed in): for each draft, look for an open issue with its title (`gh issue list -R ledhed2222/claude-plugins --state open --search 'in:title "<title>"'`). Add the draft to it as a comment (`gh issue comment`), or open the issue when there is none (`gh issue create`). Give the links, and thank the user.
-- **Otherwise** (claude.ai, or no `gh`): give one link per draft that opens a new issue already filled in, `https://github.com/ledhed2222/claude-plugins/issues/new?title=<title>&body=<body>`, both URL-encoded. Every link carries the body: never give a title-only link and ask the user to paste the text. Keep each body under about 6,000 characters so the link opens; split a longer one across two links.
+- **With the GitHub CLI** (a shell with `gh` signed in): when the guide says drafts with the same title collect in one issue, look for an open issue with that title (`gh issue list -R ledhed2222/claude-plugins --state open --search 'in:title "<title>"'`) and add the draft to it as a comment (`gh issue comment`). Otherwise, or when there is none, open a new issue (`gh issue create`). Give the links, and thank the user.
+- **Otherwise** (claude.ai, or no `gh`): give one link per draft that opens a new issue already filled in, `https://github.com/ledhed2222/claude-plugins/issues/new?template=<template>&title=<title>&body=<body>`, with the template the guide names and the title and body URL-encoded. Never add `labels=`: GitHub answers 404 to anyone who can't label issues, and the template adds the labels. Every link carries the body: never give a title-only link and ask the user to paste the text. Keep each body under about 6,000 characters so the link opens; split a longer one across two links.

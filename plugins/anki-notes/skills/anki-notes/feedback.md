@@ -33,6 +33,6 @@ During review the user flags a badly made note by typing why into its `Feedback`
 
    A note the user turned down keeps its `Feedback`, so it comes up again next time.
 7. **Report** in one line: how many notes were fixed, by cause, whether the charter changed, and what is still pending.
-8. **Offer to send it to the plugin, with the drafts.** After a run that fixed at least one note, read `plugin-issues.md` and end the step 7 message with the drafts and its one question. Draft one entry per cause, titled `anki-notes feedback: <cause>`: the rule involved and whether the gap is in `SKILL.md` or only in one deck's charter, then for each note the user's text and its fields before and after. Offer and post them as `plugin-issues.md` says.
+8. **Offer to send it to the plugin, with the drafts.** After a run that fixed at least one note, read `plugin-issues.md` and end the step 7 message with the drafts and its one question. Draft one entry per cause, titled `anki-notes feedback: <cause>`: the rule involved and whether the gap is in `SKILL.md` or only in one deck's charter, then for each note the user's text and its fields before and after. Their template is `anki-notes-feedback.md`. Drafts with the same cause collect in one issue, except `other`, which always opens its own. Offer and post them as `plugin-issues.md` says.
 
 Never delete notes yourself, and never write to `Feedback` outside step 6.
