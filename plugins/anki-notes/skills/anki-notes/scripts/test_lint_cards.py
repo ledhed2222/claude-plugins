@@ -113,7 +113,7 @@ if __name__ == "__main__":
     unittest.main()
 
 
-def _vocab(word, sentence, model="Spanish · Recognition", **extra):
+def _vocab(word, sentence, model="Spanish · Vocab Recognition", **extra):
     fields = {"Lemma": "frenar", "Word": word, "Sentence": sentence, "Definition": "braked", **extra}
     return {"model": model, "fields": fields, "tags": _TAGS}
 
@@ -131,7 +131,7 @@ class VocabLintTests(unittest.TestCase):
                          [("error", "word-not-in-sentence: dar not found in the Sentence")])
 
     def test_production_needs_a_hint(self):
-        card = _vocab("frenó", "Frenó.", model="Spanish · Production")
+        card = _vocab("frenó", "Frenó.", model="Spanish · Vocab Production")
         self.assertEqual(_msgs(card), ["empty: empty Hint"])
         self.assertEqual(lint(dict(card, fields=dict(card["fields"], Hint="braked"))), [])
 

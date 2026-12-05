@@ -14,7 +14,7 @@ match the stages; --others (the other top-level decks' description replies)
 checks the tag prefix isn't already taken. --new-deck takes the anki_decks_setup
 arguments about to be sent and checks, before a new deck is saved, that the call
 makes note types, each with Source and Feedback fields (no template shows Feedback), and that
-Conventions name the deck's theme note types ("<name> · Basic", "· Cloze", "· Recognition" or "· Production")
+Conventions name the deck's theme note types ("<name> · Basic", "· Cloze", "· Vocab Recognition" or "· Vocab Production")
 among them. Exit 1 on any error.
 
 edit replaces one section's body, writes the full new text to out.md and
@@ -98,7 +98,7 @@ def lint(text, other_prefixes=(), subdecks=None, themed_deck=None):
     return out
 
 
-_THEME_KINDS = ("Basic", "Cloze", "Recognition", "Production")  # build_theme.py's note types
+_THEME_KINDS = ("Basic", "Cloze", "Vocab Recognition", "Vocab Production")  # build_theme.py's note types
 
 
 def note_type_findings(note_types):
@@ -132,31 +132,22 @@ def _flag_values(args, flag):
     return rest[:next((i for i, a in enumerate(rest) if a.startswith("--")), len(rest))]
 
 
-async def _read(path):
-    def _read():
-        with open(path) as f:
-            return f.read()
-    return await asyncio.to_thread(_read)
-
-
 async def main():
+    sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))  # -I leaves this dir off sys.path
+    from files import read_json, read_text, write_text
     args = sys.argv[1:]
     if not args or args[0] not in ("lint", "edit"):
         sys.exit(__doc__)
     if args[0] == "edit":
         if len(args) != 5:
             sys.exit(__doc__)
-        old, body = await _read(args[1]), await _read(args[3])
+        old, body = await asyncio.gather(read_text(args[1]), read_text(args[3]))
         new = edit(old, args[2], body)
 
-        def write():
-            with open(args[4], "w") as f:
-                f.write(new)
-        await asyncio.to_thread(write)
+        await write_text(args[4], new)
         sys.stdout.writelines(difflib.unified_diff(old.splitlines(True), new.splitlines(True), "old", "new"))
         return
 
-    sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))  # -I leaves this dir off sys.path
     from replies import ReplyError, decks, description, read
     path = args[1] if len(args) > 1 and not args[1].startswith("--") else None
     if not path:
@@ -166,7 +157,7 @@ async def main():
     if "--new-deck" in args and not setup_path:
         sys.exit(__doc__)
     try:
-        text = description((await read([path]))[0])[1] if path.endswith(".json") else await _read(path)
+        text = description((await read([path]))[0])[1] if path.endswith(".json") else await read_text(path)
         others = [prefix(description(p)[1]) for p in await read(_flag_values(args, "--others"))]
         names = list(decks(await read(_flag_values(args, "--decks"))))
     except ReplyError as e:
@@ -175,7 +166,7 @@ async def main():
     subs = [n[len(deck) + 2:] for n in names if n.startswith(deck + "::") and "::" not in n[len(deck) + 2:]] if deck and names else None
     if not text:
         sys.exit("no charter text")
-    setup = json.loads(await _read(setup_path)) if setup_path else None
+    setup = await read_json(setup_path) if setup_path else None
     findings = lint(text, others, subs, setup["name"] if setup else None)
     if setup:
         types = setup.get("note_types") or []

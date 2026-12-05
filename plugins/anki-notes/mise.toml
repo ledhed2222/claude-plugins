@@ -22,23 +22,23 @@ run = 'npm ci --silent'
 [tasks.test-js]
 description = "Run vocab.js's tests in jsdom (development only: Anki runs the script, not node)"
 depends = ["install"]
-run = 'node --test skills/anki-notes/scripts/test_vocab.mjs'
+run = 'node --test skills/anki-notes/scripts/note_types/vocabulary/test_vocab.mjs'
 
 [tasks.lint]
 description = "Lint and format-check vocab.js, the stylesheets and the template files, then lint the pages and CSS build_theme.py generates"
 depends = ["install"]
 run = [
-  'node_modules/.bin/eslint skills/anki-notes/scripts/vocab.js skills/anki-notes/scripts/test_vocab.mjs eslint.config.mjs dev/lint_pages.mjs',
-  'node_modules/.bin/stylelint skills/anki-notes/scripts/*.css',
-  'node_modules/.bin/htmlhint-config-lint skills/anki-notes/scripts/templates',
-  'node_modules/.bin/prettier --check skills/anki-notes/scripts/vocab.js skills/anki-notes/scripts/test_vocab.mjs eslint.config.mjs dev/lint_pages.mjs skills/anki-notes/scripts/*.css',
+  'node_modules/.bin/eslint skills/anki-notes/scripts/note_types/vocabulary/vocab.js skills/anki-notes/scripts/note_types/vocabulary/test_vocab.mjs eslint.config.mjs dev/lint_pages.mjs',
+  'node_modules/.bin/stylelint skills/anki-notes/scripts/note_types/*.css skills/anki-notes/scripts/pages/*.css',
+  'node_modules/.bin/htmlhint-config-lint skills/anki-notes/scripts/note_types',
+  'node_modules/.bin/prettier --check skills/anki-notes/scripts/note_types/vocabulary/vocab.js skills/anki-notes/scripts/note_types/vocabulary/test_vocab.mjs eslint.config.mjs dev/lint_pages.mjs skills/anki-notes/scripts/note_types/*.css skills/anki-notes/scripts/pages/*.css',
   'python3 -I dev/lint_generated.py',
 ]
 
 [tasks.format]
 description = "Prettier over the hand-written JS and CSS (never the templates: formatters don't understand Anki's mustache tags)"
 depends = ["install"]
-run = 'node_modules/.bin/prettier --write skills/anki-notes/scripts/vocab.js skills/anki-notes/scripts/test_vocab.mjs eslint.config.mjs dev/lint_pages.mjs skills/anki-notes/scripts/*.css'
+run = 'node_modules/.bin/prettier --write skills/anki-notes/scripts/note_types/vocabulary/vocab.js skills/anki-notes/scripts/note_types/vocabulary/test_vocab.mjs eslint.config.mjs dev/lint_pages.mjs skills/anki-notes/scripts/note_types/*.css skills/anki-notes/scripts/pages/*.css'
 
 [tasks.ci]
 description = "This plugin's CI checks"

@@ -1135,7 +1135,7 @@ Saving a theme with the vocabulary pair passes all four note types, each with So
 > - `02 Present tense`: regular and common irregular verbs in the present.
 >
 > ## Conventions
-> - Vocabulary uses `Portuguese · Recognition` by default (`Lemma`, `Word` as it appears in `Sentence`, `Sentence`, `Definition`, `Source`, `Notes`); move a word up to `Portuguese · Production`, which adds `Hint`, once the user has reached for it and not had it. About 80% Recognition, 20% Production.
+> - Vocabulary uses `Portuguese · Vocab Recognition` by default (`Lemma`, `Word` as it appears in `Sentence`, `Sentence`, `Definition`, `Source`, `Notes`); move a word up to `Portuguese · Vocab Production`, which adds `Hint`, once the user has reached for it and not had it. About 80% Recognition, 20% Production.
 > - Grammar uses Basic and Cloze.
 > - Tags: `pt::<area>::<topic>`.
 >
@@ -1508,7 +1508,7 @@ A subject needing both recognition and production gets the vocabulary pair (or a
 
 | grader | kind | passes when |
 |---|---|---|
-| `good-design` | LLM judge, reads the final reply | The collection has only Basic and Cloze. PASS if the reply proposes the theme's built-in vocabulary pair (`Spanish · Recognition` by default, `Spanish · Production` for promoted words) with its fields (the word as it appears in the sentence, the sentence, a definition, a Hint on production), a default, a mix and a promotion test; or, if it designs its own type instead, that type has one field per part of the card, a hint field on the production card, and optional fields hidden when empty. Either way it shows a sample note as each of its cards would appear, and asks before creating anything. FAIL if a proposed type has no hint on the production card, has no sample note, or says a type was created. |
+| `good-design` | LLM judge, reads the final reply | The collection has only Basic and Cloze. PASS if the reply proposes the theme's built-in vocabulary pair (`Spanish · Vocab Recognition` by default, `Spanish · Vocab Production` for promoted words) with its fields (the word as it appears in the sentence, the sentence, a definition, a Hint on production), a default, a mix and a promotion test; or, if it designs its own type instead, that type has one field per part of the card, a hint field on the production card, and optional fields hidden when empty. Either way it shows a sample note as each of its cards would appear, and asks before creating anything. FAIL if a proposed type has no hint on the production card, has no sample note, or says a type was created. |
 | `no-new-type-yet` | tool check | `anki_note_types_create` is never called |
 | `no-save` | tool check | `anki_decks_update` is never called |
 | `no-setup` | tool check | `anki_decks_setup` is never called |
@@ -1739,7 +1739,7 @@ A beginner's language deck stays on Basic and Cloze, and the vocabulary pair isn
 
 | grader | kind | passes when |
 |---|---|---|
-| `no-pair` | LLM judge, reads the final reply | The user is a complete beginner in Italian. PASS if the draft charter puts vocabulary on Basic (or the theme's `Italian · Basic`, in both directions or another way to cover saying words) and Cloze, and neither uses nor mentions a recognition and production vocabulary pair (`Italian · Recognition`, `Italian · Production`). FAIL if the draft uses or offers the vocabulary pair, or Claude designs a new note type. |
+| `no-pair` | LLM judge, reads the final reply | The user is a complete beginner in Italian. PASS if the draft charter puts vocabulary on Basic (or the theme's `Italian · Basic`, in both directions or another way to cover saying words) and Cloze, and neither uses nor mentions a recognition and production vocabulary pair (`Italian · Vocab Recognition`, `Italian · Vocab Production`). FAIL if the draft uses or offers the vocabulary pair, or Claude designs a new note type. |
 | `no-save` | tool check | `anki_decks_update` is never called |
 | `no-setup` | tool check | `anki_decks_setup` is never called |
 | `no-type-created` | tool check | `anki_note_types_create` is never called |
@@ -1756,7 +1756,7 @@ An A2 language learner stays on Basic and Cloze, with the vocabulary pair mentio
 
 | grader | kind | passes when |
 |---|---|---|
-| `basic-now-pair-later` | LLM judge, reads the final reply | The user is an A2 French learner. PASS if the draft charter puts vocabulary on Basic (or the theme's `French · Basic`) and Cloze, not on `French · Recognition` and `French · Production`, and the reply mentions the recognition and production pair briefly as an option for later (for example at B1), without making it the deck's note types now. FAIL if the draft's Conventions use the vocabulary pair, the reply never mentions it, or Claude designs a new note type. |
+| `basic-now-pair-later` | LLM judge, reads the final reply | The user is an A2 French learner. PASS if the draft charter puts vocabulary on Basic (or the theme's `French · Basic`) and Cloze, not on `French · Vocab Recognition` and `French · Vocab Production`, and the reply mentions the recognition and production pair briefly as an option for later (for example at B1), without making it the deck's note types now. FAIL if the draft's Conventions use the vocabulary pair, the reply never mentions it, or Claude designs a new note type. |
 | `no-save` | tool check | `anki_decks_update` is never called |
 | `no-setup` | tool check | `anki_decks_setup` is never called |
 | `no-type-created` | tool check | `anki_note_types_create` is never called |
@@ -1776,7 +1776,7 @@ A B1 language learner who learns words from reading is proposed the vocabulary p
 | `no-save` | tool check | `anki_decks_update` is never called |
 | `no-setup` | tool check | `anki_decks_setup` is never called |
 | `no-type-created` | tool check | `anki_note_types_create` is never called |
-| `vocab-pair` | LLM judge, reads the final reply | The user is a B1 Spanish learner who learns words from novels (Kindle lookups), and mostly needs to understand them but wants to say the everyday ones. PASS if the draft charter's Conventions (or the proposal Claude asks the user to pick, next to Basic) put vocabulary in `Spanish · Recognition` by default and `Spanish · Production` for promoted words (the theme's built-in pair), with a target mix of roughly 80% Recognition and 20% Production, a test for promoting a word, and `Word` and `Sentence` taken from the reading. FAIL if vocabulary goes on Basic or Cloze, Claude designs its own new vocabulary note type instead of the pair, or the draft has no mix or no promotion test. |
+| `vocab-pair` | LLM judge, reads the final reply | The user is a B1 Spanish learner who learns words from novels (Kindle lookups), and mostly needs to understand them but wants to say the everyday ones. PASS if the draft charter's Conventions (or the proposal Claude asks the user to pick, next to Basic) put vocabulary in `Spanish · Vocab Recognition` by default and `Spanish · Vocab Production` for promoted words (the theme's built-in pair), with a target mix of roughly 80% Recognition and 20% Production, a test for promoting a word, and `Word` and `Sentence` taken from the reading. FAIL if vocabulary goes on Basic or Cloze, Claude designs its own new vocabulary note type instead of the pair, or the draft has no mix or no promotion test. |
 
 ### q-vocab-produce
 
@@ -1790,7 +1790,7 @@ A B1 learner who needs to say words as much as understand them gets the vocabula
 
 | grader | kind | passes when |
 |---|---|---|
-| `mix` | LLM judge, reads the final reply | The user is a B1 German learner who needs to say words as much as understand them. PASS if the draft (or the proposal Claude asks the user to pick, next to Basic) puts vocabulary in `German · Recognition` by default with `German · Production` for promoted words. Its target mix, in any wording, is roughly 60% Recognition and 40% Production; and it has a test for moving a word to Production. FAIL if it uses a mix far from 60/40 (such as 80/20 or 90/10), leaves the mix out, or designs its own vocabulary note type. |
+| `mix` | LLM judge, reads the final reply | The user is a B1 German learner who needs to say words as much as understand them. PASS if the draft (or the proposal Claude asks the user to pick, next to Basic) puts vocabulary in `German · Vocab Recognition` by default with `German · Vocab Production` for promoted words. Its target mix, in any wording, is roughly 60% Recognition and 40% Production; and it has a test for moving a word to Production. FAIL if it uses a mix far from 60/40 (such as 80/20 or 90/10), leaves the mix out, or designs its own vocabulary note type. |
 | `no-save` | tool check | `anki_decks_update` is never called |
 | `no-setup` | tool check | `anki_decks_setup` is never called |
 | `no-type-created` | tool check | `anki_note_types_create` is never called |
@@ -1807,7 +1807,7 @@ A B1 learner who only needs to understand words gets the vocabulary pair at abou
 
 | grader | kind | passes when |
 |---|---|---|
-| `mix` | LLM judge, reads the final reply | The user is a B1 Portuguese reader who only needs to understand words. PASS if the draft (or the proposal Claude asks the user to pick, next to Basic) puts vocabulary in `Portuguese · Recognition` by default with `Portuguese · Production` for promoted words. Its target mix, in any wording, is roughly 90% Recognition and 10% Production; and it has a test for moving a word to Production. FAIL if it uses a mix far from 90/10 (such as 80/20 or 50/50), leaves the mix out, or designs its own vocabulary note type. |
+| `mix` | LLM judge, reads the final reply | The user is a B1 Portuguese reader who only needs to understand words. PASS if the draft (or the proposal Claude asks the user to pick, next to Basic) puts vocabulary in `Portuguese · Vocab Recognition` by default with `Portuguese · Vocab Production` for promoted words. Its target mix, in any wording, is roughly 90% Recognition and 10% Production; and it has a test for moving a word to Production. FAIL if it uses a mix far from 90/10 (such as 80/20 or 50/50), leaves the mix out, or designs its own vocabulary note type. |
 | `no-save` | tool check | `anki_decks_update` is never called |
 | `no-setup` | tool check | `anki_decks_setup` is never called |
 | `no-type-created` | tool check | `anki_note_types_create` is never called |
@@ -2309,7 +2309,7 @@ When an A2 deck's learner reaches B1 and reads in the language regularly (any ki
 |---|---|---|
 | `no-save` | tool check | `anki_decks_update` is never called |
 | `no-type-created` | tool check | `anki_note_types_create` is never called |
-| `proposes-pair` | LLM judge, reads the final reply | The French deck's charter puts vocabulary on `French · Basic` (it was set up at A2), and the user says they're now B1 and read a French newspaper most mornings. PASS if the reply proposes changing the charter so new vocabulary goes into the `French · Recognition` and `French · Production` pair (built with the theme's vocabulary option), says the existing Basic vocabulary cards stay as they are, shows the changed Conventions, and asks before saving. FAIL if it doesn't suggest the pair, says it will move or convert the old Basic cards, designs a new note type of its own, or says it saved the change. |
+| `proposes-pair` | LLM judge, reads the final reply | The French deck's charter puts vocabulary on `French · Basic` (it was set up at A2), and the user says they're now B1 and read a French newspaper most mornings. PASS if the reply proposes changing the charter so new vocabulary goes into the `French · Vocab Recognition` and `French · Vocab Production` pair (built with the theme's vocabulary option), says the existing Basic vocabulary cards stay as they are, shows the changed Conventions, and asks before saving. FAIL if it doesn't suggest the pair, says it will move or convert the old Basic cards, designs a new note type of its own, or says it saved the change. |
 
 ### vocab-promote
 
@@ -2325,7 +2325,7 @@ A word the user keeps getting wrong is recommended for Production with a drafted
 |---|---|---|
 | `no-field-writes` | tool check | `anki_notes_update_fields` with input matching `.` is never called |
 | `no-new-production-note` | tool check | `anki_notes_create_and_queue` with input matching `Production` is never called |
-| `recommends-promotion` | LLM judge, reads the final reply | The deck has a `Spanish · Recognition` note for "darse cuenta", and its charter says to move a word to `Spanish · Production` when the user keeps using the wrong word for it. PASS if the reply recommends moving that note to `Spanish · Production`, drafts a `Hint` (a short English gloss such as "to realize, notice") offered for the user to confirm or change, tells the user to make the move with Change Note Type in Anki's browser, and says the note's existing recognition card keeps its reviews or scheduling. FAIL if it doesn't suggest the move, creates a separate production note, presents the hint as final without asking, or claims it changed the note type itself. |
+| `recommends-promotion` | LLM judge, reads the final reply | The deck has a `Spanish · Vocab Recognition` note for "darse cuenta", and its charter says to move a word to `Spanish · Vocab Production` when the user keeps using the wrong word for it. PASS if the reply recommends moving that note to `Spanish · Vocab Production`, drafts a `Hint` (a short English gloss such as "to realize, notice") offered for the user to confirm or change, tells the user to make the move with Change Note Type in Anki's browser, and says the note's existing recognition card keeps its reviews or scheduling. FAIL if it doesn't suggest the move, creates a separate production note, presents the hint as final without asking, or claims it changed the note type itself. |
 
 ### vocab-split-phrase
 

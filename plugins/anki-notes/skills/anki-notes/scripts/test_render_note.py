@@ -1,11 +1,9 @@
 import unittest
 
 from fixtures import raw, run_script
-from build_theme import read_templates, remote_models
+from build_theme import remote_models
 from render_note import check, create_findings
-from test_build_theme import GOOD as _THEME
-
-TEMPLATES = read_templates()
+from test_build_theme import GOOD as _THEME, TEMPLATES
 
 _BASIC = {"Card 1": {"Front": "{{Front}}", "Back": "{{FrontSide}}<hr id=answer>{{Back}}"}}
 _CLOZE = {"Cloze": {"Front": "{{cloze:Text}}", "Back": "{{cloze:Text}}<br />{{Extra}}"}}

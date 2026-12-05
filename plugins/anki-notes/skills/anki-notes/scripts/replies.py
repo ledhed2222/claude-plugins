@@ -10,7 +10,8 @@ Standard library only (Python 3.9+), so it runs in any sandbox.
 """
 import asyncio
 import json
-import sys
+
+from files import read_text
 
 
 class ReplyError(Exception):
@@ -57,12 +58,6 @@ def parse(text):
 
 async def read(paths, errors=False):
     """The payload of every saved reply, in order, across files. errors: return a tool error as a ReplyError instead of raising it."""
-    def _text(path):
-        if path == "-":
-            return sys.stdin.read()
-        with open(path) as f:
-            return f.read()
-
     def _payload(raw):
         try:
             return unwrap(raw)
@@ -70,7 +65,7 @@ async def read(paths, errors=False):
             if errors:
                 return e
             raise
-    texts = await asyncio.gather(*(asyncio.to_thread(_text, p) for p in paths))
+    texts = await asyncio.gather(*(read_text(p) for p in paths))
     return [_payload(raw) for t in texts for raw in parse(t)]
 
 

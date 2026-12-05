@@ -17,9 +17,13 @@ Exit 1 on any error, or on any warning with --strict.
 """
 import asyncio
 import json
+import os
 import re
 import sys
 import unicodedata
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))  # -I leaves this dir off sys.path
+from files import read_text  # noqa: E402
 
 _YESNO = re.compile(r"^\s*(is|are|was|were|does|do|did|can|could|should|will|would|has|have|had)\b", re.I)
 _LIST_ASK = re.compile(r"\b(name|list|give|state)\s+(all|the\s+(two|three|four|five|six|\d+))\b|\ban example of\b|\bgive an? example\b", re.I)
@@ -99,8 +103,8 @@ def lint(card, prefix=None, skip=()):
                 add("warn", "long-answer", f"cloze answer is long ({len(text(ans).split())} words): split the note")
         if re.search(r"\{\{c\d+::\s*\}\}", body):
             add("error", "cloze", "empty cloze deletion")
-    elif model.endswith((" · Recognition", " · Production")):  # a deck theme's vocabulary pair
-        need = ["Lemma", "Word", "Sentence", "Definition"] + (["Hint"] if model.endswith(" · Production") else [])
+    elif model.endswith((" · Vocab Recognition", " · Vocab Production")):  # a deck theme's vocabulary pair
+        need = ["Lemma", "Word", "Sentence", "Definition"] + (["Hint"] if model.endswith(" · Vocab Production") else [])
         empty = [n for n in need if not text(f.get(n, ""))]
         if empty:
             add("error", "empty", f"empty {', '.join(empty)}")
@@ -148,10 +152,7 @@ def parse_cards(raw):
 
 
 async def read_cards(path):
-    def read():
-        with open(path) as f:
-            return f.read()
-    return parse_cards(await asyncio.to_thread(read))
+    return parse_cards(await read_text(path))
 
 
 async def main():

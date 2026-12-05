@@ -159,10 +159,9 @@ async def main():
 
     path = args[1] if args[0] == "--create" and len(args) > 1 else args[0]
 
-    def read():
-        with open(path) as f:
-            return json.load(f)
-    data = await asyncio.to_thread(read)
+    sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))  # -I leaves this dir off sys.path
+    from files import read_json
+    data = await read_json(path)
     if args[0] == "--create":
         findings = create_findings(data if isinstance(data, list) else [data])
         for sev, msg in findings:
@@ -170,7 +169,6 @@ async def main():
         print(f"{len(findings)} findings")
         sys.exit(1 if findings else 0)
     if "--templates" in args:
-        sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))  # -I leaves this dir off sys.path
         from replies import ReplyError, read, templates as read_templates
         try:
             templates = read_templates((await read([args[args.index("--templates") + 1]]))[0])

@@ -1,12 +1,19 @@
+import asyncio
 import json
 import os
 import re
 import unittest
 
+from files import read_text
 from fixtures import check_call
-from build_theme import CARD_CSS, check, compare_page, contrast, css, font_faces, layout_line, models, read_templates, remote_media, remote_models, used_fonts
+from build_theme import CARD_CSS, VOCAB_JS, check, compare_page, contrast, css, font_faces, layout_line, models, read_templates, remote_media, remote_models, used_fonts
 
-TEMPLATES = read_templates()
+
+async def _load():
+    return await asyncio.gather(read_templates(), read_text(CARD_CSS), read_text(VOCAB_JS))
+
+
+TEMPLATES, CARD, VOCAB_SRC = asyncio.run(_load())
 
 GOOD = {
     "deck": "Spanish", "mood": "warm",
@@ -16,8 +23,6 @@ GOOD = {
 }
 
 
-with open(CARD_CSS) as _f:
-    CARD = _f.read()
 
 
 def _css(theme, files=()):
@@ -219,7 +224,7 @@ class VocabularyTests(unittest.TestCase):
 
     def test_only_built_when_asked(self):
         self.assertEqual(len(models(GOOD, "", TEMPLATES)), 2)
-        self.assertEqual([m["model_name"] for m in self.pair()], ["Spanish · Recognition", "Spanish · Production"])
+        self.assertEqual([m["model_name"] for m in self.pair()], ["Spanish · Vocab Recognition", "Spanish · Vocab Production"])
 
     def test_production_first_card_is_recognitions_card(self):
         """Promotion is a note type change: cards map by template name, then position, so the
@@ -284,9 +289,7 @@ class VocabScriptTests(unittest.TestCase):
     """Static checks on vocab.js for what jsdom can't catch: AnkiMobile's WKWebView and re-runs."""
 
     def setUp(self):
-        with open(os.path.join(os.path.dirname(__file__), "vocab.js")) as f:
-            src = f.read()
-        self.code = "\n".join(l for l in src.splitlines() if not l.lstrip().startswith("//")).strip()
+        self.code = "\n".join(l for l in VOCAB_SRC.splitlines() if not l.lstrip().startswith("//")).strip()
 
     def test_wrapped_in_an_iife(self):
         self.assertTrue(self.code.startswith(";(function () {") and self.code.endswith("})()"))

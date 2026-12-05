@@ -1,13 +1,11 @@
 import unittest
 
-from build_theme import read_templates, remote_models
+from build_theme import remote_models
 from charter import edit, lint, note_type_findings, prefix, stages
-from test_build_theme import GOOD as _THEME
+from test_build_theme import GOOD as _THEME, TEMPLATES
 
 from fixtures import check_call, load, raw, run_script
 from replies import ReplyError, description, error_code
-
-TEMPLATES = read_templates()
 
 _GOOD = """## Scope
 Spanish for living in Madrid: everyday conversation and reading. In: present and past tenses, ser vs estar, common verbs.
@@ -142,7 +140,7 @@ class CharterLintReplyTests(unittest.TestCase):
         self.assertIn("Conventions name Spanish · Basic, but the call doesn't make it", r.stdout)
 
     def test_new_deck_with_the_vocabulary_pair(self):
-        themed = _GOOD.replace("- Tags:", "- Vocabulary in `Spanish · Recognition`, promoted to `Spanish · Production`.\n- Tags:")
+        themed = _GOOD.replace("- Tags:", "- Vocabulary in `Spanish · Vocab Recognition`, promoted to `Spanish · Vocab Production`.\n- Tags:")
         setup = {"name": "Spanish", "charter": themed, "stages": ["01 Sounds and spelling", "02 Present tense"],
                  "note_types": remote_models(dict(_THEME, vocabulary=True), "body {}", TEMPLATES, "(function () {})()")}
         r = self.lint("charter.md", "--new-deck", "setup.json", files={"charter.md": themed, "setup.json": setup})
@@ -151,7 +149,7 @@ class CharterLintReplyTests(unittest.TestCase):
         r = self.lint("charter.md", "--new-deck", "setup.json",
                       files={"charter.md": themed, "setup.json": dict(setup, note_types=remote_models(_THEME, "body {}", TEMPLATES))})
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
-        self.assertIn("Conventions name Spanish · Recognition, but the call doesn't make it", r.stdout)
+        self.assertIn("Conventions name Spanish · Vocab Recognition, but the call doesn't make it", r.stdout)
 
     def test_error_reply_is_refused(self):
         r = self.lint("charter.md", "--others", "other.json", files={"charter.md": _GOOD, "other.json": raw("unreachable")})
