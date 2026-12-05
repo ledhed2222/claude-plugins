@@ -5,6 +5,8 @@ python = "latest"
 "npm:npm" = "latest"
 node = "lts"
 yq = "latest"
+# for `claude plugin validate` and `claude plugin eval`: the native binary, since npm 12 blocks the npm package's install script
+claude = "latest"
 
 [tasks.validate]
 description = "Validate the marketplace and every plugin, and parse every SKILL.md frontmatter as strict YAML"

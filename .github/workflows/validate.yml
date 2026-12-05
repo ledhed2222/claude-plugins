@@ -16,6 +16,4 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: jdx/mise-action@v5
-      # npm 12 blocks install scripts by default, and this postinstall downloads claude's native binary
-      - run: npm install -g --allow-scripts=@anthropic-ai/claude-code @anthropic-ai/claude-code
       - run: mise run ci
