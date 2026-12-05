@@ -16,14 +16,14 @@ cloze exception, so Claude fixes or explains them, never silently ignores).
 Exit 1 on any error, or on any warning with --strict.
 """
 import asyncio
+import importlib.util
 import json
 import os
 import re
 import sys
-import unicodedata
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))  # -I leaves this dir off sys.path
-from build_theme import extra_type_ids, read_types  # noqa: E402
+from build_theme import NOTE_TYPES, extra_type_ids, read_types  # noqa: E402
 from files import read_text  # noqa: E402
 
 _YESNO = re.compile(r"^\s*(is|are|was|were|does|do|did|can|could|should|will|would|has|have|had)\b", re.I)
@@ -66,39 +66,28 @@ def unsafe_html(html):
     return out
 
 
-def _fold(s):
-    return "".join(c for c in unicodedata.normalize("NFD", s) if not unicodedata.combining(c)).casefold()
+def _load_check(type_id):
+    """note_types/<id>/lint.py's check(fields), or None: a type's own card checks live in its folder."""
+    path = os.path.join(NOTE_TYPES, type_id, "lint.py")
+    if not os.path.isfile(path):
+        return None
+    spec = importlib.util.spec_from_file_location(f"_note_type_{type_id}", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.check
 
 
-def word_missing(word, sentence):
-    """The parts of a vocabulary note's Word (split on |) that vocab.js can't find in its Sentence, even
-    ignoring accents and case. A part it can't find leaves the production front unblanked: the answer shows."""
-    hay = _fold(text(sentence))
-    out = []
-    for part in [p.strip() for p in text(word).split("|") if p.strip()]:
-        pat = r"\s+".join(re.escape(w) for w in _fold(part).split())
-        if not re.search(rf"(?<![^\W\d_])(?:{pat})(?![^\W\d_])", hay):
-            out.append(part)
-    return out
-
-
-def _vocabulary(f):
-    missing = word_missing(f["Word"], f["Sentence"])
-    # not skippable: the production card would show its answer
-    return [("error", f"word-not-in-sentence: {', '.join(missing)} not found in the Sentence")] if missing else []
-
-
-# checks particular to one extra type, by its folder id under note_types/, run once its required fields are filled
-_TYPE_CHECKS = {"vocabulary": _vocabulary}
-
-
-def extra_specs(types):
-    """{type name: (folder id, its type.json entry)} for build_theme.read_types()'s extra types, for lint()."""
-    return {name: (i, spec) for i in extra_type_ids(types) for name, spec in types[i]["type"]["types"].items()}
+def extra_specs(types, checks=None):
+    """{type name: (its type.json entry, its folder's check or None)} for read_types()'s extra types, for lint()."""
+    checks = checks or {}
+    return {name: (spec, checks.get(i)) for i in extra_type_ids(types) for name, spec in types[i]["type"]["types"].items()}
 
 
 async def read_extra():
-    return extra_specs(await read_types())
+    types = await read_types()
+    ids = extra_type_ids(types)
+    checks = await asyncio.gather(*(asyncio.to_thread(_load_check, i) for i in ids))
+    return extra_specs(types, dict(zip(ids, checks)))
 
 
 def lint(card, prefix=None, skip=(), extra=None):
@@ -125,12 +114,12 @@ def lint(card, prefix=None, skip=(), extra=None):
         if re.search(r"\{\{c\d+::\s*\}\}", body):
             add("error", "cloze", "empty cloze deletion")
     elif extra_type := next((v for name, v in (extra or {}).items() if model.endswith(f" · {name}")), None):
-        type_id, spec = extra_type
+        spec, type_check = extra_type
         empty = [n for n in spec.get("required", []) if not text(f.get(n, ""))]
         if empty:
             add("error", "empty", f"empty {', '.join(empty)}")
-        elif type_id in _TYPE_CHECKS:
-            out += _TYPE_CHECKS[type_id](f)
+        elif type_check:
+            out += type_check(f)  # not skippable: a type's own checks guard its cards
     else:
         front, back = f.get("Front", ""), f.get("Back", "")
         if not text(front) or not text(back):

@@ -237,10 +237,10 @@ class VocabularyTests(unittest.TestCase):
         self.assertEqual(prod["card_templates"][0], rec["card_templates"][0])
         self.assertEqual(prod["in_order_fields"], rec["in_order_fields"][:-2] + ["Hint", "Source", "Feedback"])
 
-    def test_lemma_is_the_first_field(self):
+    def test_dictionary_form_is_the_first_field(self):
         """Anki's duplicate check and sort field run on the first field."""
         for m in self.pair():
-            self.assertEqual(m["in_order_fields"][0], "Lemma")
+            self.assertEqual(m["in_order_fields"][0], "Dictionary form")
 
     def test_production_back_never_uses_frontside(self):
         back = self.pair()[1]["card_templates"][1]["Back"]

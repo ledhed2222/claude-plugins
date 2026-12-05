@@ -39,7 +39,7 @@ Each folder under `skills/anki-notes/note_types/` is one note type, or a family 
 - `<prefix>.front.html`, `<prefix>.back.html` -- the card sides. A side loads its folder's script with `<script src="x.js"></script>`, which the build replaces with the script inline.
 - `sample.json` -- one note per type, for the contract tests.
 - `guide.md` (extra types only) -- when to propose it, how to fill it, what the charter says. The skill reads it only when the type's `when` fits.
-- Optional: a script and its `test_*.mjs`. Its constraints go in its header comment.
+- Optional: a script and its `test_*.mjs` (its constraints go in its header comment), and `lint.py`, the type's own card checks.
 
 `test_note_types.py` checks every folder with no new test code: it builds, every type ends with `Source` and `Feedback`, its sample renders with no answer on a front and passes the lint, a promotion pair shares its first card, the evals' mock fixtures for it match the build, and `charters.md` lists every extra type. `check_cases.py` fails CI unless each extra type has cases tagged `type:<id>` in each of the roles `role:propose` (deck setup proposes it when it fits), `role:skip` (left out when it doesn't), `role:fill` (a note added with the right fields) and `role:build` (the theme build creates it in one go); `mise run eval --tag type:<id>` runs one type's cases.
 
@@ -49,7 +49,7 @@ Usually from a user's design sent to the issue tracker (#79).
 
 1. Make `note_types/<id>/`: `type.json`, the sides, `sample.json`, `guide.md`, and any script with its tests.
 2. Add its index line to `charters.md` ("Choosing note types", step 2): ``- `<id>`: <when>. Read `note_types/<id>/guide.md` ``.
-3. A check particular to the type (like the vocabulary pair's word-in-sentence check) goes in `lint_cards.py`'s `_TYPE_CHECKS`.
+3. A check particular to the type (like the vocabulary pair's word-in-sentence check) goes in the folder's `lint.py`, as `check(fields)` returning `(severity, message)` findings; `lint_cards.py` runs it once the note's required fields are filled. Standard library only: it ships.
 4. Write its four eval cases, one per role, tagged `type:<id>`, and add mock fixtures for its types if a case needs them.
 5. Add it to `dev/theme.json`'s `extra_types`, so `mise run lint` checks its templates.
 6. `mise run ci` says what's missing. Check a scripted type in AnkiMobile before shipping it.

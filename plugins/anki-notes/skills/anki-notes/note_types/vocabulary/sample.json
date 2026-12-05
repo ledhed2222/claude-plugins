@@ -1,4 +1,4 @@
 {
-  "Vocab Recognition": {"Lemma": "frenar", "Word": "frenó", "Sentence": "El taxista frenó de golpe.", "Definition": "braked", "Notes": "", "Source": "", "Feedback": ""},
-  "Vocab Production": {"Lemma": "frenar", "Word": "frenó", "Sentence": "El taxista frenó de golpe.", "Definition": "braked", "Notes": "", "Hint": "braked (past)", "Source": "", "Feedback": ""}
+  "Vocab Recognition": {"Dictionary form": "frenar", "Word": "frenó", "Sentence": "El taxista frenó de golpe.", "Definition": "to brake", "Notes": "", "Source": "", "Feedback": ""},
+  "Vocab Production": {"Dictionary form": "frenar", "Word": "frenó", "Sentence": "El taxista frenó de golpe.", "Definition": "to brake", "Notes": "", "Hint": "braked", "Source": "", "Feedback": ""}
 }

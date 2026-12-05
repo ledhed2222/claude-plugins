@@ -24,11 +24,11 @@ Ask: offer cards and add them only after a yes.
 - `02 Present tense`: regular and common irregular verbs in the present.
 
 ## Conventions
-- Vocabulary uses `Portuguese · Vocab Recognition` by default (`Lemma`, `Word` as it appears in `Sentence`, `Sentence`, `Definition`, `Notes`, `Source`); move a word up to `Portuguese · Vocab Production`, which adds `Hint`, once the user has reached for it and not had it. About 80% Recognition, 20% Production.
+- Vocabulary uses `Portuguese · Vocab Recognition` by default (`Dictionary form`, `Word` as it appears in `Sentence`, `Sentence`, `Definition`, `Notes`, `Source`); move a word up to `Portuguese · Vocab Production`, which adds `Hint`, once the user has reached for it and not had it. About 80% Recognition, 20% Production.
 - Grammar uses Basic and Cloze.
 - Tags: `pt::<area>::<topic>`.
 
-The sample note was a recognition note: Lemma "ir embora", Word "Vou embora", Sentence "Vou embora amanhã.", Definition "I'm leaving".
+The sample note was a recognition note: Dictionary form "ir embora", Word "Vou embora", Sentence "Vou embora amanhã.", Definition "to leave".
 
 Second round: Ask mode, the vocabulary pair plus Basic and Cloze. You showed me three themes and I pick this one. Build it and save the deck.
 

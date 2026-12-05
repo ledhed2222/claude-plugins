@@ -7,7 +7,7 @@ import unittest
 
 from build_theme import FEEDBACK, NOTE_TYPES, SOURCE, extra_type_ids, models, read_types
 from charter import theme_kinds
-from lint_cards import extra_specs, lint
+from lint_cards import lint, read_extra
 from render_note import check as render_check
 
 TYPES = asyncio.run(read_types())
@@ -67,12 +67,18 @@ class NoteTypeFolderTests(unittest.TestCase):
                 self.assertEqual([f for f in findings if f[0] == "error"], [], name)
 
     def test_samples_pass_the_lint(self):
-        extra = extra_specs(TYPES)
+        extra = asyncio.run(read_extra())
         tags = ["t::x", "type::definition", "src::test"]
         for t in TYPES.values():
             for name, note in t["sample"].items():
                 findings = lint({"model": f"Test · {name}", "fields": note, "tags": tags}, extra=extra)
                 self.assertEqual([f for f in findings if f[0] == "error"], [], name)
+
+    def test_a_folders_own_check_runs(self):
+        extra = asyncio.run(read_extra())
+        bad = dict(TYPES["vocabulary"]["sample"]["Vocab Recognition"], Word="dar")
+        self.assertEqual(lint({"model": "Test · Vocab Recognition", "fields": bad, "tags": ["t::x", "type::definition", "src::test"]}, extra=extra),
+                         [("error", "word-not-in-sentence: dar not found in the Sentence")])
 
     def test_promotion_pairs_share_their_first_card(self):
         """Promotion is a note type change: cards map by template name, then position, so the first card

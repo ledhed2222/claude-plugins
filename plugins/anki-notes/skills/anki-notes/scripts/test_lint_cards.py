@@ -117,7 +117,7 @@ if __name__ == "__main__":
 
 
 def _vocab(word, sentence, model="Spanish · Vocab Recognition", **extra):
-    fields = {"Lemma": "frenar", "Word": word, "Sentence": sentence, "Definition": "braked", **extra}
+    fields = {"Dictionary form": "frenar", "Word": word, "Sentence": sentence, "Definition": "to brake", **extra}
     return {"model": model, "fields": fields, "tags": _TAGS}
 
 
@@ -138,5 +138,5 @@ class VocabLintTests(unittest.TestCase):
         self.assertEqual(_msgs(card, extra=_EXTRA), ["empty: empty Hint"])
         self.assertEqual(lint(dict(card, fields=dict(card["fields"], Hint="braked")), extra=_EXTRA), [])
 
-    def test_lemma_must_be_filled(self):
-        self.assertEqual(_msgs(_vocab("frenó", "Frenó.", Lemma=""), extra=_EXTRA), ["empty: empty Lemma"])
+    def test_dictionary_form_must_be_filled(self):
+        self.assertEqual(_msgs(_vocab("frenó", "Frenó.", **{"Dictionary form": ""}), extra=_EXTRA), ["empty: empty Dictionary form"])

@@ -1,5 +1,5 @@
 ---
-description: A rare word from reading becomes a recognition note with its exact form, lemma and source, not a production note.
+description: A rare word from reading becomes a recognition note with its exact form, dictionary form and source, not a production note.
 tags: [type:vocabulary, role:fill]
 plugins: ["../.."]
 max_turns: 30

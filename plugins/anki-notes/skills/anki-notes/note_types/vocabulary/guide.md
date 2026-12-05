@@ -16,12 +16,13 @@ Grammar stays on `<Deck> · Basic` and `<Deck> · Cloze` either way. When an A2 
 
 `build_theme.py` builds them when a theme has `"extra_types": ["vocabulary"]`; build every theme draft with it once the pair is chosen. `<Deck> · Vocab Recognition` has one card; `<Deck> · Vocab Production` has the same recognition card, then a production card.
 
-- `Lemma`: the dictionary form (`frenar` for `frenó`, `hechizar` for `hechizado`). It is the first field, so Anki's duplicate check runs on it: one note per lemma. Never blank.
+- `Dictionary form`: the word as a dictionary lists it, such as a verb's infinitive or a noun's singular. `frenó`, `frenaba` and the past participle `frenado` all go under `frenar`. It is the first field, so Anki's duplicate check runs on it: one note per dictionary form, whichever form the user met. A form of a word that already has a note (`frenaba` when `frenar` is there) gets no new note: say it's already in the deck. Never blank.
+  - **Two meanings of one word** get a note each, told apart by a short qualifier in parentheses: `muñeca (cuerpo)` for the wrist, `muñeca (juego)` for the doll. Add one only when the word has another meaning the user is learning or likely to meet. If the other meaning's note has no qualifier yet, offer to add one to it.
 - `Word`: the form exactly as it appears in the sentence (`frenó`, not `frenar`). A phrase split by another word joins its parts with `|`: `se|dio cuenta`, `echo|de menos`.
 - `Sentence`: the sentence the word came from. When a word arrives without one (a word list, an explanation here), write a short, natural sentence at the learner's level, and say so in `Source` ("example sentence by Claude").
-- `Definition`: a short gloss, in the user's language or the target language as Conventions say.
+- `Definition`: the meaning of the dictionary form, not of the form in the sentence: `to brake`, not `braked`. For a word with a qualifier, only the meaning it names. A short gloss, in the user's language or the target language as Conventions say.
 - `Notes`: optional usage or register; hidden when empty.
-- `Hint` (Vocab Production only): a short gloss shown under the blank that makes exactly one answer right.
+- `Hint` (Vocab Production only): a short gloss of the blank as the sentence has it (`braked`, where `Definition` says `to brake`), shown under it, that makes exactly one answer right.
 - `Source`: the book, article or class; shown on the back when filled.
 - `Feedback`: last, in no template, as on every type.
 
