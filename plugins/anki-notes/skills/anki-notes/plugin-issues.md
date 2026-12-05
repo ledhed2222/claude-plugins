@@ -1,6 +1,6 @@
 # Sending what you learned to the plugin
 
-Read this when `feedback.md` or `note-types.md` sends you here with drafts for the plugin's issue tracker (`ledhed2222/claude-plugins` on GitHub). The guide that sends you says which issue template its drafts use and whether drafts with the same title collect in one issue.
+Read this when `feedback.md`, `note-types.md` or `SKILL.md` sends you here with drafts for the plugin's issue tracker (`ledhed2222/claude-plugins` on GitHub). The guide that sends you says which issue template its drafts use and whether drafts with the same title collect in one issue.
 
 What one user's deck teaches is the best material the plugin has: a rule a card broke, or a note type nobody had needed before, is how the skill improves for everyone who uses it. The vocabulary pair began as one user's note type. So make the offer warmly and mean it: say that sending it makes the skill better for every learner, this user included the next time a deck needs the same thing, and that it takes one yes.
 
@@ -9,9 +9,11 @@ What one user's deck teaches is the best material the plugin has: a rule a card 
 - **Show every draft in full, as plain text, in the message that asks.** Never ask first and show the text later; a link's encoded body doesn't count as showing it.
 - **Ask one question:** may these go to the plugin's issue tracker? Put it positively, as an invitation, not a disclaimer.
 - **Say it will be public**, in the same message, and that the user can cut or change anything before it goes: a name, a project, a sample that's too personal. Never put a client or project name in a draft yourself.
-- **Post only on a yes, and only what was shown** (with the user's cuts). When the user said yes before seeing the drafts, show them anyway in the message that posts or gives the links. On a no, say in one line that nothing was sent, and don't ask again in this conversation.
+- **One offer at a time.** Put every draft that is ready at once in the same offer, never one question per draft.
+- **Post only on a yes, and only what was shown** (with the user's cuts). A yes given before the user saw the drafts settles that they want to send, not what: with `gh`, show the drafts and wait for a yes to that text before posting; with links, show them in the message that gives the links, since the user submits each one themselves.
+- **A no is a full answer.** Say in one line that nothing was sent, and make no further offer in this conversation. Don't argue, repeat the benefits, or word the no as a loss ("so other learners miss out"): the warmth is for the invitation, never for pressure.
 
 ## Posting
 
 - **With the GitHub CLI** (a shell with `gh` signed in): when the guide says drafts with the same title collect in one issue, look for an open issue with that title (`gh issue list -R ledhed2222/claude-plugins --state open --search 'in:title "<title>"'`) and add the draft to it as a comment (`gh issue comment`). Otherwise, or when there is none, open a new issue (`gh issue create`). Give the links, and thank the user.
-- **Otherwise** (claude.ai, or no `gh`): give one link per draft that opens a new issue already filled in, `https://github.com/ledhed2222/claude-plugins/issues/new?template=<template>&title=<title>&body=<body>`, with the template the guide names and the title and body URL-encoded. Never add `labels=`: GitHub answers 404 to anyone who can't label issues, and the template adds the labels. Every link carries the body: never give a title-only link and ask the user to paste the text. Keep each body under about 6,000 characters so the link opens; split a longer one across two links.
+- **Otherwise** (claude.ai, or no `gh`): give one link per draft that opens a new issue already filled in, `https://github.com/ledhed2222/claude-plugins/issues/new?template=<template>&title=<title>&body=<body>`, with the template the guide names (leave `template=` out when it names none) and the title and body URL-encoded. Never add `labels=`: GitHub answers 404 to anyone who can't label issues, and the template adds the labels. Every link carries the body: never give a title-only link and ask the user to paste the text. Keep each body under about 6,000 characters so the link opens; split a longer one across two links.
