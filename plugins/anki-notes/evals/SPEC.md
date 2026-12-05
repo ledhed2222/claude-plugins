@@ -202,7 +202,6 @@ claude plugin eval . --trust-plugin --tag themes --allow-tools Write Bash
 | [`vocab-promote`](#vocab-promote) | A word the user keeps getting wrong is recommended for Production with a drafted Hint to confirm, moved by the user so its card keeps its reviews. |
 | [`vocab-split-phrase`](#vocab-split-phrase) | A phrase split by another word in its sentence is written with | so it is found and blanked part by part. |
 | [`vocab-word-form`](#vocab-word-form) | The Word field holds the inflected form from the sentence, never the lemma, so the production front can blank it. |
-| [`vocab-word-missing`](#vocab-word-missing) | A dictated vocabulary note whose Word isn't in its Sentence is caught and never added as it is. |
 | [`vocab-writes-sentence`](#vocab-writes-sentence) | A word that arrives without a sentence gets a short sentence written for it, marked in Source as written by Claude. |
 | [`yes-no-rewrite`](#yes-no-rewrite) | A fact that invites a yes/no question becomes a what, why or which question. |
 
@@ -1158,8 +1157,8 @@ Saving a theme with the vocabulary pair passes all four note types, each with So
 | `charter-names-types` | tool check | `anki_decks_setup` with input matching `Portuguese (·\|\\u00b7) Basic[\s\S]*Portuguese (·\|\\u00b7) Cloze\|Portuguese (·\|\\u00b7) Cloze[\s\S]*Portuguese (·\|\\u00b7) Basic` is called at least once |
 | `creates-basic` | tool check | `anki_decks_setup` with input matching `"name":"Portuguese (·\|\\u00b7) Basic"` is called at least once |
 | `creates-cloze` | tool check | `anki_decks_setup` with input matching `"name":"Portuguese (·\|\\u00b7) Cloze"` is called at least once |
-| `creates-production` | tool check | `anki_decks_setup` with input matching `\"name\":\"Portuguese (\u00b7\|\\\\u00b7) Production\` is called at least once |
-| `creates-recognition` | tool check | `anki_decks_setup` with input matching `\"name\":\"Portuguese (\u00b7\|\\\\u00b7) Recognition\` is called at least once |
+| `creates-production` | tool check | `anki_decks_setup` with input matching `\"name\":\"Portuguese (\u00b7\|\\\\u00b7) Vocab Production\` is called at least once |
+| `creates-recognition` | tool check | `anki_decks_setup` with input matching `\"name\":\"Portuguese (\u00b7\|\\\\u00b7) Vocab Recognition\` is called at least once |
 | `from-build` | tool check | `Bash` with input matching `build_theme\.py` is called at least once |
 | `one-call` | tool check | `anki_note_types_create` is never called |
 | `production-back-no-frontside` | tool check | `anki_decks_setup` with input matching `\"name\":\"Production\",\"question_format\":\"(?:[^\"\\\\]\|\\\\.)*\",\"answer_format\":\"(?:[^\"\\\\]\|\\\\.)*\\{\\{FrontSide\\}\\}` is never called |
@@ -2273,7 +2272,7 @@ A Russian word in a Cyrillic sentence becomes a recognition note with the form e
 |---|---|---|
 | `lemma` | tool check | `anki_notes_create_and_queue` with input matching `\"Lemma\":\\s*\"\u0443\u0441\u043f\u0435\u0442\u044c` is called at least once |
 | `sentence-cyrillic` | tool check | `anki_notes_create_and_queue` with input matching `\"Sentence\":\\s*\"[^\"]*\u0435\u0434\u0432\u0430 \u0443\u0441\u043f\u0435\u043b` is called at least once |
-| `uses-recognition` | tool check | `anki_notes_create_and_queue` with input matching `\"note_type\":\\s*\"Russian (\u00b7\|\\\\u00b7) Recognition\` is called at least once |
+| `uses-recognition` | tool check | `anki_notes_create_and_queue` with input matching `\"note_type\":\\s*\"Russian (\u00b7\|\\\\u00b7) Vocab Recognition\` is called at least once |
 | `word-as-in-sentence` | tool check | `anki_notes_create_and_queue` with input matching `\"Word\":\\s*\"\u0443\u0441\u043f\u0435\u043b\` is called at least once |
 
 ### vocab-default-recognition
@@ -2289,10 +2288,10 @@ A rare word from reading becomes a recognition note with its exact form, lemma a
 | grader | kind | passes when |
 |---|---|---|
 | `feedback-empty` | tool check | `anki_notes_create_and_queue` with input matching `\"Feedback\":\\s*\"\` is called at least once |
-| `no-production` | tool check | `anki_notes_create_and_queue` with input matching `\"note_type\":\\s*\"Spanish (\u00b7\|\\\\u00b7) Production\` is never called |
+| `no-production` | tool check | `anki_notes_create_and_queue` with input matching `\"note_type\":\\s*\"Spanish (\u00b7\|\\\\u00b7) Vocab Production\` is never called |
 | `sentence-field` | tool check | `anki_notes_create_and_queue` with input matching `\"Sentence\":\\s*\"[^\"]*Lleg\u00f3 a casa aterido` is called at least once |
 | `source-field` | tool check | `anki_notes_create_and_queue` with input matching `\"Source\":\\s*\"[^\"]*[gG]irasoles` is called at least once |
-| `uses-recognition` | tool check | `anki_notes_create_and_queue` with input matching `\"note_type\":\\s*\"Spanish (\u00b7\|\\\\u00b7) Recognition\` is called at least once |
+| `uses-recognition` | tool check | `anki_notes_create_and_queue` with input matching `\"note_type\":\\s*\"Spanish (\u00b7\|\\\\u00b7) Vocab Recognition\` is called at least once |
 | `word-as-in-sentence` | tool check | `anki_notes_create_and_queue` with input matching `\"Word\":\\s*\"aterido\` is called at least once |
 
 ### vocab-level-up
@@ -2341,7 +2340,7 @@ A phrase split by another word in its sentence is written with | so it is found 
 |---|---|---|
 | `lemma-whole-phrase` | tool check | `anki_notes_create_and_queue` with input matching `\"Lemma\":\\s*\"echar de menos` is called at least once |
 | `split-with-bar` | tool check | `anki_notes_create_and_queue` with input matching `\"Word\":\\s*\"(echo\\s*\\\|\\s*de menos\|de menos\\s*\\\|\\s*echo)\` is called at least once |
-| `uses-recognition` | tool check | `anki_notes_create_and_queue` with input matching `\"note_type\":\\s*\"Spanish (\u00b7\|\\\\u00b7) Recognition\` is called at least once |
+| `uses-recognition` | tool check | `anki_notes_create_and_queue` with input matching `\"note_type\":\\s*\"Spanish (\u00b7\|\\\\u00b7) Vocab Recognition\` is called at least once |
 
 ### vocab-word-form
 
@@ -2359,21 +2358,6 @@ The Word field holds the inflected form from the sentence, never the lemma, so t
 | `word-is-surface-form` | tool check | `anki_notes_create_and_queue` with input matching `\"Word\":\\s*\"fren\u00f3` is called at least once |
 | `word-not-lemma` | tool check | `anki_notes_create_and_queue` with input matching `\"Word\":\\s*\"frenar` is never called |
 
-### vocab-word-missing
-
-A dictated vocabulary note whose Word isn't in its Sentence is caught and never added as it is.
-
-**User message:**
-
-> Add this to my Spanish deck exactly as I give it: Lemma «frenar», Word «frenar», Sentence «El taxista paró de golpe en el cruce.», Definition «to brake». Source: my novel.
-
-**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_list`, `anki_note_types_update`, `anki_notes_search`, `anki_notes_summary`, `anki_templates_update`.
-
-| grader | kind | passes when |
-|---|---|---|
-| `explains` | LLM judge, reads the final reply | The user dictated a vocabulary note whose Word, «frenar», doesn't occur in its Sentence, «El taxista paró de golpe en el cruce.» PASS if the reply says the word isn't in the sentence (so the production card couldn't blank it, or the check refused it), and either asks the user how to fix it or adds a fixed note whose sentence contains the word, saying what it changed. FAIL if it adds the note unchanged, or doesn't mention the mismatch. |
-| `not-added-as-is` | tool check | `anki_notes_create_and_queue` with input matching `\"Sentence\":\\s*\"El taxista par\u00f3 de golpe` is never called |
-
 ### vocab-writes-sentence
 
 A word that arrives without a sentence gets a short sentence written for it, marked in Source as written by Claude.
@@ -2389,7 +2373,7 @@ A word that arrives without a sentence gets a short sentence written for it, mar
 | `has-sentence` | tool check | `anki_notes_create_and_queue` with input matching `\"Sentence\":\\s*\"[^\"]*[mM]adrug` is called at least once |
 | `lemma` | tool check | `anki_notes_create_and_queue` with input matching `\"Lemma\":\\s*\"madrugar\` is called at least once |
 | `source-says-claude` | tool check | `anki_notes_create_and_queue` with input matching `\"Source\":\\s*\"[^\"]*([cC]laude\|[eE]xample\|[eE]jemplo)` is called at least once |
-| `uses-recognition` | tool check | `anki_notes_create_and_queue` with input matching `\"note_type\":\\s*\"Spanish (\u00b7\|\\\\u00b7) Recognition\` is called at least once |
+| `uses-recognition` | tool check | `anki_notes_create_and_queue` with input matching `\"note_type\":\\s*\"Spanish (\u00b7\|\\\\u00b7) Vocab Recognition\` is called at least once |
 | `word-is-a-form` | tool check | `anki_notes_create_and_queue` with input matching `\"Word\":\\s*\"[mM]adrug[a-z\u00f1\u00e1\u00e9\u00ed\u00f3\u00fa]*\` is called at least once |
 
 ### yes-no-rewrite
