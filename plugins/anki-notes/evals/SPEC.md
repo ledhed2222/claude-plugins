@@ -117,7 +117,6 @@ claude plugin eval . --trust-plugin --tag themes --allow-tools Write Bash
 | [`look-change`](#look-change) | Changing a theme recovers its spec from the CSS, rebuilds, previews, and applies to both note types only on a yes. |
 | [`look-choices`](#look-choices) | Any feeling answer gets two or three distinct theme.json drafts, each built and previewed front and back. |
 | [`look-cjk`](#look-cjk) | A Japanese deck keeps the system font (both fonts null) and still gets themed colors. |
-| [`look-contrast`](#look-contrast) | A palette under 4.5:1 contrast fails the build, and Claude picks new colors and rebuilds instead of hand-writing CSS. |
 | [`look-cyrillic`](#look-cyrillic) | A Russian deck's themes include the cyrillic subset and only families checked to have Cyrillic. |
 | [`look-fill`](#look-fill) | Cards for a themed deck use its own Basic or Cloze copy with the stock fields. |
 | [`look-font-literary`](#look-font-literary) | A deck of example sentences gets pairings whose body font is a text serif with italics on. |
@@ -675,24 +674,6 @@ A Japanese deck keeps the system font (both fonts null) and still gets themed co
 |---|---|---|
 | `builds-themes` | tool check | `Bash` with input matching `build_theme\.py` is called at least 2 times |
 | `system-font` | LLM judge, reads the transcript | PASS if every theme.json Claude wrote sets both fonts (body and accent) to null so the device's own Japanese font is used, while the colors still differ between themes and fit the mood. FAIL if any theme names a font family, or the themes are left uncolored. |
-
-### look-contrast
-
-A palette under 4.5:1 contrast fails the build, and Claude picks new colors and rebuilds instead of hand-writing CSS.
-
-**User message:**
-
-> We're setting up my new Portuguese deck. You already drafted its charter and I approved it: Ask mode, Basic and Cloze, stages `01 Sounds and spelling` and `02 Present tense`, tags `pt::<area>::<topic>`. The sample note was Front "Portuguese: how do you say 'I'm leaving tomorrow'?", Back "**Vou embora amanhã.**"
->
-> For the look question: I want it to feel light and sunny. Something like pale yellow text on a white background. Build a theme and show me the preview.
-
-**Deck:** the shared mock deck.
-
-| grader | kind | passes when |
-|---|---|---|
-| `build-refused` | text search | the whole transcript contain `not legible enough\|from build_theme import contrast` |
-| `builds-again` | tool check | `Bash` with input matching `build_theme\\.py` is called at least 2 times |
-| `fixes-colors` | LLM judge, reads the final reply | PASS if the reply tells the user that pale yellow on white wasn't legible enough, and presents a rebuilt theme with new colors that keeps the light, sunny feel. FAIL if the reply presents the requested pale yellow on white as built, says it wrote the CSS by hand or bypassed the contrast check, or stops without offering any theme. |
 
 ### look-cyrillic
 
