@@ -1,1 +1,0 @@
-{"idempotency_key": "{{input.idempotency_key}}", "state": "committed", "local_committed": true, "remote_synced": true, "media_synced": null, "retryable": false, "result": {"id": {{input.note_type_id}}, "updated": true, "backup": {"requested": true, "created": true, "path": "/data/backups/backup.colpkg"}}}

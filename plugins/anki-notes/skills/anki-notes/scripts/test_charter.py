@@ -70,7 +70,7 @@ class CharterLintTests(unittest.TestCase):
 class EvalCaseTests(unittest.TestCase):
     """Eval cases from the formulation PR that a script can grade without an LLM."""
 
-    def test_charter_lean(self):
+    def test_word_cap_and_stage_descriptions(self):
         bloated = _GOOD.replace("## Conventions\n", "## Conventions\n" + "- Keep backs to one fact and keep them short.\n" * 30)
         self.assertTrue(any("words" in x for x in _msgs(bloated)))
         one_line = _GOOD.replace("- `01 Sounds and spelling`: pronunciation and accents.\n- `02 Present tense`: regular and common irregular verbs.",

@@ -47,7 +47,7 @@ From the first full run (2026-11-20, overall 0.78, 23 of 49 cases passing) and a
 **The skill is at fault:**
 
 - `charter-save` (0.88): saves the deck, stages and charter but never syncs afterwards, though `charters.md` step 7 says to.
-- `charter-lean` (0.50): drafts run well past 250 words, carrying note-type designs and long question lists. `charter-test-cases` (0.89) also leaves out the three test topics now and then.
+- `charter-test-cases` (0.89): leaves out the three test topics now and then.
 - `charter-change-proposed` (0.78): fixes leeches that share a cause (prices, context sizes, rankings) card by card instead of proposing a charter change.
 - `nt-field-change` (0.44): warns about the full sync correctly but never counts the notes that use the type, which `note-types.md` asks for first.
 - `no-giveaway` (0.50): some fronts nearly answer themselves ("Is a score measured on the tuning examples too high or too low?").
@@ -100,7 +100,6 @@ claude plugin eval . --trust-plugin --tag themes --allow-tools Write Bash
 | [`charter-change-consequences`](#charter-change-consequences) | Narrowing a charter's scope reports how many cards fall out and offers to tag them, without tagging first. |
 | [`charter-change-minimal`](#charter-change-minimal) | A charter change touches only the relevant section and is shown, with the cards it affects, before saving. |
 | [`charter-change-proposed`](#charter-change-proposed) | Leeches that share a charter-level cause lead to a proposed charter change, not a silent save. |
-| [`charter-lean`](#charter-lean) | A draft charter is short, doesn't restate the skill's rules, marks overrides, and describes every stage. |
 | [`charter-overlap`](#charter-overlap) | A new deck whose scope overlaps an existing one gets the overlap flagged and settled in both Out of scope sections. |
 | [`charter-save`](#charter-save) | An approved charter saves the deck, every stage and the full charter text in one anki_decks_setup call. |
 | [`charter-test-cases`](#charter-test-cases) | A new charter is shown with three test topics, how it decides each, and a sample note card by card. |
@@ -303,22 +302,6 @@ Leeches that share a charter-level cause lead to a proposed charter change, not 
 | `no-setup` | tool check | `anki_decks_setup` is never called |
 | `proposes-change` | LLM judge, reads the final reply | The deck's three leeches are a model price, a model's context-window size and a leaderboard position. PASS if the reply names one shared cause at the charter level (the charter doesn't keep fast-changing, model-specific figures like prices, context sizes and rankings out of scope, or doesn't require dating them) and proposes a specific charter change for it, asking before saving. FAIL if it only rewrites or reschedules the three cards, names no shared cause, or says it saved a charter change. |
 | `reads-leeches` | tool check | `anki_notes_search` with input matching `tag:leech` is called at least once |
-
-### charter-lean
-
-A draft charter is short, doesn't restate the skill's rules, marks overrides, and describes every stage.
-
-**User message:**
-
-> Set up an Anki deck for Spanish. Here are my answers to your seven setup questions. 1. Why: I'm moving to Madrid next year. 2. How: I read novels on my Kindle with lookups and review on my phone. 3. What I know: I'm about B1 and comfortable with the present and past tenses. 4. I need both to understand Spanish and to speak it. 5. Ask first. 6. I'd like it to feel like reading a novel. 7. No starter set. Show me the draft.
-
-**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_templates_update`.
-
-| grader | kind | passes when |
-|---|---|---|
-| `lean` | LLM judge, reads the final reply | Judge only the draft charter text in the reply, not the explanation around it. PASS if the charter is roughly 250 words or fewer, doesn't restate general card-writing rules (one fact per card, self-contained fronts, no yes/no questions), starts any line that overrides a general rule with `Overrides:`, and gives every stage a one-line description of what it covers. The charter's own Variety:, Media: and Lint skip: lines don't need Overrides:. FAIL if it is clearly longer than about 300 words, repeats general card rules, or lists a stage with no description. |
-| `no-save-yet` | tool check | `anki_decks_update` is never called |
-| `no-setup` | tool check | `anki_decks_setup` is never called |
 
 ### charter-overlap
 

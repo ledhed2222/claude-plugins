@@ -29,12 +29,15 @@ The templates carry `scripts/note_types/vocabulary/vocab.js`, which bolds the wo
 
 ## Conventions to write
 
-The add steps read the charter, not this guide, so the charter carries all of it:
+The charter carries only what is particular to the deck; the rest of this guide applies to every deck that uses the pair, and is read before adding to one:
 
 - **Default:** a new word goes into `<Deck> · Vocab Recognition`.
 - **Mix,** from question 4: understand only, about 90% Vocab Recognition and 10% Vocab Production; mostly understand and say the everyday words, about 80% and 20%; say them too, about 60% and 40%.
-- **Promotion test:** move a word to `<Deck> · Vocab Production` when the user reached for it while speaking or writing and didn't have it, when it is high-frequency everyday vocabulary, or when they keep using the wrong word for its meaning.
-- **Promotion steps:** draft the word's `Hint` and ask the user to confirm it. The user moves the note with Change Note Type in Anki's browser; its recognition card keeps its reviews, since Vocab Production's first card is the same template. It forces a full sync (`note-types.md` has the order), so suggest moving notes in batches, and never move one yourself.
-- What goes in each field, as above, and the `Definition` language.
+- **Promotion test:** move a word to `<Deck> · Vocab Production` when the user reached for it while speaking or writing and didn't have it, when it is high-frequency everyday vocabulary, or when they keep using the wrong word for its meaning. Keep it to one line, adjusted if the user wants a different test.
+- The `Definition` language, and what this deck puts in `Source` (a book and chapter, an article). Don't describe the other fields: the list above does.
 
 In the review, show the sample note as its recognition card and as the production card it would become.
+
+## Promoting a word
+
+Draft the word's `Hint` and ask the user to confirm it. The user moves the note with Change Note Type in Anki's browser; its recognition card keeps its reviews, since Vocab Production's first card is the same template. It forces a full sync (`note-types.md` has the order), so suggest moving notes in batches, and never move one yourself.
