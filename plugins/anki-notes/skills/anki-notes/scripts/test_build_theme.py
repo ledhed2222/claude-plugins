@@ -6,7 +6,7 @@ import unittest
 
 from files import read_text
 from fixtures import check_call
-from build_theme import CARD_CSS, check, compare_page, contrast, css, font_faces, layout_line, models, read_types, remote_media, remote_models, used_fonts
+from build_theme import CARD_CSS, check, compare_page, preview, contrast, css, font_faces, layout_line, models, read_types, remote_media, remote_models, used_fonts
 
 
 async def _load():
@@ -133,6 +133,23 @@ class ThemeTests(unittest.TestCase):
             for t in m["card_templates"]:
                 self.assertNotIn("{{Back}}", t["Front"])
                 self.assertNotIn("{{Extra}}", t["Front"])
+
+    def test_preview_shows_every_card_of_every_type_in_both_modes(self):
+        import html
+        theme = dict(GOOD, extra_types=["vocabulary"])
+        sample = {"stage": "01 Basics", "front": "¿Qué es?", "back": "<b>Esto.</b>", "tags": ["rescued"]}
+        page = preview(theme, "body {}", sample, "", TYPES)
+        cards = [(m["model_name"], t["Name"]) for m in models(theme, "", TYPES) for t in m["card_templates"]]
+        self.assertEqual(page.count("<h2>"), len(cards))
+        self.assertEqual(page.count("<iframe"), 4 * len(cards))
+        frames = [html.unescape(f) for f in re.findall(r'srcdoc="([^"]*)"', page)]
+        self.assertIn('<body class="card nightMode">', frames[2])
+        self.assertIn("¿Qué es?", frames[0])
+        self.assertIn('data-tags="rescued"', frames[1])  # the sample's tags reach the Basic back
+        # the production front carries its script, which blanks the word when the frame loads
+        production_front = frames[-4]
+        self.assertIn('data-mode="production"', production_front)
+        self.assertIn("<script>", production_front)
 
     def test_compare_page_frames_each_preview_relative_to_the_page(self):
         page = compare_page("/tmp/themes/compare.html", ["/tmp/themes/literata-paper", "/tmp/themes/lora/"], "")

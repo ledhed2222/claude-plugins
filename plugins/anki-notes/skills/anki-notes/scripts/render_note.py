@@ -36,6 +36,7 @@ _TAG = re.compile(r"\{\{([#^/]?)\s*([^}]*?)\s*\}\}")
 
 def _plain(html):
     html = re.sub(r"(?is)<(script|style)\b.*?</\1>", " ", html)
+    html = re.sub(r"</?(?:span|b|i|em|strong|u|small)\b[^>]*>", "", html)  # inline: no word break
     html = re.sub(r"<br\s*/?>|<[^>]+>", " ", html)
     return re.sub(r"\s+", " ", html.replace("&nbsp;", " ")).strip()
 
@@ -54,7 +55,7 @@ def _cloze(value, n, side):
         num, body, hint = int(m.group(1)), m.group(2), m.group(3)
         if num != n:
             return body
-        return f"<b>{body}</b>" if side == "back" else f"[{hint or '...'}]"
+        return f'<span class="cloze">{body if side == "back" else f"[{hint or "..."}]"}</span>'
     return re.sub(r"\{\{c(\d+)::(.*?)(?:::(.*?))?\}\}", sub, value)
 
 
@@ -82,6 +83,12 @@ def _render(template, note, n=None, side="front", front_side=""):
             return ""
         return _plain(value) if "text" in filters else value
     return _TAG.sub(field, out)
+
+
+def render_card(front, back, note, n=None):
+    """(front html, back html) of one card as Anki shows it, scripts left in; n is the cloze number."""
+    shown = _render(front, note, n, "front")
+    return shown, _render(back, note, n, "back", front_side=shown)
 
 
 def _cards(templates, note):

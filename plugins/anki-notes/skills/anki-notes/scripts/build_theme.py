@@ -39,7 +39,8 @@ Writes to <out dir>:
                 each extra type's note types, named "<deck> · <type name>", with any
                 script their sides load inlined
   theme.css     the stylesheet (also inside models.json)
-  preview.html  a sample note, front and back, in light and night mode
+  preview.html  every card of every note type built, front and back, in light and night mode: the
+                sample on Basic, each other type's sample note (note_types/<id>/sample.json)
   _<family>-<subset>-<weight>[-italic].woff2
                 each font file, fetched from npm by fetch_font.py (next to preview.html,
                 so the preview shows it); media.json lists them as anki_media_store(filename, url)
@@ -60,6 +61,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))  # -I leaves this dir off sys.path
 from fetch_font import FontError, fetch_font  # noqa: E402
 from files import read_json, read_text, write_text  # noqa: E402
+from render_note import render_card  # noqa: E402
 
 MIN_CONTRAST = 4.5
 SYSTEM = '-apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
@@ -242,22 +244,48 @@ def remote_media(f):
     return {"filename": f["filename"], "url": f["url"], "idempotency_key": "media-" + hashlib.sha256(f["url"].encode()).hexdigest()[:32]}
 
 
-def preview(theme, stylesheet, sample, page_css):
-    def render(mode, side):
-        cls = "card" + (" nightMode" if mode == "night" else "")
-        label = f'<div class="deck-label" data-deck="{theme["deck"]}::{sample["stage"]}">{sample["stage"]}</div>'
-        body = label + f'<div class="question">{sample["front"]}</div>'
-        if side == "back":
-            body += f'<hr id="answer" /><div class="answer" data-tags="{" ".join(sample.get("tags", []))}">{sample["back"]}</div>'
-        return f'<div class="{cls}" style="border-radius:12px;margin:8px">{body}</div>'
-    cells = "".join(f"<div>{render(m, s)}</div>" for m in MODES for s in ("front", "back"))
-    # url("_x.woff2") resolves next to preview.html; copy the font files there to see them
+def _preview_notes(theme, types, sample):
+    """{type name: the note preview.html shows}: the theme's sample on Basic, each other type's sample.json."""
+    notes = {name: n for t in types.values() for name, n in t["sample"].items()}
+    notes["Basic"] = dict(notes["Basic"], Front=sample["front"], Back=sample["back"])
+    return notes
+
+
+def preview(theme, stylesheet, sample, page_css, types):
+    """Every card of every note type the theme builds, front and back, in light and night mode. Each side is
+    its own document, as in Anki, so a template's script runs on it alone."""
+    stage = sample["stage"]
+    notes = _preview_notes(theme, types, sample)
+    sections = []
+    for m in models(theme, stylesheet, types):
+        name = m["model_name"].split(" · ", 1)[1]
+        note = dict(notes[name], Deck=f'{theme["deck"]}::{stage}', Subdeck=stage,
+                    Tags=" ".join(sample.get("tags", [])) if name == "Basic" else "")
+        for t in m["card_templates"]:
+            sides = render_card(t["Front"], t["Back"], note, 1 if m["is_cloze"] else None)
+            cells = "".join(
+                f'<iframe title="{mode} {side}" srcdoc="{html.escape(_card_doc(stylesheet, body, mode)).replace(chr(10), "&#10;")}"></iframe>'
+                for mode in MODES for side, body in zip(("front", "back"), sides))
+            sections.append(f'<h2>{html.escape(m["model_name"])}: {html.escape(t["Name"])}</h2><div class="grid">{cells}</div>')
+    # url("_x.woff2") resolves next to preview.html, the frames' base too; copy the font files there to see them
     return f"""<!DOCTYPE html>
-<html><head><meta charset="utf-8" /><title>{theme["deck"]} theme</title>
-<style>{stylesheet}
-{page_css}</style></head>
-<body><div class="grid">{cells}</div></body></html>
+<html><head><meta charset="utf-8" /><title>{html.escape(theme["deck"])} theme</title>
+<style>{page_css}</style></head>
+<body>{"".join(sections)}
+<script>
+for (const f of document.querySelectorAll('iframe')) {{
+  const fit = () => {{ f.style.height = f.contentDocument.documentElement.scrollHeight + 'px' }}
+  f.addEventListener('load', fit)
+  if (f.contentDocument && f.contentDocument.readyState === 'complete') fit()
+}}
+</script></body></html>
 """
+
+
+def _card_doc(stylesheet, body, mode):
+    """One card side as its own page, with Anki's classes on body."""
+    cls = "card" + (" nightMode" if mode == "night" else "")
+    return f'<!DOCTYPE html><html><head><meta charset="utf-8" /><style>{stylesheet}</style></head><body class="{cls}">{body}</body></html>'
 
 
 def compare_page(page, dirs, page_css):
@@ -313,7 +341,7 @@ async def main():
         write_text(os.path.join(out, "theme.css"), stylesheet),
         write_text(os.path.join(out, "models.json"),
                    json.dumps(remote_models(theme, stylesheet, types), ensure_ascii=False, indent=1)),
-        write_text(os.path.join(out, "preview.html"), preview(theme, stylesheet, sample, page_css)),
+        write_text(os.path.join(out, "preview.html"), preview(theme, stylesheet, sample, page_css, types)),
     )
     for mode in MODES:
         p = theme[mode]

@@ -1,7 +1,7 @@
 // HTMLHint for the preview.html and --compare pages build_theme.py writes: the owner's preset,
-// minus three rules those pages break on purpose. Each is a single file opened straight from
-// disk, so its CSS is inline; it shows Anki's own nightMode/night_mode classes; and the preview
-// stacks several cards, each with Anki's hr#answer. Card templates get the full preset.
+// minus two rules those pages break on purpose. Each is a single file opened straight from
+// disk, so its CSS is inline; and the preview holds each card side as a whole document in an
+// iframe's srcdoc, whose stylesheet has indented lines. Card templates get the full preset.
 // Usage: node dev/lint_pages.mjs <page.html>...
 import fs from 'node:fs'
 import process from 'node:process'
@@ -11,8 +11,7 @@ import htmlhint from 'htmlhint'
 const rules = {
   ...ruleset,
   'style-disabled': false,
-  'id-class-value': false,
-  'id-unique': false,
+  'attr-whitespace': false,
 }
 let problems = 0
 for (const file of process.argv.slice(2)) {

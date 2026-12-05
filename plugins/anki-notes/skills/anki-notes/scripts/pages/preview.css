@@ -1,10 +1,27 @@
-/* preview.html's page around the theme's cards; build_theme.py adds it after the theme's stylesheet */
+/* preview.html's page around the theme's cards; each card side is its own frame, with the theme's stylesheet */
 body {
   margin: 0;
+  padding: 8px;
+  font-family: -apple-system, 'Segoe UI', Roboto, sans-serif;
   background: #888;
+}
+
+h2 {
+  margin: 16px 8px 4px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #fff;
 }
 
 .grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
+}
+
+iframe {
+  width: calc(100% - 16px);
+  min-height: 120px;
+  margin: 8px;
+  border: 0;
+  border-radius: 12px;
 }
