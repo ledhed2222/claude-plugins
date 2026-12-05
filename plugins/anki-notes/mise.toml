@@ -20,9 +20,9 @@ description = "Install the development-only npm packages (jsdom, linters, format
 run = 'npm ci --silent'
 
 [tasks.test-js]
-description = "Run vocab.js's tests in jsdom (development only: Anki runs the script, not node)"
+description = "Run every note type script's tests in jsdom (development only: Anki runs the scripts, not node)"
 depends = ["install"]
-run = 'node --test skills/anki-notes/scripts/note_types/vocabulary/test_vocab.mjs'
+run = "node --test 'skills/anki-notes/note_types/**/test_*.mjs'"
 
 [tasks.lint]
 description = "Lint and format-check every JS, CSS and HTML file here, then lint the pages and CSS build_theme.py generates"

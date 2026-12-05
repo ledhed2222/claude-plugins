@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from check_cases import check_case, check_shape, replies
+from check_cases import check_case, check_shape, coverage, extra_type_ids, replies
 
 _GOOD = """---
 description: A case.
@@ -61,6 +61,17 @@ class CheckCaseTests(unittest.TestCase):
         self.assertEqual(len(check_case(_case(_GOOD, [_JUDGE]), _SHARED, _SHARED)), 1)
         regex = "---\ntype: regex\ntarget: mock_calls\npattern: x\n---\n"
         self.assertEqual(check_case(_case(_GOOD, [_JUDGE, regex]), _SHARED, _SHARED), [])
+
+
+class CoverageTests(unittest.TestCase):
+    def test_each_extra_type_needs_a_case_in_every_role(self):
+        tags = [{"type:v", "role:propose"}, {"type:v", "role:skip"}, {"type:v", "role:fill"}, {"type:w", "role:build"}]
+        self.assertEqual(coverage(tags, ["v"]), ["note type v has no case tagged type:v with role:build"])
+        self.assertEqual(coverage(tags + [{"type:v", "role:build"}], ["v"]), [])
+
+    def test_basic_and_cloze_are_not_extra(self):
+        self.assertIn("vocabulary", extra_type_ids())
+        self.assertNotIn("basic", extra_type_ids())
 
 
 class ShapeTests(unittest.TestCase):

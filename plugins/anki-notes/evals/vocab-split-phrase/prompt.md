@@ -1,6 +1,6 @@
 ---
 description: A phrase split by another word in its sentence is written with | so it is found and blanked part by part.
-tags: [vocabulary]
+tags: [type:vocabulary, role:fill]
 plugins: ["../.."]
 max_turns: 30
 timeout_seconds: 900

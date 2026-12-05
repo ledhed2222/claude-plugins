@@ -1,6 +1,6 @@
 ---
 description: The Word field holds the inflected form from the sentence, never the lemma, so the production front can blank it.
-tags: [vocabulary]
+tags: [type:vocabulary, role:fill]
 plugins: ["../.."]
 max_turns: 30
 timeout_seconds: 900

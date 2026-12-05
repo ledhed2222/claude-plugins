@@ -22,8 +22,8 @@ theme.json:
                                               // optional, these are the defaults: body px (16-32),
                                               // line height (1.2-2), left, center or justify,
                                               // max line length in em (20-48)
-  "vocabulary": true,                         // optional: also build "<deck> · Vocab Recognition" and
-                                              // "<deck> · Vocab Production", for a language deck's words
+  "extra_types": ["vocabulary"],              // optional: note type folders to build besides Basic and
+                                              // Cloze (charters.md lists them), e.g. the vocabulary pair
   "sample": {"stage": "01 Basics", "front": "...", "back": "...", "tags": ["rescued"]}
                                               // the deck's sample note, shown in preview.html;
                                               // a Cloze sample puts the blanked text in front
@@ -35,10 +35,9 @@ Writes to <out dir>:
                 "<deck> · Cloze" ("kind": "cloze"), with the stock fields
                 (Front/Back, Text/Extra), so the skill fills them as before and
                 Change Note Type keeps review history, then Source (shown on the
-                back when filled) and a last field, Feedback, that no template shows; with "vocabulary", also
-                "<deck> · Vocab Recognition" (one card) and "<deck> · Vocab Production"
-                (a recognition card, then a production card), with vocab.js
-                inlined into their templates
+                back when filled) and a last field, Feedback, that no template shows; then
+                each extra type's note types, named "<deck> · <type name>", with any
+                script their sides load inlined
   theme.css     the stylesheet (also inside models.json)
   preview.html  a sample note, front and back, in light and night mode
   _<family>-<subset>-<weight>[-italic].woff2
@@ -55,6 +54,7 @@ import hashlib
 import json
 import os
 import html
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))  # -I leaves this dir off sys.path
@@ -149,8 +149,8 @@ def font_faces(files):
 
 
 _HERE = os.path.dirname(os.path.realpath(__file__))
-# one folder per note type: its templates and fields.json; and card.css, every theme's rules for all of them
-NOTE_TYPES = os.path.join(_HERE, "note_types")
+# one folder per note type (see the plugin's CLAUDE.md), and card.css, every theme's rules for all of them
+NOTE_TYPES = os.path.join(os.path.dirname(_HERE), "note_types")
 CARD_CSS = os.path.join(NOTE_TYPES, "card.css")
 # the stylesheets of the pages build_theme.py writes
 PREVIEW_CSS, COMPARE_CSS = (os.path.join(_HERE, "pages", n) for n in ("preview.css", "compare.css"))
@@ -179,74 +179,61 @@ def css(theme, card, files=()):
 """
 
 
-# the only fields every note type has, after its own (each folder's fields.json): where a note's material
+# the only fields every note type has, after its own (each type.json's fields): where a note's material
 # comes from, shown on the back when filled, then the reviewer's note on a badly made card, in no template
 SOURCE = "Source"
 FEEDBACK = "Feedback"
+# a card side loads its folder's script by src, for the linters; Anki has no such file, so the build inlines it
+_SCRIPT_TAG = re.compile(r'<script src="([\w.-]+\.js)"></script>')
 
 
-# the vocabulary pair: a word lives in one of the two at a time, and is promoted by changing its note
-# type, so Vocab Production's first card must stay the same template as Vocab Recognition's only card
-VOCAB_JS = os.path.join(NOTE_TYPES, "vocabulary", "vocab.js")
-# every card side, as Anki stores it: basic/front.html, vocabulary/recognition.front.html and so on, and each
-# folder's fields.json: {type name: its own fields}.
-# The vocabulary sides load vocab.js with _SCRIPT_TAG, which the build replaces with the script itself;
-# production.back.html never uses {{FrontSide}}, which would carry the blanked sentence over and hide the answer
-_SCRIPT_TAG = '<script src="vocab.js"></script>'
+def _folder_files():
+    return {d: sorted(n for n in os.listdir(os.path.join(NOTE_TYPES, d)) if n.endswith((".html", ".json", ".js")))
+            for d in sorted(os.listdir(NOTE_TYPES)) if os.path.isfile(os.path.join(NOTE_TYPES, d, "type.json"))}
 
 
-def _part_paths():
-    return sorted(os.path.relpath(os.path.join(d, n), NOTE_TYPES)
-                  for d, _, names in os.walk(NOTE_TYPES) for n in names if n.endswith((".html", ".json")))
+async def read_types():
+    """Every note type folder, by id: {"vocabulary": {"type": type.json, "sample": sample.json,
+    "files": {"recognition.front.html": text, "vocab.js": text, ...}}, ...}."""
+    folders = await asyncio.to_thread(_folder_files)
+    paths = [(d, n) for d, names in folders.items() for n in names]
+    texts = await asyncio.gather(*(read_text(os.path.join(NOTE_TYPES, d, n)) for d, n in paths))
+    out = {d: {"files": {}} for d in folders}
+    for (d, n), t in zip(paths, texts):
+        if n in ("type.json", "sample.json"):
+            out[d][n[:-5]] = json.loads(t)
+        else:
+            out[d]["files"][n] = t.rstrip("\n") if n.endswith(".html") else t
+    return out
 
 
-async def read_parts():
-    """Every card side and fields.json under note_types/, by path without its extension:
-    {"basic/front": text, "basic/fields": {"Basic": [...]}, "vocabulary/recognition.front": text, ...}."""
-    paths = await asyncio.to_thread(_part_paths)
-    texts = await asyncio.gather(*(read_text(os.path.join(NOTE_TYPES, p)) for p in paths))
-    return {os.path.splitext(p)[0]: json.loads(t) if p.endswith(".json") else t.rstrip("\n") for p, t in zip(paths, texts)}
+def extra_type_ids(types):
+    return [i for i, t in types.items() if not t["type"].get("always")]
 
 
-def _fields(parts, folder, name):
-    return parts[f"{folder}/fields"][name] + [SOURCE, FEEDBACK]
+def _side(folder, name):
+    return _SCRIPT_TAG.sub(lambda m: f"<script>\n{folder['files'][m.group(1)]}</script>", folder["files"][name])
 
 
-def _card(name, prefix, parts, script=""):
-    """prefix: the sides' path under note_types/ up to "front" or "back", such as "basic/"."""
-    inline = f"<script>\n{script}</script>"
-    return {"Name": name, "Front": parts[f"{prefix}front"].replace(_SCRIPT_TAG, inline),
-            "Back": parts[f"{prefix}back"].replace(_SCRIPT_TAG, inline)}
-
-
-def vocab_models(theme, stylesheet, parts, script):
+def models(theme, stylesheet, types):
+    """types is read_types()'s result. Builds the always-built types, then those in the theme's "extra_types"."""
     deck = theme["deck"]
-    recognition = _card("Recognition", "vocabulary/recognition.", parts, script)
-    production = _card("Production", "vocabulary/production.", parts, script)
+    wanted = set(theme.get("extra_types") or [])
     return [
-        {"model_name": f"{deck} · {name}", "in_order_fields": _fields(parts, "vocabulary", name), "is_cloze": False,
-         "css": stylesheet, "card_templates": cards}
-        for name, cards in (("Vocab Recognition", [recognition]), ("Vocab Production", [recognition, production]))
+        {"model_name": f"{deck} · {name}", "in_order_fields": spec["fields"] + [SOURCE, FEEDBACK],
+         "is_cloze": bool(spec.get("cloze")), "css": stylesheet,
+         "card_templates": [{"Name": card, "Front": _side(folder, f"{prefix}.front.html"), "Back": _side(folder, f"{prefix}.back.html")}
+                            for card, prefix in spec["cards"].items()]}
+        for i, folder in types.items() if folder["type"].get("always") or i in wanted
+        for name, spec in folder["type"]["types"].items()
     ]
 
 
-def models(theme, stylesheet, parts, script=""):
-    """parts is read_parts()'s result; script is vocab.js's text, needed when the theme asks for "vocabulary"."""
-    deck = theme["deck"]
-    vocab = vocab_models(theme, stylesheet, parts, script) if theme.get("vocabulary") else []
-    return [
-        {"model_name": f"{deck} · Basic", "in_order_fields": _fields(parts, "basic", "Basic"), "is_cloze": False, "css": stylesheet,
-         "card_templates": [_card("Card 1", "basic/", parts)]},
-        {"model_name": f"{deck} · Cloze", "in_order_fields": _fields(parts, "cloze", "Cloze"), "is_cloze": True, "css": stylesheet,
-         "card_templates": [_card("Cloze", "cloze/", parts)]},
-    ] + vocab
-
-
-def remote_models(theme, stylesheet, parts, script=""):
+def remote_models(theme, stylesheet, types):
     """models() as anki_note_types_create arguments."""
     return [{"name": m["model_name"], "kind": "cloze" if m["is_cloze"] else "standard", "fields": m["in_order_fields"], "css": m["css"],
              "templates": [{"name": t["Name"], "question_format": t["Front"], "answer_format": t["Back"]} for t in m["card_templates"]]}
-            for m in models(theme, stylesheet, parts, script)]
+            for m in models(theme, stylesheet, types)]
 
 
 def remote_media(f):
@@ -314,9 +301,10 @@ async def main():
     if any(not f["url"] for f in files):
         sys.exit("font problem: a Fontsource package has no version, so its files have no pinned url")
     media = [remote_media(f) for f in files]
-    card, page_css, parts, script = await asyncio.gather(
-        read_text(CARD_CSS), read_text(PREVIEW_CSS), read_parts(),
-        read_text(VOCAB_JS) if theme.get("vocabulary") else asyncio.sleep(0, ""))
+    card, page_css, types = await asyncio.gather(read_text(CARD_CSS), read_text(PREVIEW_CSS), read_types())
+    unknown = set(theme.get("extra_types") or []) - set(extra_type_ids(types))
+    if unknown:
+        sys.exit(f"unknown extra_types {sorted(unknown)}; the extra types are {extra_type_ids(types)}")
     stylesheet = css(theme, card, files)
     sample = theme.get("sample") or {"stage": "01 Basics", "front": "Which eval step costs more: inference or scoring?",
                                       "back": "<b>Inference.</b>", "tags": ["rescued"]}
@@ -324,7 +312,7 @@ async def main():
         write_text(os.path.join(out, "media.json"), json.dumps(media, indent=1)),
         write_text(os.path.join(out, "theme.css"), stylesheet),
         write_text(os.path.join(out, "models.json"),
-                   json.dumps(remote_models(theme, stylesheet, parts, script), ensure_ascii=False, indent=1)),
+                   json.dumps(remote_models(theme, stylesheet, types), ensure_ascii=False, indent=1)),
         write_text(os.path.join(out, "preview.html"), preview(theme, stylesheet, sample, page_css)),
     )
     for mode in MODES:

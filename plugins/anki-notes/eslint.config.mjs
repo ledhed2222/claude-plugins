@@ -6,7 +6,7 @@ export default [
   ...baseConfig,
   // inlined into Anki's templates as a plain <script>: browser globals, classic (non-module) parsing
   {
-    files: ['skills/anki-notes/scripts/note_types/vocabulary/vocab.js'],
+    files: ['skills/anki-notes/note_types/*/*.js'],
     languageOptions: { sourceType: 'script', globals: globals.browser },
   },
   {

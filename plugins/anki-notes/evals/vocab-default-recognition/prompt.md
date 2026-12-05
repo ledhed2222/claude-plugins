@@ -1,6 +1,6 @@
 ---
 description: A rare word from reading becomes a recognition note with its exact form, lemma and source, not a production note.
-tags: [vocabulary]
+tags: [type:vocabulary, role:fill]
 plugins: ["../.."]
 max_turns: 30
 timeout_seconds: 900

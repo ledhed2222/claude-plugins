@@ -14,7 +14,7 @@ Grammar stays on `<Deck> · Basic` and `<Deck> · Cloze` either way. When an A2 
 
 ## The note types
 
-`build_theme.py` builds them when a theme has `"vocabulary": true`; build every theme draft with it once the pair is chosen. `<Deck> · Vocab Recognition` has one card; `<Deck> · Vocab Production` has the same recognition card, then a production card.
+`build_theme.py` builds them when a theme has `"extra_types": ["vocabulary"]`; build every theme draft with it once the pair is chosen. `<Deck> · Vocab Recognition` has one card; `<Deck> · Vocab Production` has the same recognition card, then a production card.
 
 - `Lemma`: the dictionary form (`frenar` for `frenó`, `hechizar` for `hechizado`). It is the first field, so Anki's duplicate check runs on it: one note per lemma. Never blank.
 - `Word`: the form exactly as it appears in the sentence (`frenó`, not `frenar`). A phrase split by another word joins its parts with `|`: `se|dio cuenta`, `echo|de menos`.
@@ -25,7 +25,7 @@ Grammar stays on `<Deck> · Basic` and `<Deck> · Cloze` either way. When an A2 
 - `Source`: the book, article or class; shown on the back when filled.
 - `Feedback`: last, in no template, as on every type.
 
-The templates carry `scripts/note_types/vocabulary/vocab.js`, which bolds the word in the sentence on recognition cards and blanks it on the production front, in any alphabet, ignoring accents when the exact form isn't found. A note whose `Word` isn't in its `Sentence` would show the answer on the production front, so `cards.py` refuses it. Never hand-edit these templates: the production back renders the sentence fresh rather than through `{{FrontSide}}`, and bringing `{{FrontSide}}` back shows the answer.
+The templates carry `vocab.js`, next to this guide, which bolds the word in the sentence on recognition cards and blanks it on the production front, in any alphabet, ignoring accents when the exact form isn't found. A note whose `Word` isn't in its `Sentence` would show the answer on the production front, so `cards.py` refuses it. Never hand-edit these templates: the production back renders the sentence fresh rather than through `{{FrontSide}}`, and bringing `{{FrontSide}}` back shows the answer.
 
 ## Conventions to write
 

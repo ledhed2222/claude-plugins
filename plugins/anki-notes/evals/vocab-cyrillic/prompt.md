@@ -1,6 +1,6 @@
 ---
 description: A Russian word in a Cyrillic sentence becomes a recognition note with the form exactly as the sentence has it.
-tags: [vocabulary]
+tags: [type:vocabulary, role:fill]
 plugins: ["../.."]
 max_turns: 30
 timeout_seconds: 900

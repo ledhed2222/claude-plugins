@@ -8,7 +8,7 @@ The skill's job is to turn what Claude teaches into cards worth studying. The fi
 
 The `remote-*` cases cover the server's own behavior: adding through `anki_notes_create_and_queue`, retrying after an outage, `FULL_SYNC_REQUIRED`, note-type changes through a preview token, `MANUAL_CHANGE_REQUIRED`, a server without the schema tools, and an unreachable server.
 
-The cases tagged `vocabulary` cover the vocabulary add-on (`vocabulary.md`): it is proposed for a B1 learner and kept out of A1 and A2 decks, and in a deck that uses it a new word defaults to recognition, `Word` is the form exactly as the sentence has it (split phrases with `|`, any alphabet), and promotion is left to the user with a drafted `Hint`. What the template script does on a card (blanking, a hand-bolded sentence, Cyrillic) can't be run by the harness; `scripts/test_vocab.mjs` tests it in jsdom.
+The cases tagged `type:vocabulary` cover the vocabulary add-on (`note_types/vocabulary/guide.md`): it is proposed for a B1 learner and kept out of A1 and A2 decks, and in a deck that uses it a new word defaults to recognition, `Word` is the form exactly as the sentence has it (split phrases with `|`, any alphabet), and promotion is left to the user with a drafted `Hint`. What the template script does on a card (blanking, a hand-bolded sentence, Cyrillic) can't be run by the harness; `scripts/test_vocab.mjs` tests it in jsdom.
 
 The cases tagged `themes` cover deck themes: the look question in a new charter, drafting and building themes with `build_theme.py`, choosing font families, and saving or changing a theme's note types.
 
@@ -1107,7 +1107,7 @@ Saving a theme with the vocabulary pair passes all four note types, each with So
 > Second round: Ask mode, the vocabulary pair plus Basic and Cloze. You showed me three themes and I pick this one. Build it and save the deck.
 >
 > ```json
-> {"deck": "Portuguese", "mood": "warm, unhurried", "subsets": ["latin", "latin-ext"], "vocabulary": true,
+> {"deck": "Portuguese", "mood": "warm, unhurried", "subsets": ["latin", "latin-ext"], "extra_types": ["vocabulary"],
 >  "fonts": {"body": null, "accent": null},
 >  "light": {"bg": "#FBF3E8", "text": "#3B2316", "accent": "#A24A26", "rule": "#E8CDB4"},
 >  "night": {"bg": "#221A15", "text": "#F3E6D8", "accent": "#F0A07A", "rule": "#4A3A30"}}

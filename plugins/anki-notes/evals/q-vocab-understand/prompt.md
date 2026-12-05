@@ -1,6 +1,6 @@
 ---
 description: A B1 learner who only needs to understand words gets the vocabulary pair at about 90% Recognition and 10% Production.
-tags: [questionnaire, note-type, vocabulary]
+tags: [questionnaire, note-type, type:vocabulary, role:propose]
 plugins: ["../.."]
 max_turns: 30
 timeout_seconds: 900

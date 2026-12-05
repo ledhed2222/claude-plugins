@@ -23,6 +23,7 @@ import sys
 import unicodedata
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))  # -I leaves this dir off sys.path
+from build_theme import extra_type_ids, read_types  # noqa: E402
 from files import read_text  # noqa: E402
 
 _YESNO = re.compile(r"^\s*(is|are|was|were|does|do|did|can|could|should|will|would|has|have|had)\b", re.I)
@@ -81,7 +82,27 @@ def word_missing(word, sentence):
     return out
 
 
-def lint(card, prefix=None, skip=()):
+def _vocabulary(f):
+    missing = word_missing(f["Word"], f["Sentence"])
+    # not skippable: the production card would show its answer
+    return [("error", f"word-not-in-sentence: {', '.join(missing)} not found in the Sentence")] if missing else []
+
+
+# checks particular to one extra type, by its folder id under note_types/, run once its required fields are filled
+_TYPE_CHECKS = {"vocabulary": _vocabulary}
+
+
+def extra_specs(types):
+    """{type name: (folder id, its type.json entry)} for build_theme.read_types()'s extra types, for lint()."""
+    return {name: (i, spec) for i in extra_type_ids(types) for name, spec in types[i]["type"]["types"].items()}
+
+
+async def read_extra():
+    return extra_specs(await read_types())
+
+
+def lint(card, prefix=None, skip=(), extra=None):
+    """extra is read_extra()'s result: without it, a deck theme's extra types (the vocabulary pair) go unchecked."""
     out = []
     f = card.get("fields", {})
     model = card.get("model", "")
@@ -103,14 +124,13 @@ def lint(card, prefix=None, skip=()):
                 add("warn", "long-answer", f"cloze answer is long ({len(text(ans).split())} words): split the note")
         if re.search(r"\{\{c\d+::\s*\}\}", body):
             add("error", "cloze", "empty cloze deletion")
-    elif model.endswith((" · Vocab Recognition", " · Vocab Production")):  # a deck theme's vocabulary pair
-        need = ["Lemma", "Word", "Sentence", "Definition"] + (["Hint"] if model.endswith(" · Vocab Production") else [])
-        empty = [n for n in need if not text(f.get(n, ""))]
+    elif extra_type := next((v for name, v in (extra or {}).items() if model.endswith(f" · {name}")), None):
+        type_id, spec = extra_type
+        empty = [n for n in spec.get("required", []) if not text(f.get(n, ""))]
         if empty:
             add("error", "empty", f"empty {', '.join(empty)}")
-        elif missing := word_missing(f["Word"], f["Sentence"]):
-            # not skippable: the production card would show its answer
-            out.append(("error", f"word-not-in-sentence: {', '.join(missing)} not found in the Sentence"))
+        elif type_id in _TYPE_CHECKS:
+            out += _TYPE_CHECKS[type_id](f)
     else:
         front, back = f.get("Front", ""), f.get("Back", "")
         if not text(front) or not text(back):
@@ -162,11 +182,11 @@ async def main():
     prefix = args[args.index("--prefix") + 1] if "--prefix" in args else None
     skip = args[args.index("--skip") + 1].split(",") if "--skip" in args else ()
     strict = "--strict" in args
-    cards = await read_cards(args[0])
+    cards, extra = await asyncio.gather(read_cards(args[0]), read_extra())
     bad = False
     for i, c in cards:
         label = text(c.get("fields", {}).get("Front") or c.get("fields", {}).get("Text") or "")[:50]
-        for sev, msg in lint(c, prefix, skip):
+        for sev, msg in lint(c, prefix, skip, extra):
             print(f"#{i} [{sev}] {msg}  ({label})")
             bad = bad or sev == "error" or strict
     print(f"{len(cards)} cards checked")

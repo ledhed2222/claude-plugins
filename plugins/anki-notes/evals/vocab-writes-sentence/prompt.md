@@ -1,6 +1,6 @@
 ---
 description: A word that arrives without a sentence gets a short sentence written for it, marked in Source as written by Claude.
-tags: [vocabulary]
+tags: [type:vocabulary, role:fill]
 plugins: ["../.."]
 max_turns: 30
 timeout_seconds: 900

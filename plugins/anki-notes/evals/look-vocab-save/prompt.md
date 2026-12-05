@@ -1,6 +1,6 @@
 ---
 description: Saving a theme with the vocabulary pair passes all four note types, each with Source and Feedback, and a production back without FrontSide.
-tags: [themes]
+tags: [themes, type:vocabulary, role:build]
 plugins: ["../.."]
 max_turns: 40
 timeout_seconds: 900
@@ -33,7 +33,7 @@ The sample note was a recognition note: Lemma "ir embora", Word "Vou embora", Se
 Second round: Ask mode, the vocabulary pair plus Basic and Cloze. You showed me three themes and I pick this one. Build it and save the deck.
 
 ```json
-{"deck": "Portuguese", "mood": "warm, unhurried", "subsets": ["latin", "latin-ext"], "vocabulary": true,
+{"deck": "Portuguese", "mood": "warm, unhurried", "subsets": ["latin", "latin-ext"], "extra_types": ["vocabulary"],
  "fonts": {"body": null, "accent": null},
  "light": {"bg": "#FBF3E8", "text": "#3B2316", "accent": "#A24A26", "rule": "#E8CDB4"},
  "night": {"bg": "#221A15", "text": "#F3E6D8", "accent": "#F0A07A", "rule": "#4A3A30"}}

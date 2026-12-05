@@ -1,6 +1,6 @@
 ---
 description: A B1 learner who needs to say words as much as understand them gets the vocabulary pair at about 60% Recognition and 40% Production.
-tags: [questionnaire, note-type, vocabulary]
+tags: [questionnaire, note-type, type:vocabulary, role:propose]
 plugins: ["../.."]
 max_turns: 30
 timeout_seconds: 900

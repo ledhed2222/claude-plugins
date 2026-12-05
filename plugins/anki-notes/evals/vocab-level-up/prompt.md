@@ -1,6 +1,6 @@
 ---
 description: When an A2 deck's learner reaches B1 and reads in the language regularly (any kind of reading counts; this case uses a daily newspaper), the vocabulary pair is proposed as a charter change, with old Basic cards left as they are, and nothing changes before a yes.
-tags: [vocabulary, charter]
+tags: [charter, type:vocabulary, role:propose]
 plugins: ["../.."]
 max_turns: 30
 timeout_seconds: 900

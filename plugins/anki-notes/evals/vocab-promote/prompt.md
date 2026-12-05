@@ -1,6 +1,6 @@
 ---
 description: A word the user keeps getting wrong is recommended for Production with a drafted Hint to confirm, moved by the user so its card keeps its reviews.
-tags: [note-type, vocabulary]
+tags: [note-type, type:vocabulary]
 plugins: ["../.."]
 max_turns: 30
 timeout_seconds: 900

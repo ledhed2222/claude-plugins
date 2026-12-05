@@ -6,14 +6,15 @@ import unittest
 
 from files import read_text
 from fixtures import check_call
-from build_theme import CARD_CSS, VOCAB_JS, check, compare_page, contrast, css, font_faces, layout_line, models, read_parts, remote_media, remote_models, used_fonts
+from build_theme import CARD_CSS, check, compare_page, contrast, css, font_faces, layout_line, models, read_types, remote_media, remote_models, used_fonts
 
 
 async def _load():
-    return await asyncio.gather(read_parts(), read_text(CARD_CSS), read_text(VOCAB_JS))
+    return await asyncio.gather(read_types(), read_text(CARD_CSS))
 
 
-PARTS, CARD, VOCAB_SRC = asyncio.run(_load())
+TYPES, CARD = asyncio.run(_load())
+VOCAB_SRC = TYPES["vocabulary"]["files"]["vocab.js"]
 
 GOOD = {
     "deck": "Spanish", "mood": "warm",
@@ -108,36 +109,27 @@ class ThemeTests(unittest.TestCase):
         self.assertIn('--accent-font: "Fraunces", var(--body-font)', _css(GOOD))
 
     def test_models_keep_stock_fields(self):
-        basic, cloze = models(GOOD, "", PARTS)
+        basic, cloze = models(GOOD, "", TYPES)
         self.assertEqual(basic["in_order_fields"], ["Front", "Back", "Source", "Feedback"])
         self.assertEqual(cloze["in_order_fields"], ["Text", "Extra", "Source", "Feedback"])
         self.assertTrue(cloze["is_cloze"])
         self.assertEqual(basic["model_name"], "Spanish · Basic")
 
     def test_feedback_is_last_and_in_no_template(self):
-        for m in models(GOOD, "", PARTS):
+        for m in models(GOOD, "", TYPES):
             self.assertEqual(m["in_order_fields"][-1], "Feedback")
             for t in m["card_templates"]:
                 self.assertNotIn("Feedback", t["Front"] + t["Back"])
 
-    def test_fields_json_holds_only_each_types_own_fields(self):
-        """Source and Feedback are the only fields every type has, so the build appends them, and no fields.json lists them."""
-        for key, types in PARTS.items():
-            if key.endswith("/fields"):
-                for name, fields in types.items():
-                    self.assertFalse({"Source", "Feedback"} & set(fields), f"{key}: {name}")
-        for m in models(dict(GOOD, vocabulary=True), "", PARTS, "x"):
-            self.assertEqual(m["in_order_fields"][-2:], ["Source", "Feedback"], m["model_name"])
-
     def test_every_type_has_source_shown_only_on_the_back_when_filled(self):
-        for m in models(dict(GOOD, vocabulary=True), "", PARTS, "x"):
+        for m in models(dict(GOOD, extra_types=["vocabulary"]), "", TYPES):
             self.assertIn("Source", m["in_order_fields"], m["model_name"])
             for t in m["card_templates"]:
                 self.assertNotIn("{{Source}}", t["Front"])
                 self.assertIn("{{#Source}}<div class=\"source\">{{Source}}</div>{{/Source}}", t["Back"])
 
     def test_no_front_shows_the_answer(self):
-        for m in models(GOOD, "", PARTS):
+        for m in models(GOOD, "", TYPES):
             for t in m["card_templates"]:
                 self.assertNotIn("{{Back}}", t["Front"])
                 self.assertNotIn("{{Extra}}", t["Front"])
@@ -153,7 +145,7 @@ class ThemeModelsTests(unittest.TestCase):
 
     def create_calls(self):
         out = []
-        for m in remote_models(GOOD, "body {}", PARTS):
+        for m in remote_models(GOOD, "body {}", TYPES):
             out += [{"tool": "anki_note_types_change_preview", "args": dict(m, operation="create")},
                     {"tool": "anki_note_types_create", "args": dict(m, confirmation_token="token")}]
         return out
@@ -165,7 +157,7 @@ class ThemeModelsTests(unittest.TestCase):
     def test_restyle_calls_match_the_schema(self):
         """Applying a rebuilt theme's CSS to both of its note types, as themes.md says."""
         calls = []
-        for type_id, m in zip((1795478372492, 1795478372496), remote_models(GOOD, "body {}", PARTS)):
+        for type_id, m in zip((1795478372492, 1795478372496), remote_models(GOOD, "body {}", TYPES)):
             args = {"note_type_id": type_id, "css": m["css"]}  # only the CSS: the server leaves the rest as it is
             calls += [{"tool": "anki_note_types_change_preview", "args": dict(args, operation="update")},
                       {"tool": "anki_note_types_update", "args": dict(args, confirmation_token="token")}]
@@ -176,7 +168,7 @@ class ThemeModelsTests(unittest.TestCase):
         """charters.md step 8: models.json and media.json go into anki_decks_setup unchanged."""
         call = {"tool": "anki_decks_setup", "args": {
             "name": "Spanish", "charter": "## Scope\n...", "stages": ["01 Sounds"],
-            "note_types": remote_models(GOOD, "body {}", PARTS), "media": [remote_media(_FONT)]}}
+            "note_types": remote_models(GOOD, "body {}", TYPES), "media": [remote_media(_FONT)]}}
         self.assertEqual(check_call(call), [])
 
     def test_media_calls_match_the_schema(self):
@@ -189,7 +181,7 @@ class ThemeModelsTests(unittest.TestCase):
 
     def test_basic_copy_keeps_stock_fields_and_templates(self):
         basic = next(c["args"] for c in self.create_calls() if "Basic" in c["args"]["name"])
-        base = models(GOOD, "body {}", PARTS)[0]
+        base = models(GOOD, "body {}", TYPES)[0]
         self.assertEqual((basic["name"], basic["fields"], basic["css"]), (base["model_name"], base["in_order_fields"], base["css"]))
         self.assertEqual([(t["question_format"], t["answer_format"]) for t in basic["templates"]],
                          [(t["Front"], t["Back"]) for t in base["card_templates"]])
@@ -203,12 +195,12 @@ class ThemeModelsTests(unittest.TestCase):
         self.assertEqual(args, remote_media(_FONT))
 
     def test_cloze_copy_is_created_as_cloze(self):
-        kinds = {m["name"]: m["kind"] for m in remote_models(GOOD, "", PARTS)}
+        kinds = {m["name"]: m["kind"] for m in remote_models(GOOD, "", TYPES)}
         self.assertEqual(kinds, {"Spanish · Basic": "standard", "Spanish · Cloze": "cloze"})
 
     def test_cloze_copy_has_one_cloze_template(self):
         """anki-notes-mcp-server refuses a cloze type without exactly one template using {{cloze:<field>}}."""
-        cloze = next(m for m in remote_models(GOOD, "", PARTS) if m["kind"] == "cloze")
+        cloze = next(m for m in remote_models(GOOD, "", TYPES) if m["kind"] == "cloze")
         self.assertEqual(len(cloze["templates"]), 1)
         # the literal form only (anki-notes-mcp-server#30): a filter chain like {{text:cloze:Text}} is refused
         named = re.findall(r"\{\{cloze:([^}:]+)\}\}", cloze["templates"][0]["question_format"])
@@ -224,15 +216,17 @@ if __name__ == "__main__":
 class VocabularyTests(unittest.TestCase):
     """The recognition/production pair: each test guards a failure that would be silent on the card."""
 
-    VOCAB = dict(GOOD, vocabulary=True)
+    VOCAB = dict(GOOD, extra_types=["vocabulary"])
     SCRIPT = "(function () {})()\n"
+    # a stand-in script, so a check for template markup can't match the script's own comments
+    STUB = dict(TYPES, vocabulary=dict(TYPES["vocabulary"], files=dict(TYPES["vocabulary"]["files"], **{"vocab.js": SCRIPT})))
 
     def pair(self):
-        rec, prod = models(self.VOCAB, "", PARTS, self.SCRIPT)[2:]
+        rec, prod = models(self.VOCAB, "", self.STUB)[2:]
         return rec, prod
 
     def test_only_built_when_asked(self):
-        self.assertEqual(len(models(GOOD, "", PARTS)), 2)
+        self.assertEqual(len(models(GOOD, "", TYPES)), 2)
         self.assertEqual([m["model_name"] for m in self.pair()], ["Spanish · Vocab Recognition", "Spanish · Vocab Production"])
 
     def test_production_first_card_is_recognitions_card(self):
@@ -290,7 +284,7 @@ class VocabularyTests(unittest.TestCase):
 
     def test_create_calls_match_the_schema(self):
         calls = [{"tool": "anki_note_types_create", "args": dict(m, confirmation_token="token")}
-                 for m in remote_models(self.VOCAB, "", PARTS, self.SCRIPT)]
+                 for m in remote_models(self.VOCAB, "", self.STUB)]
         self.assertEqual([p for c in calls for p in check_call(c)], [])
 
 

@@ -34,7 +34,7 @@ class ToolNameTests(unittest.TestCase):
     def test_skill_names_real_tools(self):
         """Every `anki_*` tool named in SKILL.md or a guide next to it is one the server has."""
         known = set(tools())
-        for f in sorted(_SKILL_DIR.glob("*.md")):
+        for f in sorted([*_SKILL_DIR.glob("*.md"), *_SKILL_DIR.glob("note_types/*/guide.md")]):
             for name in set(re.findall(r"`(anki_[a-z_]*[a-z])`", f.read_text())):
                 self.assertIn(name, known, f"{f.name} names {name}")
 

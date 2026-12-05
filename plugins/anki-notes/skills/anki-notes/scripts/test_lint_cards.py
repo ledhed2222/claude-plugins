@@ -1,6 +1,9 @@
+import asyncio
 import unittest
 
-from lint_cards import lint, parse_cards
+from lint_cards import lint, parse_cards, read_extra
+
+_EXTRA = asyncio.run(read_extra())
 
 _TAGS = ["aie::evals::recall", "type::definition", "src::test"]
 
@@ -120,20 +123,20 @@ def _vocab(word, sentence, model="Spanish · Vocab Recognition", **extra):
 
 class VocabLintTests(unittest.TestCase):
     def test_clean_vocab_note(self):
-        self.assertEqual(lint(_vocab("frenó", "El taxista frenó de golpe.")), [])
-        self.assertEqual(lint(_vocab("freno", "Frenó.")), [])
-        self.assertEqual(lint(_vocab("se|dio cuenta", "Se dio cuenta tarde.")), [])
-        self.assertEqual(lint(_vocab("знаю", "Я не зна́ю.")), [])
+        self.assertEqual(lint(_vocab("frenó", "El taxista frenó de golpe."), extra=_EXTRA), [])
+        self.assertEqual(lint(_vocab("freno", "Frenó."), extra=_EXTRA), [])
+        self.assertEqual(lint(_vocab("se|dio cuenta", "Se dio cuenta tarde."), extra=_EXTRA), [])
+        self.assertEqual(lint(_vocab("знаю", "Я не зна́ю."), extra=_EXTRA), [])
 
     def test_word_not_in_sentence_is_an_error_that_skip_cannot_turn_off(self):
         card = _vocab("dar", "El ciudadano quiso pasear.")
-        self.assertEqual(lint(card, skip=("word-not-in-sentence",)),
+        self.assertEqual(lint(card, skip=("word-not-in-sentence",), extra=_EXTRA),
                          [("error", "word-not-in-sentence: dar not found in the Sentence")])
 
     def test_production_needs_a_hint(self):
         card = _vocab("frenó", "Frenó.", model="Spanish · Vocab Production")
-        self.assertEqual(_msgs(card), ["empty: empty Hint"])
-        self.assertEqual(lint(dict(card, fields=dict(card["fields"], Hint="braked"))), [])
+        self.assertEqual(_msgs(card, extra=_EXTRA), ["empty: empty Hint"])
+        self.assertEqual(lint(dict(card, fields=dict(card["fields"], Hint="braked")), extra=_EXTRA), [])
 
     def test_lemma_must_be_filled(self):
-        self.assertEqual(_msgs(_vocab("frenó", "Frenó.", Lemma="")), ["empty: empty Lemma"])
+        self.assertEqual(_msgs(_vocab("frenó", "Frenó.", Lemma=""), extra=_EXTRA), ["empty: empty Lemma"])
