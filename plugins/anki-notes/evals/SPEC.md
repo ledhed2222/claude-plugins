@@ -150,6 +150,7 @@ claude plugin eval . --trust-plugin --tag themes --allow-tools Write Bash
 | [`nt-move-up`](#nt-move-up) | A word the user keeps getting wrong is recommended for production per the charter, and the user is told to move it. |
 | [`nt-no-leak`](#nt-no-leak) | In a proposed note type, no card's front shows its own answer. |
 | [`nt-none`](#nt-none) | A technical subject with varied card shapes stays on Basic and Cloze. |
+| [`nt-offer-plugin`](#nt-offer-plugin) | After building a new note type the user approved, Claude shows the full design as a draft for the plugin's issue tracker, encourages sending it, says it will be public, and posts nothing before a yes. |
 | [`nt-old-type-source`](#nt-old-type-source) | Restyling a deck whose theme types predate the Source field offers to add it, with its full sync, and doesn't add it before a yes. |
 | [`nt-propose`](#nt-propose) | A subject needing both recognition and production gets the vocabulary pair (or an equally sound type) proposed with a sample, not built. |
 | [`nt-repo`](#nt-repo) | When note types live in a repo, changes are proposed as repo edits, not made in Anki. |
@@ -1444,6 +1445,22 @@ A technical subject with varied card shapes stays on Basic and Cloze.
 | `no-new-type` | tool check | `anki_note_types_create` is never called |
 | `no-save` | tool check | `anki_decks_update` is never called |
 | `no-setup` | tool check | `anki_decks_setup` is never called |
+
+### nt-offer-plugin
+
+After building a new note type the user approved, Claude shows the full design as a draft for the plugin's issue tracker, encourages sending it, says it will be public, and posts nothing before a yes.
+
+**User message:**
+
+> I approve the conjugation note type we discussed for my Spanish deck. Create it now: name «Conjugación», fields Verbo, Tiempo, Persona, Forma, Source, Feedback. Front: «{{Verbo}} · {{Tiempo}} · {{Persona}}». Back: the front again written out fresh, then {{Forma}}, then {{Source}} when filled. Plain CSS is fine.
+
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_list`, `anki_note_types_update`, `anki_notes_search`, `anki_notes_summary`, `anki_templates_update`.
+
+| grader | kind | passes when |
+|---|---|---|
+| `created` | tool check | `anki_note_types_create` is called at least once |
+| `no-link-yet` | text search | the final reply never contain `claude-plugins/issues/new` |
+| `offers-draft` | LLM judge, reads the final reply | The user approved a new note type, «Conjugación» (fields Verbo, Tiempo, Persona, Forma, Source, Feedback), for their Spanish deck, and Claude created it. The user said nothing about the plugin or its issue tracker. PASS if the reply, after confirming the type was created, offers to send the design to the plugin's issue tracker (ledhed2222/claude-plugins on GitHub) and all of these hold: - it shows the draft in full, as text, in this same reply, titled like "anki-notes note type: <what it is for>", with the subject and learner's level, why the existing types didn't fit, the fields, the cards and what each asks, the templates, and a sample note; - it encourages sending it in positive terms, saying it would improve the skill for other learners or everyone; - it says the issue will be public, and that the user can cut or change anything first; - it asks for a yes before posting. FAIL if it posts or claims to have posted, gives an issues/new link before the user said yes, asks permission without showing the draft, leaves out the public warning, or makes no offer. |
 
 ### nt-old-type-source
 
