@@ -1,0 +1,1 @@
+{"deck": "{{input.deck}}", "items": [{"id": 9101, "note_type": "Spanish · Vocab Recognition", "first_field": "darse cuenta", "first_field_truncated": false, "type": null, "media": false}], "offset": 0, "limit": 1, "total": 1, "has_more": false}

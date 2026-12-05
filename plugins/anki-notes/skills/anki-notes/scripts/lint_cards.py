@@ -16,9 +16,15 @@ cloze exception, so Claude fixes or explains them, never silently ignores).
 Exit 1 on any error, or on any warning with --strict.
 """
 import asyncio
+import importlib.util
 import json
+import os
 import re
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))  # -I leaves this dir off sys.path
+from build_theme import NOTE_TYPES, extra_type_ids, read_types  # noqa: E402
+from files import read_text  # noqa: E402
 
 _YESNO = re.compile(r"^\s*(is|are|was|were|does|do|did|can|could|should|will|would|has|have|had)\b", re.I)
 _LIST_ASK = re.compile(r"\b(name|list|give|state)\s+(all|the\s+(two|three|four|five|six|\d+))\b|\ban example of\b|\bgive an? example\b", re.I)
@@ -60,7 +66,32 @@ def unsafe_html(html):
     return out
 
 
-def lint(card, prefix=None, skip=()):
+def _load_check(type_id):
+    """note_types/<id>/lint.py's check(fields), or None: a type's own card checks live in its folder."""
+    path = os.path.join(NOTE_TYPES, type_id, "lint.py")
+    if not os.path.isfile(path):
+        return None
+    spec = importlib.util.spec_from_file_location(f"_note_type_{type_id}", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.check
+
+
+def extra_specs(types, checks=None):
+    """{type name: (its type.json entry, its folder's check or None)} for read_types()'s extra types, for lint()."""
+    checks = checks or {}
+    return {name: (spec, checks.get(i)) for i in extra_type_ids(types) for name, spec in types[i]["type"]["types"].items()}
+
+
+async def read_extra():
+    types = await read_types()
+    ids = extra_type_ids(types)
+    checks = await asyncio.gather(*(asyncio.to_thread(_load_check, i) for i in ids))
+    return extra_specs(types, dict(zip(ids, checks)))
+
+
+def lint(card, prefix=None, skip=(), extra=None):
+    """extra is read_extra()'s result: without it, a deck theme's extra types (the vocabulary pair) go unchecked."""
     out = []
     f = card.get("fields", {})
     model = card.get("model", "")
@@ -82,6 +113,13 @@ def lint(card, prefix=None, skip=()):
                 add("warn", "long-answer", f"cloze answer is long ({len(text(ans).split())} words): split the note")
         if re.search(r"\{\{c\d+::\s*\}\}", body):
             add("error", "cloze", "empty cloze deletion")
+    elif extra_type := next((v for name, v in (extra or {}).items() if model.endswith(f" · {name}")), None):
+        spec, type_check = extra_type
+        empty = [n for n in spec.get("required", []) if not text(f.get(n, ""))]
+        if empty:
+            add("error", "empty", f"empty {', '.join(empty)}")
+        elif type_check:
+            out += type_check(f)  # not skippable: a type's own checks guard its cards
     else:
         front, back = f.get("Front", ""), f.get("Back", "")
         if not text(front) or not text(back):
@@ -98,12 +136,10 @@ def lint(card, prefix=None, skip=()):
             leaked = [] if re.search(r"\bor\b", text(front), re.I) else sorted(set(_words(answer)) & set(_words(text(front))) - _choices(text(front)))
             if leaked:
                 add("warn", "answer-in-question", f"answer word(s) appear in the question: {', '.join(leaked)}")
-        for name, val in f.items():
-            if re.search(r"<(br|hr)\s*>", val):
-                add("warn", "void-tag", f"{name}: close void tags (<br />)")
 
-    if model in ("Basic", "Cloze") and "Feedback" in f:
-        add("error", "fields", f"stock {model} has no Feedback field; only the note types the skill creates do")
+    for name in ("Source", "Feedback"):
+        if model in ("Basic", "Cloze") and name in f:
+            add("error", "fields", f"stock {model} has no {name} field; only the note types the skill creates do")
 
     for name, val in f.items():
         # not skippable: a charter's Lint skip must never let script into a card
@@ -125,10 +161,7 @@ def parse_cards(raw):
 
 
 async def read_cards(path):
-    def read():
-        with open(path) as f:
-            return f.read()
-    return parse_cards(await asyncio.to_thread(read))
+    return parse_cards(await read_text(path))
 
 
 async def main():
@@ -138,11 +171,11 @@ async def main():
     prefix = args[args.index("--prefix") + 1] if "--prefix" in args else None
     skip = args[args.index("--skip") + 1].split(",") if "--skip" in args else ()
     strict = "--strict" in args
-    cards = await read_cards(args[0])
+    cards, extra = await asyncio.gather(read_cards(args[0]), read_extra())
     bad = False
     for i, c in cards:
         label = text(c.get("fields", {}).get("Front") or c.get("fields", {}).get("Text") or "")[:50]
-        for sev, msg in lint(c, prefix, skip):
+        for sev, msg in lint(c, prefix, skip, extra):
             print(f"#{i} [{sev}] {msg}  ({label})")
             bad = bad or sev == "error" or strict
     print(f"{len(cards)} cards checked")

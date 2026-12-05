@@ -22,6 +22,8 @@ theme.json:
                                               // optional, these are the defaults: body px (16-32),
                                               // line height (1.2-2), left, center or justify,
                                               // max line length in em (20-48)
+  "extra_types": ["vocabulary"],              // optional: note type folders to build besides Basic and
+                                              // Cloze (charters.md lists them), e.g. the vocabulary pair
   "sample": {"stage": "01 Basics", "front": "...", "back": "...", "tags": ["rescued"]}
                                               // the deck's sample note, shown in preview.html;
                                               // a Cloze sample puts the blanked text in front
@@ -32,8 +34,10 @@ Writes to <out dir>:
                 anki_note_types_create arguments for "<deck> · Basic" and
                 "<deck> · Cloze" ("kind": "cloze"), with the stock fields
                 (Front/Back, Text/Extra), so the skill fills them as before and
-                Change Note Type keeps review history, plus a last field,
-                Feedback, that no template shows
+                Change Note Type keeps review history, then Source (shown on the
+                back when filled) and a last field, Feedback, that no template shows; then
+                each extra type's note types, named "<deck> · <type name>", with any
+                script their sides load inlined
   theme.css     the stylesheet (also inside models.json)
   preview.html  a sample note, front and back, in light and night mode
   _<family>-<subset>-<weight>[-italic].woff2
@@ -50,10 +54,12 @@ import hashlib
 import json
 import os
 import html
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))  # -I leaves this dir off sys.path
 from fetch_font import FontError, fetch_font  # noqa: E402
+from files import read_json, read_text, write_text  # noqa: E402
 
 MIN_CONTRAST = 4.5
 SYSTEM = '-apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
@@ -142,63 +148,92 @@ def font_faces(files):
         for f in files)
 
 
-def css(theme, files=()):
+_HERE = os.path.dirname(os.path.realpath(__file__))
+# one folder per note type (see the plugin's CLAUDE.md), and card.css, every theme's rules for all of them
+NOTE_TYPES = os.path.join(os.path.dirname(_HERE), "note_types")
+CARD_CSS = os.path.join(NOTE_TYPES, "card.css")
+# the stylesheets of the pages build_theme.py writes
+PREVIEW_CSS, COMPARE_CSS = (os.path.join(_HERE, "pages", n) for n in ("preview.css", "compare.css"))
+
+
+def css(theme, card, files=()):
+    """The theme's stylesheet: its font files and values as custom properties, then card (card.css's text)."""
     fonts = theme.get("fonts") or {}
     body, accent = fonts.get("body"), fonts.get("accent")
     lt, nt = theme["light"], theme["night"]
     t = layout_settings(theme)
     # a centered card centers the block-level rescued badge too
-    badge_margin = "margin: 0 auto .6em" if t["align"] == "center" else "margin-bottom: .6em"
-    faces = font_faces(files)
-    stages = "".join(
-        f'.deck-label[data-deck*="::{n:02d} "]::before {{ content: "{"●" * n} "; }}\n'
-        for n in range(1, 10))
+    badge_margin = "0 auto .6em" if t["align"] == "center" else "0 0 .6em"
     return f"""/* {theme["deck"]} theme. Mood: {theme.get("mood") or "(none given)"}. Built by build_theme.py; edit theme.json, not this. */
-{faces}.card {{
+{font_faces(files)}:root {{
   --bg: {lt["bg"]}; --text: {lt["text"]}; --accent: {lt["accent"]}; --rule: {lt["rule"]};
-  background: var(--bg); color: var(--text);
-  --body-font: {font_stack(body, SYSTEM)}; font-family: var(--body-font);
-  font-size: {t["size"]}px; line-height: {t["leading"]}; text-align: {t["align"]};
-  max-width: {t["width"]}em; margin: 0 auto; padding: 1.25em;
+  --body-font: {font_stack(body, SYSTEM)}; --accent-font: {font_stack(accent, "var(--body-font)")};
+  --size: {t["size"]}px; --leading: {t["leading"]}; --align: {t["align"]}; --width: {t["width"]}em;
+  --badge-margin: {badge_margin};
 }}
+
+{card}
 .card.nightMode, .card.night_mode, .night_mode .card {{
   --bg: {nt["bg"]}; --text: {nt["text"]}; --accent: {nt["accent"]}; --rule: {nt["rule"]};
-}}
-.deck-label {{ font-family: {font_stack(accent, "var(--body-font)")}; font-size: 14px; color: var(--accent); margin-bottom: 1em; }}
-{stages}hr#answer {{ border: 0; border-top: 1px solid var(--rule); margin: 1em 0; }}
-.answer b, .answer strong, .cloze {{ color: var(--accent); font-weight: 600; }}
-.answer[data-tags~="rescued"]::before {{
-  content: "rescued"; display: table; font-family: {font_stack(accent, "var(--body-font)")};
-  font-size: 12px; color: var(--accent); border: 1px solid var(--accent);
-  border-radius: 999px; padding: 0 .6em; {badge_margin};
 }}
 """
 
 
-# the reviewer's note on a badly made card; no template shows it, so it never reaches a card
+# the only fields every note type has, after its own (each type.json's fields): where a note's material
+# comes from, shown on the back when filled, then the reviewer's note on a badly made card, in no template
+SOURCE = "Source"
 FEEDBACK = "Feedback"
-LABEL = '<div class="deck-label" data-deck="{{Deck}}">{{Subdeck}}</div>'
+# a card side loads its folder's script by src, for the linters; Anki has no such file, so the build inlines it
+_SCRIPT_TAG = re.compile(r'<script src="([\w.-]+\.js)"></script>')
 
 
-def models(theme, stylesheet):
+def _folder_files():
+    return {d: sorted(n for n in os.listdir(os.path.join(NOTE_TYPES, d)) if n.endswith((".html", ".json", ".js")))
+            for d in sorted(os.listdir(NOTE_TYPES)) if os.path.isfile(os.path.join(NOTE_TYPES, d, "type.json"))}
+
+
+async def read_types():
+    """Every note type folder, by id: {"vocabulary": {"type": type.json, "sample": sample.json,
+    "files": {"recognition.front.html": text, "vocab.js": text, ...}}, ...}."""
+    folders = await asyncio.to_thread(_folder_files)
+    paths = [(d, n) for d, names in folders.items() for n in names]
+    texts = await asyncio.gather(*(read_text(os.path.join(NOTE_TYPES, d, n)) for d, n in paths))
+    out = {d: {"files": {}} for d in folders}
+    for (d, n), t in zip(paths, texts):
+        if n in ("type.json", "sample.json"):
+            out[d][n[:-5]] = json.loads(t)
+        else:
+            out[d]["files"][n] = t.rstrip("\n") if n.endswith(".html") else t
+    return out
+
+
+def extra_type_ids(types):
+    return [i for i, t in types.items() if not t["type"].get("always")]
+
+
+def _side(folder, name):
+    return _SCRIPT_TAG.sub(lambda m: f"<script>\n{folder['files'][m.group(1)]}</script>", folder["files"][name])
+
+
+def models(theme, stylesheet, types):
+    """types is read_types()'s result. Builds the always-built types, then those in the theme's "extra_types"."""
     deck = theme["deck"]
+    wanted = set(theme.get("extra_types") or [])
     return [
-        {"model_name": f"{deck} · Basic", "in_order_fields": ["Front", "Back", FEEDBACK], "is_cloze": False, "css": stylesheet,
-         "card_templates": [{"Name": "Card 1",
-                             "Front": LABEL + "\n<div class=\"question\">{{Front}}</div>",
-                             "Back": "{{FrontSide}}\n<hr id=\"answer\" />\n<div class=\"answer\" data-tags=\"{{Tags}}\">{{Back}}</div>"}]},
-        {"model_name": f"{deck} · Cloze", "in_order_fields": ["Text", "Extra", FEEDBACK], "is_cloze": True, "css": stylesheet,
-         "card_templates": [{"Name": "Cloze",
-                             "Front": LABEL + "\n<div class=\"question\">{{cloze:Text}}</div>",
-                             "Back": LABEL + "\n<div class=\"question\">{{cloze:Text}}</div>\n<hr id=\"answer\" />\n<div class=\"answer\" data-tags=\"{{Tags}}\">{{Extra}}</div>"}]},
+        {"model_name": f"{deck} · {name}", "in_order_fields": spec["fields"] + [SOURCE, FEEDBACK],
+         "is_cloze": bool(spec.get("cloze")), "css": stylesheet,
+         "card_templates": [{"Name": card, "Front": _side(folder, f"{prefix}.front.html"), "Back": _side(folder, f"{prefix}.back.html")}
+                            for card, prefix in spec["cards"].items()]}
+        for i, folder in types.items() if folder["type"].get("always") or i in wanted
+        for name, spec in folder["type"]["types"].items()
     ]
 
 
-def remote_models(theme, stylesheet):
+def remote_models(theme, stylesheet, types):
     """models() as anki_note_types_create arguments."""
     return [{"name": m["model_name"], "kind": "cloze" if m["is_cloze"] else "standard", "fields": m["in_order_fields"], "css": m["css"],
              "templates": [{"name": t["Name"], "question_format": t["Front"], "answer_format": t["Back"]} for t in m["card_templates"]]}
-            for m in models(theme, stylesheet)]
+            for m in models(theme, stylesheet, types)]
 
 
 def remote_media(f):
@@ -207,7 +242,7 @@ def remote_media(f):
     return {"filename": f["filename"], "url": f["url"], "idempotency_key": "media-" + hashlib.sha256(f["url"].encode()).hexdigest()[:32]}
 
 
-def preview(theme, stylesheet, sample):
+def preview(theme, stylesheet, sample, page_css):
     def render(mode, side):
         cls = "card" + (" nightMode" if mode == "night" else "")
         label = f'<div class="deck-label" data-deck="{theme["deck"]}::{sample["stage"]}">{sample["stage"]}</div>'
@@ -220,12 +255,12 @@ def preview(theme, stylesheet, sample):
     return f"""<!DOCTYPE html>
 <html><head><meta charset="utf-8" /><title>{theme["deck"]} theme</title>
 <style>{stylesheet}
-body {{ margin: 0; background: #888; }} .grid {{ display: grid; grid-template-columns: 1fr 1fr; }}</style></head>
+{page_css}</style></head>
 <body><div class="grid">{cells}</div></body></html>
 """
 
 
-def compare_page(page, dirs):
+def compare_page(page, dirs, page_css):
     base = os.path.dirname(os.path.abspath(page))
     sections = "".join(
         f'<h2>{html.escape(os.path.basename(os.path.normpath(d)))}</h2>'
@@ -234,31 +269,20 @@ def compare_page(page, dirs):
     # an iframe per theme keeps each theme's stylesheet from restyling the others
     return f"""<!DOCTYPE html>
 <html><head><meta charset="utf-8" /><title>Theme options</title>
-<style>body {{ margin: 0 16px; font-family: {SYSTEM}; }}
-iframe {{ width: 100%; height: 640px; border: 0; }}</style></head>
+<style>{page_css}</style></head>
 <body>{sections}</body></html>
 """
-
-
-def _read_json(path):
-    with open(path) as f:
-        return json.load(f)
-
-
-def _write(path, text):
-    with open(path, "w") as f:
-        f.write(text)
 
 
 async def main():
     if len(sys.argv) > 3 and sys.argv[1] == "--compare":
         page, dirs = sys.argv[2], sys.argv[3:]
-        await asyncio.to_thread(_write, page, compare_page(page, dirs))
+        await write_text(page, compare_page(page, dirs, await read_text(COMPARE_CSS)))
         print(f"wrote {page} comparing {len(dirs)} theme(s)")
         return
     if len(sys.argv) != 3:
         sys.exit(__doc__)
-    theme = await asyncio.to_thread(_read_json, sys.argv[1])
+    theme = await read_json(sys.argv[1])
     problems = check(theme)
     if problems:
         sys.exit("not legible enough:\n  " + "\n  ".join(problems))
@@ -277,15 +301,19 @@ async def main():
     if any(not f["url"] for f in files):
         sys.exit("font problem: a Fontsource package has no version, so its files have no pinned url")
     media = [remote_media(f) for f in files]
-    stylesheet = css(theme, files)
+    card, page_css, types = await asyncio.gather(read_text(CARD_CSS), read_text(PREVIEW_CSS), read_types())
+    unknown = set(theme.get("extra_types") or []) - set(extra_type_ids(types))
+    if unknown:
+        sys.exit(f"unknown extra_types {sorted(unknown)}; the extra types are {extra_type_ids(types)}")
+    stylesheet = css(theme, card, files)
     sample = theme.get("sample") or {"stage": "01 Basics", "front": "Which eval step costs more: inference or scoring?",
                                       "back": "<b>Inference.</b>", "tags": ["rescued"]}
     await asyncio.gather(
-        asyncio.to_thread(_write, os.path.join(out, "media.json"), json.dumps(media, indent=1)),
-        asyncio.to_thread(_write, os.path.join(out, "theme.css"), stylesheet),
-        asyncio.to_thread(_write, os.path.join(out, "models.json"),
-                          json.dumps(remote_models(theme, stylesheet), ensure_ascii=False, indent=1)),
-        asyncio.to_thread(_write, os.path.join(out, "preview.html"), preview(theme, stylesheet, sample)),
+        write_text(os.path.join(out, "media.json"), json.dumps(media, indent=1)),
+        write_text(os.path.join(out, "theme.css"), stylesheet),
+        write_text(os.path.join(out, "models.json"),
+                   json.dumps(remote_models(theme, stylesheet, types), ensure_ascii=False, indent=1)),
+        write_text(os.path.join(out, "preview.html"), preview(theme, stylesheet, sample, page_css)),
     )
     for mode in MODES:
         p = theme[mode]

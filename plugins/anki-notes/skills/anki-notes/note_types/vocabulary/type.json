@@ -1,0 +1,16 @@
+{
+  "when": "a language learner at A2 or above who learns words from sentences they read",
+  "types": {
+    "Vocab Recognition": {
+      "fields": ["Dictionary form", "Word", "Sentence", "Definition", "Notes"],
+      "required": ["Dictionary form", "Word", "Sentence", "Definition"],
+      "cards": {"Recognition": "recognition"}
+    },
+    "Vocab Production": {
+      "fields": ["Dictionary form", "Word", "Sentence", "Definition", "Notes", "Hint"],
+      "required": ["Dictionary form", "Word", "Sentence", "Definition", "Hint"],
+      "cards": {"Recognition": "recognition", "Production": "production"}
+    }
+  },
+  "promotion": ["Vocab Recognition", "Vocab Production"]
+}

@@ -26,7 +26,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))  # -I leaves this dir off sys.path
 from find_dupes import close_matches  # noqa: E402
 from format_mix import mix  # noqa: E402
-from lint_cards import lint, read_cards, text  # noqa: E402
+from lint_cards import lint, read_cards, read_extra, text  # noqa: E402
 from replies import ReplyError, call, first_field, note_type_names, notes, read  # noqa: E402
 
 _BATCH = 50  # anki-notes-mcp-server's default ANKI_MAX_BATCH_SIZE
@@ -39,8 +39,8 @@ def add_calls(cards):
     return [call("anki_notes_create_and_queue", notes=rows[i:i + _BATCH]) for i in range(0, len(rows), _BATCH)]
 
 
-def check(cards, deck, prefix=None, skip=(), target=0.85):
-    """(report lines, blocked) for [(number, card)] against the deck's note rows."""
+def check(cards, deck, prefix=None, skip=(), target=0.85, extra=None):
+    """(report lines, blocked) for [(number, card)] against the deck's note rows; extra is lint_cards.read_extra()'s."""
     out, blocked = [], False
     if deck:
         top, share = mix(deck)[0]
@@ -53,7 +53,7 @@ def check(cards, deck, prefix=None, skip=(), target=0.85):
     for n, c in cards:
         draft = next(iter(c.get("fields", {}).values()), "")
         out.append(f"#{n} {text(draft)[:70]}")
-        findings = lint(c, prefix, skip) + ([] if c.get("stage") else [("error", "stage: no stage chosen")])
+        findings = lint(c, prefix, skip, extra) + ([] if c.get("stage") else [("error", "stage: no stage chosen")])
         for sev, msg in findings:
             out.append(f"    [{sev}] {msg}")
             blocked = blocked or sev == "error"
@@ -73,11 +73,11 @@ async def main():
         sys.exit(__doc__)
     skip = _flag(args, "--skip", "").split(",") if "--skip" in args else ()
     try:
-        cards, pages = await asyncio.gather(read_cards(args[1]), read([args[2]]))
+        cards, pages, extra = await asyncio.gather(read_cards(args[1]), read([args[2]]), read_extra())
         deck = notes(pages, note_type_names(pages))
     except ReplyError as e:
         sys.exit(f"a saved reply is an error: {e}")
-    lines, blocked = check(cards, deck, _flag(args, "--prefix"), skip, float(_flag(args, "--target", 0.85)))
+    lines, blocked = check(cards, deck, _flag(args, "--prefix"), skip, float(_flag(args, "--target", 0.85)), extra)
     print("\n".join(lines))
     if blocked:
         sys.exit("fix the errors above, then check again")

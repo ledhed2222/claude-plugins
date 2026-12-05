@@ -13,9 +13,9 @@ anki_decks_get reply for the one in Anki. Optional saved replies add checks:
 match the stages; --others (the other top-level decks' description replies)
 checks the tag prefix isn't already taken. --new-deck takes the anki_decks_setup
 arguments about to be sent and checks, before a new deck is saved, that the call
-makes note types, each with a Feedback field that no template shows, and that
-Conventions name the deck's theme note types ("<name> · Basic" or "<name> · Cloze")
-among them. Exit 1 on any error.
+makes note types, each with Source and Feedback fields (no template shows Feedback), and that
+Conventions name the deck's theme note types ("<name> · Basic", "· Cloze", or an extra type's, such as
+"· Vocab Recognition") among them. Exit 1 on any error.
 
 edit replaces one section's body, writes the full new text to out.md and
 prints the diff: every other line stays byte for byte.
@@ -51,7 +51,8 @@ def prefix(text):
     return m.group(1) if m else None
 
 
-def lint(text, other_prefixes=(), subdecks=None, themed_deck=None):
+def lint(text, other_prefixes=(), subdecks=None, themed_deck=None, kinds=()):
+    """kinds: the theme note type names (theme_kinds()), checked for when themed_deck is given."""
     out = []
     secs = _sections(text)
     for name in _REQUIRED:
@@ -93,13 +94,18 @@ def lint(text, other_prefixes=(), subdecks=None, themed_deck=None):
             out.append(("warn", f"subdeck {s} is not a stage"))
 
     conventions = secs.get("Conventions", "")
-    if themed_deck and not any(f"{themed_deck} · {kind}" in conventions for kind in ("Basic", "Cloze")):
+    if themed_deck and not any(f"{themed_deck} · {kind}" in conventions for kind in kinds):
         out.append(("error", f"Conventions name no theme note type (`{themed_deck} · Basic` or `{themed_deck} · Cloze`)"))
     return out
 
 
+def theme_kinds(types):
+    """Every note type name build_theme.py can make, from its read_types(): "Basic", "Cloze", "Vocab Recognition", ..."""
+    return [name for t in types.values() for name in t["type"]["types"]]
+
+
 def note_type_findings(note_types):
-    """A new deck's note types: at least one, each with a Feedback field no template shows."""
+    """A new deck's note types: at least one, each with Source and Feedback fields, no template showing Feedback."""
     from render_note import create_findings
     if not note_types:
         return [("error", "the call makes no note types: send the theme build's models.json entries")]
@@ -129,31 +135,22 @@ def _flag_values(args, flag):
     return rest[:next((i for i, a in enumerate(rest) if a.startswith("--")), len(rest))]
 
 
-async def _read(path):
-    def _read():
-        with open(path) as f:
-            return f.read()
-    return await asyncio.to_thread(_read)
-
-
 async def main():
+    sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))  # -I leaves this dir off sys.path
+    from files import read_json, read_text, write_text
     args = sys.argv[1:]
     if not args or args[0] not in ("lint", "edit"):
         sys.exit(__doc__)
     if args[0] == "edit":
         if len(args) != 5:
             sys.exit(__doc__)
-        old, body = await _read(args[1]), await _read(args[3])
+        old, body = await asyncio.gather(read_text(args[1]), read_text(args[3]))
         new = edit(old, args[2], body)
 
-        def write():
-            with open(args[4], "w") as f:
-                f.write(new)
-        await asyncio.to_thread(write)
+        await write_text(args[4], new)
         sys.stdout.writelines(difflib.unified_diff(old.splitlines(True), new.splitlines(True), "old", "new"))
         return
 
-    sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))  # -I leaves this dir off sys.path
     from replies import ReplyError, decks, description, read
     path = args[1] if len(args) > 1 and not args[1].startswith("--") else None
     if not path:
@@ -163,7 +160,7 @@ async def main():
     if "--new-deck" in args and not setup_path:
         sys.exit(__doc__)
     try:
-        text = description((await read([path]))[0])[1] if path.endswith(".json") else await _read(path)
+        text = description((await read([path]))[0])[1] if path.endswith(".json") else await read_text(path)
         others = [prefix(description(p)[1]) for p in await read(_flag_values(args, "--others"))]
         names = list(decks(await read(_flag_values(args, "--decks"))))
     except ReplyError as e:
@@ -172,13 +169,15 @@ async def main():
     subs = [n[len(deck) + 2:] for n in names if n.startswith(deck + "::") and "::" not in n[len(deck) + 2:]] if deck and names else None
     if not text:
         sys.exit("no charter text")
-    setup = json.loads(await _read(setup_path)) if setup_path else None
-    findings = lint(text, others, subs, setup["name"] if setup else None)
+    from build_theme import read_types
+    setup, types = await asyncio.gather(read_json(setup_path) if setup_path else asyncio.sleep(0), read_types())
+    kinds = theme_kinds(types)
+    findings = lint(text, others, subs, setup["name"] if setup else None, kinds)
     if setup:
         types = setup.get("note_types") or []
         findings += note_type_findings(types)
         made = {t.get("name") for t in types}
-        for kind in ("Basic", "Cloze"):
+        for kind in kinds:
             theme = f"{setup['name']} · {kind}"
             if theme in _sections(text).get("Conventions", "") and theme not in made:
                 findings.append(("error", f"Conventions name {theme}, but the call doesn't make it"))

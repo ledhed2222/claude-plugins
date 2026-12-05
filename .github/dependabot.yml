@@ -4,3 +4,15 @@ updates:
     directory: /
     schedule:
       interval: monthly
+  # anki-notes' development-only packages: jsdom, the linters and the formatter
+  - package-ecosystem: npm
+    directory: /plugins/anki-notes
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      # minor and patch bumps land as one PR; majors stay separate, since they may need a real look
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch

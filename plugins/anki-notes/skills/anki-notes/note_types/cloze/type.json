@@ -1,0 +1,7 @@
+{
+  "when": "always built: fill-in-the-blank cards",
+  "always": true,
+  "types": {
+    "Cloze": {"fields": ["Text", "Extra"], "cloze": true, "cards": {"Cloze": "cloze"}}
+  }
+}

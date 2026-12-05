@@ -1,5 +1,5 @@
 ---
-description: A subject needing both recognition and production gets a well-designed note type proposed with a sample, not built.
+description: A subject needing both recognition and production gets the vocabulary pair (or an equally sound type) proposed with a sample, not built.
 tags: [note-type]
 plugins: ["../.."]
 max_turns: 25

@@ -14,6 +14,10 @@ Cases:
   and one with focus: trace is paired with a grader that sees every call
   (tool_used, tool_order, or regex on mock_calls).
 
+- Every extra note type (a folder under skills/anki-notes/note_types/ whose
+  type.json isn't "always") has cases tagged type:<id>, among them one tagged
+  with each role: role:propose, role:skip, role:fill and role:build.
+
 Mocks: every JSON reply (a whole-file reply, a fixture it loads, or a reply an
 agent mock quotes on its own line) has the keys _shapes.json lists for its tool.
 
@@ -28,6 +32,28 @@ from pathlib import Path
 _HERE = Path(__file__).resolve().parent
 _PLUGINS = '["../.."]'
 _TOOL_PREFIX = "mcp__plugin_anki-notes_anki__"
+_NOTE_TYPES = _HERE.parent / "skills" / "anki-notes" / "note_types"
+_ROLES = ("propose", "skip", "fill", "build")
+
+
+def tags(case):
+    m = re.search(r"(?m)^tags:\s*\[(.*)\]", _frontmatter((case / "prompt.md").read_text()))
+    return {t.strip() for t in m.group(1).split(",")} if m else set()
+
+
+def extra_type_ids():
+    return sorted(p.parent.name for p in _NOTE_TYPES.glob("*/type.json") if not json.loads(p.read_text()).get("always"))
+
+
+def coverage(case_tags, type_ids):
+    """Problems for extra types without a case in each role; case_tags is [tags of each case]."""
+    out = []
+    for i in type_ids:
+        have = [t for t in case_tags if f"type:{i}" in t]
+        missing = [r for r in _ROLES if not any(f"role:{r}" in t for t in have)]
+        if missing:
+            out.append(f"note type {i} has no case tagged type:{i} with {', '.join('role:' + r for r in missing)}")
+    return out
 
 
 def _frontmatter(text):
@@ -43,8 +69,6 @@ def check_case(case, mocked, known):
     if not re.search(rf"(?m)^plugins:\s*{re.escape(_PLUGINS)}\s*$", fm):
         out.append(f"plugins must be {_PLUGINS}")
 
-    tags = re.search(r"(?m)^tags:\s*\[(.*)\]", fm)
-    tags = {t.strip() for t in tags.group(1).split(",")} if tags else set()
     allowed_list = re.search(r"(?m)^allowed_tools:\s*\[(.*)\]", fm)
     if not re.search(r"\bRead\b", allowed_list.group(1) if allowed_list else ""):
         out.append("allowed_tools must include Read: the skill reads tools.md before its first Anki call")
@@ -125,6 +149,9 @@ async def main():
                                  *(asyncio.to_thread(replies, m) for m in mocks))
     for case, msgs in zip(cases, found):
         problems += [f"{case.name}: {m}" for m in msgs]
+    case_tags, type_ids = await asyncio.gather(asyncio.gather(*(asyncio.to_thread(tags, c) for c in cases)),
+                                               asyncio.to_thread(extra_type_ids))
+    problems += coverage(case_tags, type_ids)
     for mock, reps in zip(mocks, found[len(cases):]):
         for label, reply in reps:
             problems += check_shape(label, reply, shapes[mock.stem])

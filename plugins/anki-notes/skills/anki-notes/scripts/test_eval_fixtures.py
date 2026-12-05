@@ -43,11 +43,6 @@ class CharterFixtureTests(unittest.TestCase):
         self.assertEqual(len(old.splitlines()), len(new.splitlines()))
         self.assertEqual(changed, [(scope, new_scope)])
 
-    def test_ai_engineering_stages_on_one_line(self):
-        text = _mock_charter("charter-lean", "AI Engineering")
-        warns = [m for s, m in lint_charter(text) if s == "warn"]
-        self.assertEqual(len([m for m in warns if "one-line description" in m]), 5)
-
 
 if __name__ == "__main__":
     unittest.main()

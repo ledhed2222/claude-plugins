@@ -15,9 +15,35 @@ run = [
   'cd skills/anki-notes/scripts && python3 -m unittest',
 ]
 
+[tasks.install]
+description = "Install the development-only npm packages (jsdom, linters, formatter)"
+run = 'npm ci --silent'
+
+[tasks.test-js]
+description = "Run every note type script's tests in jsdom (development only: Anki runs the scripts, not node)"
+depends = ["install"]
+run = "node --test 'skills/anki-notes/note_types/**/test_*.mjs'"
+
+[tasks.lint]
+description = "Lint and format-check every JS, CSS and HTML file here, then lint the pages and CSS build_theme.py generates"
+depends = ["install"]
+# each tool finds its own files and skips node_modules
+run = [
+  'node_modules/.bin/eslint .',
+  "node_modules/.bin/stylelint '**/*.css'",
+  'node_modules/.bin/htmlhint-config-lint .',
+  "node_modules/.bin/prettier --check '**/*.{js,mjs,css}'",
+  'python3 -I dev/lint_generated.py',
+]
+
+[tasks.format]
+description = "Prettier over the hand-written JS and CSS (never the templates: formatters don't understand Anki's mustache tags)"
+depends = ["install"]
+run = "node_modules/.bin/prettier --write '**/*.{js,mjs,css}'"
+
 [tasks.ci]
 description = "This plugin's CI checks"
-depends = ["check", "test"]
+depends = ["check", "test", "test-js", "lint"]
 
 [tasks.spec]
 description = "Regenerate SPEC.md"

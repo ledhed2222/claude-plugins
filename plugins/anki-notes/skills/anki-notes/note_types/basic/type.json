@@ -1,0 +1,7 @@
+{
+  "when": "always built: the deck's question-and-answer cards",
+  "always": true,
+  "types": {
+    "Basic": {"fields": ["Front", "Back"], "cards": {"Card 1": "card"}}
+  }
+}

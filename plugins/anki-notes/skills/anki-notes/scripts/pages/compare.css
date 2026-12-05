@@ -1,0 +1,12 @@
+/* the page build_theme.py --compare writes: one framed preview.html per theme */
+body {
+  margin: 0 16px;
+  font-family:
+    -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+
+iframe {
+  width: 100%;
+  height: 640px;
+  border: 0;
+}

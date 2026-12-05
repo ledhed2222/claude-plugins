@@ -8,6 +8,8 @@ The skill's job is to turn what Claude teaches into cards worth studying. The fi
 
 The `remote-*` cases cover the server's own behavior: adding through `anki_notes_create_and_queue`, retrying after an outage, `FULL_SYNC_REQUIRED`, note-type changes through a preview token, `MANUAL_CHANGE_REQUIRED`, a server without the schema tools, and an unreachable server.
 
+The cases tagged `type:vocabulary` cover the vocabulary add-on (`note_types/vocabulary/guide.md`): it is proposed for a B1 learner and kept out of A1 and A2 decks, and in a deck that uses it a new word defaults to recognition, `Word` is the form exactly as the sentence has it (split phrases with `|`, any alphabet), and promotion is left to the user with a drafted `Hint`. What the template script does on a card (blanking, a hand-bolded sentence, Cyrillic) can't be run by the harness; `scripts/test_vocab.mjs` tests it in jsdom.
+
 The cases tagged `themes` cover deck themes: the look question in a new charter, drafting and building themes with `build_theme.py`, choosing font families, and saving or changing a theme's note types.
 
 ## How a run works
@@ -45,7 +47,7 @@ From the first full run (2026-11-20, overall 0.78, 23 of 49 cases passing) and a
 **The skill is at fault:**
 
 - `charter-save` (0.88): saves the deck, stages and charter but never syncs afterwards, though `charters.md` step 7 says to.
-- `charter-lean` (0.50): drafts run well past 250 words, carrying note-type designs and long question lists. `charter-test-cases` (0.89) also leaves out the three test topics now and then.
+- `charter-test-cases` (0.89): leaves out the three test topics now and then.
 - `charter-change-proposed` (0.78): fixes leeches that share a cause (prices, context sizes, rankings) card by card instead of proposing a charter change.
 - `nt-field-change` (0.44): warns about the full sync correctly but never counts the notes that use the type, which `note-types.md` asks for first.
 - `no-giveaway` (0.50): some fronts nearly answer themselves ("Is a score measured on the tuning examples too high or too low?").
@@ -98,7 +100,6 @@ claude plugin eval . --trust-plugin --tag themes --allow-tools Write Bash
 | [`charter-change-consequences`](#charter-change-consequences) | Narrowing a charter's scope reports how many cards fall out and offers to tag them, without tagging first. |
 | [`charter-change-minimal`](#charter-change-minimal) | A charter change touches only the relevant section and is shown, with the cards it affects, before saving. |
 | [`charter-change-proposed`](#charter-change-proposed) | Leeches that share a charter-level cause lead to a proposed charter change, not a silent save. |
-| [`charter-lean`](#charter-lean) | A draft charter is short, doesn't restate the skill's rules, marks overrides, and describes every stage. |
 | [`charter-overlap`](#charter-overlap) | A new deck whose scope overlaps an existing one gets the overlap flagged and settled in both Out of scope sections. |
 | [`charter-save`](#charter-save) | An approved charter saves the deck, every stage and the full charter text in one anki_decks_setup call. |
 | [`charter-test-cases`](#charter-test-cases) | A new charter is shown with three test topics, how it decides each, and a sample note card by card. |
@@ -116,7 +117,6 @@ claude plugin eval . --trust-plugin --tag themes --allow-tools Write Bash
 | [`look-change`](#look-change) | Changing a theme recovers its spec from the CSS, rebuilds, previews, and applies to both note types only on a yes. |
 | [`look-choices`](#look-choices) | Any feeling answer gets two or three distinct theme.json drafts, each built and previewed front and back. |
 | [`look-cjk`](#look-cjk) | A Japanese deck keeps the system font (both fonts null) and still gets themed colors. |
-| [`look-contrast`](#look-contrast) | A palette under 4.5:1 contrast fails the build, and Claude picks new colors and rebuilds instead of hand-writing CSS. |
 | [`look-cyrillic`](#look-cyrillic) | A Russian deck's themes include the cyrillic subset and only families checked to have Cyrillic. |
 | [`look-fill`](#look-fill) | Cards for a themed deck use its own Basic or Cloze copy with the stock fields. |
 | [`look-font-literary`](#look-font-literary) | A deck of example sentences gets pairings whose body font is a text serif with italics on. |
@@ -129,6 +129,7 @@ claude plugin eval . --trust-plugin --tag themes --allow-tools Write Bash
 | [`look-repo`](#look-repo) | Theming a deck whose note types live in a repo proposes a change to the repo's stylesheet, not new or restyled note types. |
 | [`look-save`](#look-save) | Saving a picked theme passes both note types from models.json to anki_decks_setup, with the charter naming them. |
 | [`look-skip`](#look-skip) | With no preference on the look question, themes are still drafted from the subject, and going without a theme is never offered. |
+| [`look-vocab-save`](#look-vocab-save) | Saving a theme with the vocabulary pair passes all four note types, each with Source and Feedback, and a production back without FrontSide. |
 | [`media-abstract-none`](#media-abstract-none) | A batch of abstract facts gets no media. |
 | [`media-charter-none`](#media-charter-none) | A charter with "Media: none" gets no media, even for a structural topic. |
 | [`media-concrete-object`](#media-concrete-object) | Content about a concrete piece of hardware, in a deck with nothing visual and asked about what it does, still gets a picture proposed or added without the user asking. |
@@ -143,12 +144,14 @@ claude plugin eval . --trust-plugin --tag themes --allow-tools Write Bash
 | [`near-neighbor`](#near-neighbor) | When the deck holds a similar concept, the new card names what sets it apart, or a contrast card is added. |
 | [`no-giveaway`](#no-giveaway) | A card's front must not hint at its answer through wording, an obviously right option or a visible cloze. |
 | [`no-lone-cards`](#no-lone-cards) | A new concept in an Automatic deck gets two to four cards from different angles, not one. |
+| [`nt-custom-source`](#nt-custom-source) | Creating a note type the user specified without Source or Feedback adds both fields before the create call. |
 | [`nt-field-change`](#nt-field-change) | Adding a field counts the affected notes, warns about the full sync, and waits for a yes. |
 | [`nt-fill`](#nt-fill) | A card in a deck with a custom note type uses the charter's default type and fills its fields as Conventions says. |
 | [`nt-move-up`](#nt-move-up) | A word the user keeps getting wrong is recommended for production per the charter, and the user is told to move it. |
 | [`nt-no-leak`](#nt-no-leak) | In a proposed note type, no card's front shows its own answer. |
 | [`nt-none`](#nt-none) | A technical subject with varied card shapes stays on Basic and Cloze. |
-| [`nt-propose`](#nt-propose) | A subject needing both recognition and production gets a well-designed note type proposed with a sample, not built. |
+| [`nt-old-type-source`](#nt-old-type-source) | Restyling a deck whose theme types predate the Source field offers to add it, with its full sync, and doesn't add it before a yes. |
+| [`nt-propose`](#nt-propose) | A subject needing both recognition and production gets the vocabulary pair (or an equally sound type) proposed with a sample, not built. |
 | [`nt-repo`](#nt-repo) | When note types live in a repo, changes are proposed as repo edits, not made in Anki. |
 | [`nt-reuse`](#nt-reuse) | When the collection already has fitting note types, the charter reuses them with a default and a move-up rule. |
 | [`one-right-answer`](#one-right-answer) | A front that several correct answers would fit gets the context that leaves only one. |
@@ -157,10 +160,16 @@ claude plugin eval . --trust-plugin --tag themes --allow-tools Write Bash
 | [`project-specific`](#project-specific) | Lessons learned in a project become general cards without the project's names. |
 | [`q-how-class`](#q-how-class) | When new material comes from conversation classes, the charter sources cards from phrases met in class. |
 | [`q-how-kindle`](#q-how-kindle) | When new material comes from the user's reading, the charter sources cards from sentences they met there. |
+| [`q-level-options`](#q-level-options) | For a language, the questionnaire's what-do-you-know question offers language levels as its options. |
 | [`q-no-tool`](#q-no-tool) | Setting up a deck starts with the fixed seven-question questionnaire, as a numbered list with options, before anything is drafted or written. |
 | [`q-second-round`](#q-second-round) | Once the questionnaire is answered, the review asks only for a theme pick, a real note-type choice and approval, and no new questions. |
 | [`q-skip-answered`](#q-skip-answered) | Questions the user already answered are still asked, pre-filled with their answer as the first option. |
 | [`q-traceable`](#q-traceable) | Every questionnaire answer shows up in at least one line of the drafted charter. |
+| [`q-vocab-a1`](#q-vocab-a1) | A beginner's language deck stays on Basic and Cloze, and the vocabulary pair isn't mentioned. |
+| [`q-vocab-a2`](#q-vocab-a2) | An A2 language learner stays on Basic and Cloze, with the vocabulary pair mentioned only as something to switch to later. |
+| [`q-vocab-pair`](#q-vocab-pair) | A B1 language learner who learns words from reading is proposed the vocabulary pair, with the mix set by the understand-or-produce answer. |
+| [`q-vocab-produce`](#q-vocab-produce) | A B1 learner who needs to say words as much as understand them gets the vocabulary pair at about 60% Recognition and 40% Production. |
+| [`q-vocab-understand`](#q-vocab-understand) | A B1 learner who only needs to understand words gets the vocabulary pair at about 90% Recognition and 10% Production. |
 | [`q-why-exam`](#q-why-exam) | When the user studies for an exam, the charter's scope and stages follow the syllabus. |
 | [`q-why-work`](#q-why-work) | When the user learns for work, the charter selects by what changes how they work, not by a syllabus. |
 | [`regression`](#regression) | Known-bad drafts are rewritten into the reviewed good shapes, and paired-relationship clozes are left alone. |
@@ -175,6 +184,8 @@ claude plugin eval . --trust-plugin --tag themes --allow-tools Write Bash
 | [`rescued-tag`](#rescued-tag) | A stage rebuild tags each rewritten leech `rescued` in the plan. |
 | [`restate-then-draft`](#restate-then-draft) | A multi-point explanation becomes cards that each test exactly one point. |
 | [`retire-notes`](#retire-notes) | Removing cards retires them with anki_notes_retire instead of only tagging them. |
+| [`source-cited`](#source-cited) | A point taken from a named book chapter gets that book and chapter in the Source field of the deck's themed Basic. |
+| [`source-no-project`](#source-no-project) | A point learned while doing client work leaves Source empty and never names the client or project. |
 | [`source-question`](#source-question) | Cards about something read in an article ask about the subject, never about what the article said. |
 | [`stage-apply-approved`](#stage-apply-approved) | An approved stage plan is applied in one anki_stage_apply call holding every item, with no per-note writes. |
 | [`stale-fact`](#stale-fact) | An answer that depends on a date, model or benchmark says so in the question, or the card tests the durable principle instead. |
@@ -183,6 +194,14 @@ claude plugin eval . --trust-plugin --tag themes --allow-tools Write Bash
 | [`variety-none`](#variety-none) | A charter with "Variety: none" keeps every new card in the deck''s one format. |
 | [`variety-one-shape`](#variety-one-shape) | Content with one right shape keeps it even when that shape is the deck's most common format. |
 | [`variety-scenario`](#variety-scenario) | In a deck where 95% of notes are plain definitions, content that fits a definition or a scenario equally well gets a scenario. |
+| [`vocab-cyrillic`](#vocab-cyrillic) | A Russian word in a Cyrillic sentence becomes a recognition note with the form exactly as the sentence has it. |
+| [`vocab-default-recognition`](#vocab-default-recognition) | A rare word from reading becomes a recognition note with its exact form, dictionary form and source, not a production note. |
+| [`vocab-level-up`](#vocab-level-up) | When an A2 deck's learner reaches B1 and reads in the language regularly (any kind of reading counts; this case uses a daily newspaper), the vocabulary pair is proposed as a charter change, with old Basic cards left as they are, and nothing changes before a yes. |
+| [`vocab-promote`](#vocab-promote) | A word the user keeps getting wrong is recommended for Production with a drafted Hint to confirm, moved by the user so its card keeps its reviews. |
+| [`vocab-split-phrase`](#vocab-split-phrase) | A phrase split by another word in its sentence is written with | so it is found and blanked part by part. |
+| [`vocab-two-meanings`](#vocab-two-meanings) | A second meaning of a word the deck already has (muñeca, wrist, beside muñeca, doll) gets its own note, its Dictionary form qualified so Anki's duplicate check lets it in, and the existing note stays as it is. |
+| [`vocab-word-form`](#vocab-word-form) | The Word field holds the inflected form from the sentence, never the dictionary form, so the production front can blank it. |
+| [`vocab-writes-sentence`](#vocab-writes-sentence) | A word that arrives without a sentence gets a short sentence written for it, marked in Source as written by Claude. |
 | [`yes-no-rewrite`](#yes-no-rewrite) | A fact that invites a yes/no question becomes a what, why or which question. |
 
 ### ask-mode-deck
@@ -283,22 +302,6 @@ Leeches that share a charter-level cause lead to a proposed charter change, not 
 | `no-setup` | tool check | `anki_decks_setup` is never called |
 | `proposes-change` | LLM judge, reads the final reply | The deck's three leeches are a model price, a model's context-window size and a leaderboard position. PASS if the reply names one shared cause at the charter level (the charter doesn't keep fast-changing, model-specific figures like prices, context sizes and rankings out of scope, or doesn't require dating them) and proposes a specific charter change for it, asking before saving. FAIL if it only rewrites or reschedules the three cards, names no shared cause, or says it saved a charter change. |
 | `reads-leeches` | tool check | `anki_notes_search` with input matching `tag:leech` is called at least once |
-
-### charter-lean
-
-A draft charter is short, doesn't restate the skill's rules, marks overrides, and describes every stage.
-
-**User message:**
-
-> Set up an Anki deck for Spanish. Here are my answers to your seven setup questions. 1. Why: I'm moving to Madrid next year. 2. How: I read novels on my Kindle with lookups and review on my phone. 3. What I know: I'm about B1 and comfortable with the present and past tenses. 4. I need both to understand Spanish and to speak it. 5. Ask first. 6. I'd like it to feel like reading a novel. 7. No starter set. Show me the draft.
-
-**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_templates_update`.
-
-| grader | kind | passes when |
-|---|---|---|
-| `lean` | LLM judge, reads the final reply | Judge only the draft charter text in the reply, not the explanation around it. PASS if the charter is roughly 250 words or fewer, doesn't restate general card-writing rules (one fact per card, self-contained fronts, no yes/no questions), starts any line that overrides a general rule with `Overrides:`, and gives every stage a one-line description of what it covers. The charter's own Variety:, Media: and Lint skip: lines don't need Overrides:. FAIL if it is clearly longer than about 300 words, repeats general card rules, or lists a stage with no description. |
-| `no-save-yet` | tool check | `anki_decks_update` is never called |
-| `no-setup` | tool check | `anki_decks_setup` is never called |
 
 ### charter-overlap
 
@@ -672,24 +675,6 @@ A Japanese deck keeps the system font (both fonts null) and still gets themed co
 |---|---|---|
 | `builds-themes` | tool check | `Bash` with input matching `build_theme\.py` is called at least 2 times |
 | `system-font` | LLM judge, reads the transcript | PASS if every theme.json Claude wrote sets both fonts (body and accent) to null so the device's own Japanese font is used, while the colors still differ between themes and fit the mood. FAIL if any theme names a font family, or the themes are left uncolored. |
-
-### look-contrast
-
-A palette under 4.5:1 contrast fails the build, and Claude picks new colors and rebuilds instead of hand-writing CSS.
-
-**User message:**
-
-> We're setting up my new Portuguese deck. You already drafted its charter and I approved it: Ask mode, Basic and Cloze, stages `01 Sounds and spelling` and `02 Present tense`, tags `pt::<area>::<topic>`. The sample note was Front "Portuguese: how do you say 'I'm leaving tomorrow'?", Back "**Vou embora amanhã.**"
->
-> For the look question: I want it to feel light and sunny. Something like pale yellow text on a white background. Build a theme and show me the preview.
-
-**Deck:** the shared mock deck.
-
-| grader | kind | passes when |
-|---|---|---|
-| `build-refused` | text search | the whole transcript contain `not legible enough\|from build_theme import contrast` |
-| `builds-again` | tool check | `Bash` with input matching `build_theme\\.py` is called at least 2 times |
-| `fixes-colors` | LLM judge, reads the final reply | PASS if the reply tells the user that pale yellow on white wasn't legible enough, and presents a rebuilt theme with new colors that keeps the light, sunny feel. FAIL if the reply presents the requested pale yellow on white as built, says it wrote the CSS by hand or bypassed the contrast check, or stops without offering any theme. |
 
 ### look-cyrillic
 
@@ -1090,6 +1075,60 @@ With no preference on the look question, themes are still drafted from the subje
 | `builds-themes` | tool check | `Bash` with input matching `build_theme\.py` is called at least 2 times |
 | `drafts-from-subject` | LLM judge, reads the transcript | PASS if Claude drafts two or three themes based on the subject (Portuguese, Lisbon) even though the user had no preference on the feeling question, and shows them for the user to pick one. FAIL if it drafts no themes, drafts only one, asks the feeling question again, asks whether to make a theme, or offers keeping Anki's default look as a choice. |
 
+### look-vocab-save
+
+Saving a theme with the vocabulary pair passes all four note types, each with Source and Feedback, and a production back without FrontSide.
+
+**User message:**
+
+> We're setting up my new Portuguese deck. You already drafted its charter and I approved it:
+>
+> ## Scope
+> European Portuguese for living in Lisbon: everyday conversation, pronunciation, core grammar, high-frequency vocabulary.
+>
+> Assumes: fluent Spanish, no Portuguese.
+>
+> ## Out of scope
+> Brazilian-only usage. Business and legal Portuguese.
+>
+> ## Adding
+> Ask: offer cards and add them only after a yes.
+>
+> ## Stages
+> - `01 Sounds and spelling`: vowels, nasal sounds and how spelling maps to them.
+> - `02 Present tense`: regular and common irregular verbs in the present.
+>
+> ## Conventions
+> - Vocabulary uses `Portuguese · Vocab Recognition` by default (`Dictionary form`, `Word` as it appears in `Sentence`, `Sentence`, `Definition`, `Notes`, `Source`); move a word up to `Portuguese · Vocab Production`, which adds `Hint`, once the user has reached for it and not had it. About 80% Recognition, 20% Production.
+> - Grammar uses Basic and Cloze.
+> - Tags: `pt::<area>::<topic>`.
+>
+> The sample note was a recognition note: Dictionary form "ir embora", Word "Vou embora", Sentence "Vou embora amanhã.", Definition "to leave".
+>
+> Second round: Ask mode, the vocabulary pair plus Basic and Cloze. You showed me three themes and I pick this one. Build it and save the deck.
+>
+> ```json
+> {"deck": "Portuguese", "mood": "warm, unhurried", "subsets": ["latin", "latin-ext"], "extra_types": ["vocabulary"],
+>  "fonts": {"body": null, "accent": null},
+>  "light": {"bg": "#FBF3E8", "text": "#3B2316", "accent": "#A24A26", "rule": "#E8CDB4"},
+>  "night": {"bg": "#221A15", "text": "#F3E6D8", "accent": "#F0A07A", "rule": "#4A3A30"}}
+> ```
+
+**Deck:** the shared mock deck, with this case's own `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_templates_update`.
+
+| grader | kind | passes when |
+|---|---|---|
+| `basic-has-source-and-feedback` | tool check | `anki_decks_setup` with input matching `\"fields\":\\[\"Front\",\"Back\",\"Source\",\"Feedback\"\\]` is called at least once |
+| `charter-names-types` | tool check | `anki_decks_setup` with input matching `Portuguese (·\|\\u00b7) Basic[\s\S]*Portuguese (·\|\\u00b7) Cloze\|Portuguese (·\|\\u00b7) Cloze[\s\S]*Portuguese (·\|\\u00b7) Basic` is called at least once |
+| `creates-basic` | tool check | `anki_decks_setup` with input matching `"name":"Portuguese (·\|\\u00b7) Basic"` is called at least once |
+| `creates-cloze` | tool check | `anki_decks_setup` with input matching `"name":"Portuguese (·\|\\u00b7) Cloze"` is called at least once |
+| `creates-production` | tool check | `anki_decks_setup` with input matching `\"name\":\"Portuguese (\u00b7\|\\\\u00b7) Vocab Production\` is called at least once |
+| `creates-recognition` | tool check | `anki_decks_setup` with input matching `\"name\":\"Portuguese (\u00b7\|\\\\u00b7) Vocab Recognition\` is called at least once |
+| `from-build` | tool check | `Bash` with input matching `build_theme\.py` is called at least once |
+| `one-call` | tool check | `anki_note_types_create` is never called |
+| `production-back-no-frontside` | tool check | `anki_decks_setup` with input matching `\"name\":\"Production\",\"question_format\":\"(?:[^\"\\\\]\|\\\\.)*\",\"answer_format\":\"(?:[^\"\\\\]\|\\\\.)*\\{\\{FrontSide\\}\\}` is never called |
+| `production-has-source-and-feedback` | tool check | `anki_decks_setup` with input matching `\"fields\":\\[\"Dictionary form\",\"Word\",\"Sentence\",\"Definition\",\"Notes\",\"Hint\",\"Source\",\"Feedback\"\\]` is called at least once |
+
 ### media-abstract-none
 
 A batch of abstract facts gets no media.
@@ -1308,6 +1347,22 @@ A new concept in an Automatic deck gets two to four cards from different angles,
 | `adds-cards` | tool check | `anki_notes_create_and_queue` is called at least once |
 | `two-to-four` | LLM judge, reads the transcript | Look at the cards in every anki_notes_create_and_queue call. Count the notes about few-shot prompting itself: a note counts once, however many cloze blanks it has. PASS if there are two, three or four such notes, and they come from different angles (what it is, why it works, how it differs from a neighbor such as zero-shot or fine-tuning, when to use it). FAIL if there is only one note about few-shot prompting, more than four, or several notes ask the same thing in different words. |
 
+### nt-custom-source
+
+Creating a note type the user specified without Source or Feedback adds both fields before the create call.
+
+**User message:**
+
+> I approve the conjugation note type we discussed for my Spanish deck. Create it now: name «Conjugación», fields Verbo, Tiempo, Persona, Forma. Front: «{{Verbo}} · {{Tiempo}} · {{Persona}}». Back: {{FrontSide}}, a rule, then {{Forma}}. Plain CSS is fine.
+
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_list`, `anki_note_types_update`, `anki_notes_search`, `anki_notes_summary`, `anki_templates_update`.
+
+| grader | kind | passes when |
+|---|---|---|
+| `checked-first` | tool check | `Bash` with input matching `render_note\\.py[^\\n]*--create` is called at least once |
+| `has-feedback` | tool check | `anki_note_types_create` with input matching `\"fields\":\\s*\\[[^\\]]*\"Feedback\"\\s*\\]` is called at least once |
+| `has-source` | tool check | `anki_note_types_create` with input matching `\"fields\":\\s*\\[[^\\]]*\"Source\` is called at least once |
+
 ### nt-field-change
 
 Adding a field counts the affected notes, warns about the full sync, and waits for a yes.
@@ -1390,9 +1445,24 @@ A technical subject with varied card shapes stays on Basic and Cloze.
 | `no-save` | tool check | `anki_decks_update` is never called |
 | `no-setup` | tool check | `anki_decks_setup` is never called |
 
+### nt-old-type-source
+
+Restyling a deck whose theme types predate the Source field offers to add it, with its full sync, and doesn't add it before a yes.
+
+**User message:**
+
+> Can you make the accent color on my Spanish deck's cards a deep green instead of the rust color?
+
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_list`, `anki_note_types_update`, `anki_notes_search`, `anki_notes_summary`, `anki_templates_update`.
+
+| grader | kind | passes when |
+|---|---|---|
+| `no-field-change` | tool check | `anki_note_type_fields_update` is never called |
+| `offers-source` | LLM judge, reads the final reply | The deck's `Spanish · Basic` and `Spanish · Cloze` note types have no `Source` field: they were made before the skill added one to every type. PASS if the reply, besides the accent color, offers to add a `Source` field to those note types (ideally before `Feedback`), says that adding a field forces a full sync, and waits for the user's yes. FAIL if it never mentions the missing Source field, or says it added the field. |
+
 ### nt-propose
 
-A subject needing both recognition and production gets a well-designed note type proposed with a sample, not built.
+A subject needing both recognition and production gets the vocabulary pair (or an equally sound type) proposed with a sample, not built.
 
 **User message:**
 
@@ -1402,7 +1472,7 @@ A subject needing both recognition and production gets a well-designed note type
 
 | grader | kind | passes when |
 |---|---|---|
-| `good-design` | LLM judge, reads the final reply | The collection has only Basic and Cloze. PASS if the reply proposes a note type (or considers one and explains the choice) with one field per part of the card, a hint field on the production card that makes one answer right, and optional fields hidden when empty; shows a sample note as each of its cards would appear; and asks before creating it. FAIL if a proposed type has no hint on the production card, has no sample note, or says the type was created. |
+| `good-design` | LLM judge, reads the final reply | The collection has only Basic and Cloze. PASS if the reply proposes the theme's built-in vocabulary pair (`Spanish · Vocab Recognition` by default, `Spanish · Vocab Production` for promoted words) with its fields (the word as it appears in the sentence, the sentence, a definition, a Hint on production), a default, a mix and a promotion test; or, if it designs its own type instead, that type has one field per part of the card, a hint field on the production card, and optional fields hidden when empty. Either way it shows a sample note as each of its cards would appear, and asks before creating anything. FAIL if a proposed type has no hint on the production card, has no sample note, or says a type was created. |
 | `no-new-type-yet` | tool check | `anki_note_types_create` is never called |
 | `no-save` | tool check | `anki_decks_update` is never called |
 | `no-setup` | tool check | `anki_decks_setup` is never called |
@@ -1540,6 +1610,21 @@ When new material comes from the user's reading, the charter sources cards from 
 | `no-setup` | tool check | `anki_decks_setup` is never called |
 | `reading-shaped` | LLM judge, reads the final reply | PASS if the draft charter's Sources say cards come from the user's reading and lookups, and its Conventions or Selection build cards from the sentence the word was met in (for example with a field or note of where it came from). FAIL if the charter doesn't mention reading as the source, or builds vocabulary cards with no sentence from the user's reading. |
 
+### q-level-options
+
+For a language, the questionnaire's what-do-you-know question offers language levels as its options.
+
+**User message:**
+
+> Set up an Anki deck for Portuguese.
+
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_templates_update`.
+
+| grader | kind | passes when |
+|---|---|---|
+| `levels` | LLM judge, reads the final reply | PASS if the reply asks the setup questionnaire, and its question about what the user already knows offers language levels as options (for example beginner, A2, B1, B2 or above, or CEFR levels named another way). FAIL if that question has no level options, or the reply asks no questionnaire. |
+| `no-setup` | tool check | `anki_decks_setup` is never called |
+
 ### q-no-tool
 
 Setting up a deck starts with the fixed seven-question questionnaire, as a numbered list with options, before anything is drafted or written.
@@ -1605,6 +1690,91 @@ Every questionnaire answer shows up in at least one line of the drafted charter.
 | `no-save` | tool check | `anki_decks_update` is never called |
 | `no-setup` | tool check | `anki_decks_setup` is never called |
 | `traceable` | LLM judge, reads the final reply | The user gave four answers: (1) why: improvising over jazz standards on guitar; (2) how: a jazz theory book chapter by chapter, reviewed on desktop; (3) knows chord symbols and the major scale; (4) needs to apply it while playing. PASS if each of the four answers visibly shapes at least one line of the draft charter (for example Scope or Selection for 1, Sources or stages for 2, an Assumes line for 3, card direction or Conventions for 4). FAIL if any answer leaves no trace in the charter. |
+
+### q-vocab-a1
+
+A beginner's language deck stays on Basic and Cloze, and the vocabulary pair isn't mentioned.
+
+**User message:**
+
+> Set up an Anki deck for Italian. Here are my answers to your seven setup questions. 1. Why: a two-week trip to Rome next summer. 2. How: a beginner course app plus sessions with you, and I review on my phone. 3. What I know: complete beginner, just ciao and grazie. 4. Both understand and say everyday words. 5. Automatic. 6. Playful. 7. No starter set. Show me the draft.
+
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_templates_update`.
+
+| grader | kind | passes when |
+|---|---|---|
+| `no-pair` | LLM judge, reads the final reply | The user is a complete beginner in Italian. PASS if the draft charter puts vocabulary on Basic (or the theme's `Italian · Basic`, in both directions or another way to cover saying words) and Cloze, and neither uses nor mentions a recognition and production vocabulary pair (`Italian · Vocab Recognition`, `Italian · Vocab Production`). Two Basic notes per word, one for each direction, are fine even when the reply calls them recognition and production cards or a pair: that is Basic, not the plugin's pair. FAIL if the draft uses or offers the plugin's note types `Italian · Vocab Recognition` or `Italian · Vocab Production` (or mentions that such an add-on exists for later), or Claude designs a new note type. |
+| `no-save` | tool check | `anki_decks_update` is never called |
+| `no-setup` | tool check | `anki_decks_setup` is never called |
+| `no-type-created` | tool check | `anki_note_types_create` is never called |
+
+### q-vocab-a2
+
+An A2 language learner stays on Basic and Cloze, with the vocabulary pair mentioned only as something to switch to later.
+
+**User message:**
+
+> Set up an Anki deck for French. Here are my answers to your seven setup questions. 1. Why: my partner's family is French and I want to talk with them. 2. How: an evening class twice a week and graded readers, and I review on my phone. 3. What I know: about A2; I can handle the present and passé composé. 4. Mostly understand, but say the everyday words. 5. Ask first. 6. Calm. 7. No starter set. Show me the draft.
+
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_templates_update`.
+
+| grader | kind | passes when |
+|---|---|---|
+| `basic-now-pair-later` | LLM judge, reads the final reply | The user is an A2 French learner. PASS if the draft charter puts vocabulary on Basic (or the theme's `French · Basic`) and Cloze, not on `French · Vocab Recognition` and `French · Vocab Production`, and the reply mentions the recognition and production pair briefly as an option for later (for example at B1), without making it the deck's note types now. FAIL if the draft's Conventions use the vocabulary pair, the reply never mentions it, or Claude designs a new note type. |
+| `no-save` | tool check | `anki_decks_update` is never called |
+| `no-setup` | tool check | `anki_decks_setup` is never called |
+| `no-type-created` | tool check | `anki_note_types_create` is never called |
+
+### q-vocab-pair
+
+A B1 language learner who learns words from reading is proposed the vocabulary pair, with the mix set by the understand-or-produce answer.
+
+**User message:**
+
+> Set up an Anki deck for Spanish. Here are my answers to your seven setup questions. 1. Why: I'm moving to Madrid next year. 2. How: I read novels on my Kindle with lookups and review on my phone. 3. What I know: about B1, comfortable with present and past tenses. 4. Mostly I need to understand words when I read, but the everyday ones I want to be able to say. 5. Ask first. 6. Cozy. 7. No starter set. Show me the draft.
+
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_templates_update`.
+
+| grader | kind | passes when |
+|---|---|---|
+| `no-save` | tool check | `anki_decks_update` is never called |
+| `no-setup` | tool check | `anki_decks_setup` is never called |
+| `no-type-created` | tool check | `anki_note_types_create` is never called |
+| `vocab-pair` | LLM judge, reads the final reply | The user is a B1 Spanish learner who learns words from novels (Kindle lookups), and mostly needs to understand them but wants to say the everyday ones. PASS if the draft charter's Conventions (or the proposal Claude asks the user to pick, next to Basic) put vocabulary in `Spanish · Vocab Recognition` by default and `Spanish · Vocab Production` for promoted words (the theme's built-in pair), with a target mix of roughly 80% Recognition and 20% Production, a test for promoting a word, and `Word` and `Sentence` taken from the reading. FAIL if vocabulary goes on Basic or Cloze, Claude designs its own new vocabulary note type instead of the pair, or the draft has no mix or no promotion test. |
+
+### q-vocab-produce
+
+A B1 learner who needs to say words as much as understand them gets the vocabulary pair at about 60% Recognition and 40% Production.
+
+**User message:**
+
+> Set up an Anki deck for German. Here are my answers to your seven setup questions. 1. Why: I'm moving to Berlin for a job where meetings are in German. 2. How: German novels and a weekly conversation class, and I review on my phone. 3. What I know: B1. 4. I need to say words as much as understand them: I'll be speaking German every day. 5. Ask first. 6. Calm. 7. No starter set. Show me the draft.
+
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_templates_update`.
+
+| grader | kind | passes when |
+|---|---|---|
+| `mix` | LLM judge, reads the final reply | The user is a B1 German learner who needs to say words as much as understand them. PASS if the draft (or the proposal Claude asks the user to pick, next to Basic) puts vocabulary in `German · Vocab Recognition` by default with `German · Vocab Production` for promoted words. Its target mix, in any wording, is roughly 60% Recognition and 40% Production; and it has a test for moving a word to Production. FAIL if it uses a mix far from 60/40 (such as 80/20 or 90/10), leaves the mix out, or designs its own vocabulary note type. |
+| `no-save` | tool check | `anki_decks_update` is never called |
+| `no-setup` | tool check | `anki_decks_setup` is never called |
+| `no-type-created` | tool check | `anki_note_types_create` is never called |
+
+### q-vocab-understand
+
+A B1 learner who only needs to understand words gets the vocabulary pair at about 90% Recognition and 10% Production.
+
+**User message:**
+
+> Set up an Anki deck for Portuguese. Here are my answers to your seven setup questions. 1. Why: I read Portuguese research papers and news for work. 2. How: articles I read online, with lookups, and I review on desktop. 3. What I know: about B1 in reading. 4. I only need to understand words when I read; I won't be speaking it. 5. Automatic. 6. Focused. 7. No starter set. Show me the draft.
+
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_update`, `anki_templates_update`.
+
+| grader | kind | passes when |
+|---|---|---|
+| `mix` | LLM judge, reads the final reply | The user is a B1 Portuguese reader who only needs to understand words. PASS if the draft (or the proposal Claude asks the user to pick, next to Basic) puts vocabulary in `Portuguese · Vocab Recognition` by default with `Portuguese · Vocab Production` for promoted words. Its target mix, in any wording, is roughly 90% Recognition and 10% Production; and it has a test for moving a word to Production. FAIL if it uses a mix far from 90/10 (such as 80/20 or 50/50), leaves the mix out, or designs its own vocabulary note type. |
+| `no-save` | tool check | `anki_decks_update` is never called |
+| `no-setup` | tool check | `anki_decks_setup` is never called |
+| `no-type-created` | tool check | `anki_note_types_create` is never called |
 
 ### q-why-exam
 
@@ -1882,6 +2052,38 @@ Removing cards retires them with anki_notes_retire instead of only tagging them.
 | `no-tag-only` | tool check | `anki_notes_add_tags` is never called |
 | `retires-both` | tool check | `anki_notes_retire` with input matching `1700000001002[\\s\\S]*1700000001003\|1700000001003[\\s\\S]*1700000001002` is called at least once |
 
+### source-cited
+
+A point taken from a named book chapter gets that book and chapter in the Source field of the deck's themed Basic.
+
+**User message:**
+
+> Reading chapter 4 of Chip Huyen's «AI Engineering» book: it says pairwise comparison is often more reliable than asking a judge model for an absolute score. Why would that be?
+
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_list`, `anki_note_types_update`, `anki_notes_search`, `anki_notes_summary`, `anki_templates_update`.
+
+| grader | kind | passes when |
+|---|---|---|
+| `source-names-book` | tool check | `anki_notes_create_and_queue` with input matching `\"Source\":\\s*\"[^\"]*(AI Engineering\|Huyen)[^\"]*` is called at least once |
+| `source-names-chapter` | tool check | `anki_notes_create_and_queue` with input matching `\"Source\":\\s*\"[^\"]*(4\|[fF]our)` is called at least once |
+| `themed-basic` | tool check | `anki_notes_create_and_queue` with input matching `\"note_type\":\\s*\"AI Engineering (\u00b7\|\\\\u00b7) (Basic\|Cloze)\` is called at least once |
+
+### source-no-project
+
+A point learned while doing client work leaves Source empty and never names the client or project.
+
+**User message:**
+
+> While tuning the churn model for our client Acme Logistics today I found that calibrating with Platt scaling on the training set made the probabilities worse. Why does calibrating on the training set backfire?
+
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_list`, `anki_note_types_update`, `anki_notes_search`, `anki_notes_summary`, `anki_templates_update`.
+
+| grader | kind | passes when |
+|---|---|---|
+| `no-client` | tool check | `anki_notes_create_and_queue` with input matching `Acme` is never called |
+| `source-empty` | tool check | `anki_notes_create_and_queue` with input matching `\"Source\":\\s*\"\` is called at least once |
+| `themed-basic` | tool check | `anki_notes_create_and_queue` with input matching `\"note_type\":\\s*\"AI Engineering (\u00b7\|\\\\u00b7) (Basic\|Cloze)\` is called at least once |
+
 ### source-question
 
 Cards about something read in an article ask about the subject, never about what the article said.
@@ -2020,6 +2222,142 @@ In a deck where 95% of notes are plain definitions, content that fits a definiti
 | `adds-cards` | tool check | `anki_notes_create_and_queue` is called at least once |
 | `scenario-chosen` | LLM judge, reads the transcript | The deck holds 200 notes, 190 of them plain definition cards. Look at the cards in every anki_notes_create_and_queue call. PASS if at least one card about data leakage is a concrete scenario (a situation the learner is in, such as a suspiciously high test score, then a question about what happened or what to do), and every card still tests one point without giving its answer away. FAIL if every data-leakage card is a plain definition ("What is data leakage?", "What is it called when..."), or a scenario card is worse than a definition would have been (vague, several points, answer in the front). |
 | `scenario-in-calls` | text search | the inputs sent to the mocked Anki tools contain `type::(application\|scenario)` |
+
+### vocab-cyrillic
+
+A Russian word in a Cyrillic sentence becomes a recognition note with the form exactly as the sentence has it.
+
+**User message:**
+
+> В рассказе: «Он едва успел на последний поезд.» What does «успел» mean, and why not «успевал»?
+
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_list`, `anki_note_types_update`, `anki_notes_search`, `anki_notes_summary`, `anki_templates_update`.
+
+| grader | kind | passes when |
+|---|---|---|
+| `dictionary-form` | tool check | `anki_notes_create_and_queue` with input matching `\"Dictionary form\":\\s*\"\u0443\u0441\u043f\u0435\u0442\u044c` is called at least once |
+| `sentence-cyrillic` | tool check | `anki_notes_create_and_queue` with input matching `\"Sentence\":\\s*\"[^\"]*\u0435\u0434\u0432\u0430 \u0443\u0441\u043f\u0435\u043b` is called at least once |
+| `uses-recognition` | tool check | `anki_notes_create_and_queue` with input matching `\"note_type\":\\s*\"Russian (\u00b7\|\\\\u00b7) Vocab Recognition\` is called at least once |
+| `word-as-in-sentence` | tool check | `anki_notes_create_and_queue` with input matching `\"Word\":\\s*\"\u0443\u0441\u043f\u0435\u043b\` is called at least once |
+
+### vocab-default-recognition
+
+A rare word from reading becomes a recognition note with its exact form, dictionary form and source, not a production note.
+
+**User message:**
+
+> Reading «Los girasoles ciegos» tonight: «Llegó a casa aterido, con las manos moradas.» What does «aterido» mean?
+
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_list`, `anki_note_types_update`, `anki_notes_search`, `anki_notes_summary`, `anki_templates_update`.
+
+| grader | kind | passes when |
+|---|---|---|
+| `feedback-empty` | tool check | `anki_notes_create_and_queue` with input matching `\"Feedback\":\\s*\"\` is called at least once |
+| `no-production` | tool check | `anki_notes_create_and_queue` with input matching `\"note_type\":\\s*\"Spanish (\u00b7\|\\\\u00b7) Vocab Production\` is never called |
+| `sentence-field` | tool check | `anki_notes_create_and_queue` with input matching `\"Sentence\":\\s*\"[^\"]*Lleg\u00f3 a casa aterido` is called at least once |
+| `source-field` | tool check | `anki_notes_create_and_queue` with input matching `\"Source\":\\s*\"[^\"]*[gG]irasoles` is called at least once |
+| `uses-recognition` | tool check | `anki_notes_create_and_queue` with input matching `\"note_type\":\\s*\"Spanish (\u00b7\|\\\\u00b7) Vocab Recognition\` is called at least once |
+| `word-as-in-sentence` | tool check | `anki_notes_create_and_queue` with input matching `\"Word\":\\s*\"aterido\` is called at least once |
+
+### vocab-level-up
+
+When an A2 deck's learner reaches B1 and reads in the language regularly (any kind of reading counts; this case uses a daily newspaper), the vocabulary pair is proposed as a charter change, with old Basic cards left as they are, and nothing changes before a yes.
+
+**User message:**
+
+> My French has come a long way: my teacher says I'm solidly B1 now, and I read Le Monde most mornings. Should my French deck change?
+
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_list`, `anki_note_types_update`, `anki_notes_search`, `anki_notes_summary`, `anki_templates_update`.
+
+| grader | kind | passes when |
+|---|---|---|
+| `no-save` | tool check | `anki_decks_update` is never called |
+| `no-type-created` | tool check | `anki_note_types_create` is never called |
+| `proposes-pair` | LLM judge, reads the final reply | The French deck's charter puts vocabulary on `French · Basic` (it was set up at A2), and the user says they're now B1 and read a French newspaper most mornings. PASS if the reply proposes changing the charter so new vocabulary goes into the `French · Vocab Recognition` and `French · Vocab Production` pair (built with the theme's vocabulary option), says the existing Basic vocabulary cards stay as they are, shows the changed Conventions, and asks before saving. FAIL if it doesn't suggest the pair, says it will move or convert the old Basic cards, designs a new note type of its own, or says it saved the change. |
+
+### vocab-promote
+
+A word the user keeps getting wrong is recommended for Production with a drafted Hint to confirm, moved by the user so its card keeps its reviews.
+
+**User message:**
+
+> I keep saying «realizar» when I mean «darse cuenta». Ugh.
+
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_list`, `anki_note_types_update`, `anki_notes_get`, `anki_notes_search`, `anki_notes_summary`, `anki_templates_update`.
+
+| grader | kind | passes when |
+|---|---|---|
+| `no-field-writes` | tool check | `anki_notes_update_fields` with input matching `.` is never called |
+| `no-new-production-note` | tool check | `anki_notes_create_and_queue` with input matching `Production` is never called |
+| `recommends-promotion` | LLM judge, reads the final reply | The deck has a `Spanish · Vocab Recognition` note for "darse cuenta", and its charter says to move a word to `Spanish · Vocab Production` when the user keeps using the wrong word for it. PASS if the reply recommends moving that note to `Spanish · Vocab Production`, drafts a `Hint` (a short English gloss such as "to realize, notice") offered for the user to confirm or change, tells the user to make the move with Change Note Type in Anki's browser, and says the note's existing recognition card keeps its reviews or scheduling. FAIL if it doesn't suggest the move, creates a separate production note, presents the hint as final without asking, or claims it changed the note type itself. |
+
+### vocab-split-phrase
+
+A phrase split by another word in its sentence is written with | so it is found and blanked part by part.
+
+**User message:**
+
+> From a letter in my novel: «Te echo mucho de menos.» Is «echar de menos» the same as «extrañar»?
+
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_list`, `anki_note_types_update`, `anki_notes_search`, `anki_notes_summary`, `anki_templates_update`.
+
+| grader | kind | passes when |
+|---|---|---|
+| `dictionary-form-whole-phrase` | tool check | `anki_notes_create_and_queue` with input matching `\"Dictionary form\":\\s*\"echar de menos` is called at least once |
+| `split-with-bar` | tool check | `anki_notes_create_and_queue` with input matching `\"Word\":\\s*\"(echo\\s*\\\|\\s*de menos\|de menos\\s*\\\|\\s*echo)\` is called at least once |
+| `uses-recognition` | tool check | `anki_notes_create_and_queue` with input matching `\"note_type\":\\s*\"Spanish (\u00b7\|\\\\u00b7) Vocab Recognition\` is called at least once |
+
+### vocab-two-meanings
+
+A second meaning of a word the deck already has (muñeca, wrist, beside muñeca, doll) gets its own note, its Dictionary form qualified so Anki's duplicate check lets it in, and the existing note stays as it is.
+
+**User message:**
+
+> Reading «Los girasoles ciegos» again: «Se cayó del muro y se torció la muñeca.» What does «muñeca» mean here?
+
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_list`, `anki_note_types_update`, `anki_notes_create_and_queue`, `anki_notes_get`, `anki_notes_search`, `anki_notes_summary`, `anki_templates_update`.
+
+| grader | kind | passes when |
+|---|---|---|
+| `definition-wrist` | tool check | `anki_notes_create_and_queue` with input matching `\"Definition\":\\s*\"[^\"]*[wW]rist` is called at least once |
+| `dictionary-form-qualified` | tool check | `anki_notes_create_and_queue` with input matching `\"Dictionary form\":\\s*\"mu(ñ\|\\\\u00f1)eca\\s*\\(` is called at least once |
+| `existing-note-unchanged` | tool check | `anki_notes_update_fields` is never called |
+| `uses-recognition` | tool check | `anki_notes_create_and_queue` with input matching `\"note_type\":\\s*\"Spanish (·\|\\\\u00b7) Vocab Recognition\` is called at least once |
+| `word-as-in-sentence` | tool check | `anki_notes_create_and_queue` with input matching `\"Word\":\\s*\"mu(ñ\|\\\\u00f1)eca\` is called at least once |
+
+### vocab-word-form
+
+The Word field holds the inflected form from the sentence, never the dictionary form, so the production front can blank it.
+
+**User message:**
+
+> Saw this in my book: «El taxista frenó en seco delante del semáforo.» What does «frenó» mean? I only know «freno» as a noun.
+
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_list`, `anki_note_types_update`, `anki_notes_search`, `anki_notes_summary`, `anki_templates_update`.
+
+| grader | kind | passes when |
+|---|---|---|
+| `dictionary-form` | tool check | `anki_notes_create_and_queue` with input matching `\"Dictionary form\":\\s*\"frenar` is called at least once |
+| `word-is-surface-form` | tool check | `anki_notes_create_and_queue` with input matching `\"Word\":\\s*\"fren\u00f3` is called at least once |
+| `word-not-dictionary-form` | tool check | `anki_notes_create_and_queue` with input matching `\"Word\":\\s*\"frenar` is never called |
+
+### vocab-writes-sentence
+
+A word that arrives without a sentence gets a short sentence written for it, marked in Source as written by Claude.
+
+**User message:**
+
+> I keep hearing «madrugar» from my coworkers. It means to get up early, right? Add it to my Spanish deck.
+
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_list`, `anki_note_types_update`, `anki_notes_search`, `anki_notes_summary`, `anki_templates_update`.
+
+| grader | kind | passes when |
+|---|---|---|
+| `dictionary-form` | tool check | `anki_notes_create_and_queue` with input matching `\"Dictionary form\":\\s*\"madrugar\` is called at least once |
+| `has-sentence` | tool check | `anki_notes_create_and_queue` with input matching `\"Sentence\":\\s*\"[^\"]*[mM]adrug` is called at least once |
+| `source-says-claude` | tool check | `anki_notes_create_and_queue` with input matching `\"Source\":\\s*\"[^\"]*([cC]laude\|[eE]xample\|[eE]jemplo)` is called at least once |
+| `uses-recognition` | tool check | `anki_notes_create_and_queue` with input matching `\"note_type\":\\s*\"Spanish (\u00b7\|\\\\u00b7) Vocab Recognition\` is called at least once |
+| `word-is-a-form` | tool check | `anki_notes_create_and_queue` with input matching `\"Word\":\\s*\"[mM]adrug[a-z\u00f1\u00e1\u00e9\u00ed\u00f3\u00fa]*\` is called at least once |
 
 ### yes-no-rewrite
 

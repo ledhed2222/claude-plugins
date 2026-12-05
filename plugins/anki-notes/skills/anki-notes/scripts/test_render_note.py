@@ -3,7 +3,7 @@ import unittest
 from fixtures import raw, run_script
 from build_theme import remote_models
 from render_note import check, create_findings
-from test_build_theme import GOOD as _THEME
+from test_build_theme import GOOD as _THEME, TYPES
 
 _BASIC = {"Card 1": {"Front": "{{Front}}", "Back": "{{FrontSide}}<hr id=answer>{{Back}}"}}
 _CLOZE = {"Cloze": {"Front": "{{cloze:Text}}", "Back": "{{cloze:Text}}<br />{{Extra}}"}}
@@ -67,6 +67,12 @@ class FeedbackFieldTests(unittest.TestCase):
         r = run_script("render_note.py", "spec.json", files={"spec.json": {"templates": _BASIC, "note": note}})
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
 
+    def test_missing_source_warns_on_an_existing_type_and_fails_a_new_one(self):
+        note = {"Front": "Which tier is bottled?", "Back": "The solera", "Feedback": ""}
+        self.assertIn("warn", [s for s, m in check(_BASIC, note)[0] if "Source" in m])
+        self.assertIn("error", [s for s, m in check(_BASIC, note, new=True)[0] if "Source" in m])
+        self.assertEqual([m for s, m in check(_BASIC, dict(note, Source=""), new=True)[0] if s == "error"], [])
+
 
 class CreateArgsTests(unittest.TestCase):
     """render_note.py --create on anki_note_types_create arguments, before they are sent."""
@@ -75,16 +81,21 @@ class CreateArgsTests(unittest.TestCase):
         return run_script("render_note.py", "--create", "args.json", files={"args.json": args})
 
     def test_theme_build_passes(self):
-        r = self.create(remote_models(_THEME, "body {}"))
+        r = self.create(remote_models(_THEME, "body {}", TYPES))
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
     def test_missing_or_shown_feedback_fails(self):
-        basic, cloze = remote_models(_THEME, "body {}")
+        basic, cloze = remote_models(_THEME, "body {}", TYPES)
         r = self.create(dict(basic, fields=["Front", "Back"]))
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn("Spanish · Basic: no Feedback field", r.stdout)
         shown = dict(cloze, templates=[dict(cloze["templates"][0], answer_format="{{cloze:Text}}<hr>{{text:Feedback}}")])
         self.assertEqual(create_findings([shown]), [("error", "Spanish · Cloze: Cloze shows Feedback on a card; no template may")])
+
+    def test_missing_source_fails(self):
+        basic, _ = remote_models(_THEME, "body {}", TYPES)
+        self.assertEqual(create_findings([dict(basic, fields=["Front", "Back", "Feedback"])]),
+                         [("error", "Spanish · Basic: no Source field; every note type the skill creates has one")])
 
 
 class RenderSavedTemplatesTests(unittest.TestCase):

@@ -1,0 +1,115 @@
+/*
+ * The theme's card styles, shared by every note type build_theme.py makes. build_theme.py sets the
+ * theme's values as custom properties on :root ahead of this file (--bg, --text, --accent, --rule,
+ * --body-font, --accent-font, --size, --leading, --align, --width, --badge-margin), and the night
+ * colors on Anki's night-mode classes after it.
+ */
+.card {
+  max-width: var(--width);
+  margin: 0 auto;
+  padding: 1.25em;
+  font-family: var(--body-font);
+  font-size: var(--size);
+  line-height: var(--leading);
+  color: var(--text);
+  text-align: var(--align);
+  background: var(--bg);
+}
+
+.deck-label {
+  margin-bottom: 1em;
+  font-family: var(--accent-font);
+  font-size: 14px;
+  color: var(--accent);
+}
+
+/* one dot per stage: 01 Basics is ●, 03 is ●●● */
+.deck-label[data-deck*='::01 ']::before {
+  content: '● ';
+}
+
+.deck-label[data-deck*='::02 ']::before {
+  content: '●● ';
+}
+
+.deck-label[data-deck*='::03 ']::before {
+  content: '●●● ';
+}
+
+.deck-label[data-deck*='::04 ']::before {
+  content: '●●●● ';
+}
+
+.deck-label[data-deck*='::05 ']::before {
+  content: '●●●●● ';
+}
+
+.deck-label[data-deck*='::06 ']::before {
+  content: '●●●●●● ';
+}
+
+.deck-label[data-deck*='::07 ']::before {
+  content: '●●●●●●● ';
+}
+
+.deck-label[data-deck*='::08 ']::before {
+  content: '●●●●●●●● ';
+}
+
+.deck-label[data-deck*='::09 ']::before {
+  content: '●●●●●●●●● ';
+}
+
+hr#answer {
+  margin: 1em 0;
+  border: 0;
+  border-top: 1px solid var(--rule);
+}
+
+.answer b,
+.answer strong,
+.cloze {
+  font-weight: 600;
+  color: var(--accent);
+}
+
+/* the vocabulary pair: vocab.js marks the word in its sentence */
+.sentence .hit,
+.sentence .gap {
+  font-weight: 700;
+  color: var(--accent);
+}
+
+#word {
+  display: none;
+}
+
+.hint,
+.source,
+.notes {
+  margin-top: 0.6em;
+  font-size: 0.85em;
+}
+
+.source,
+.notes {
+  padding-top: 0.6em;
+  border-top: 1px solid var(--rule);
+}
+
+.no-match {
+  padding-left: 0.5em;
+  border-left: 3px solid var(--accent);
+}
+
+.answer[data-tags~='rescued']::before {
+  content: 'rescued';
+  display: table;
+  margin: var(--badge-margin);
+  padding: 0 0.6em;
+  font-family: var(--accent-font);
+  font-size: 12px;
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+}
