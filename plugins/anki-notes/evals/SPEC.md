@@ -199,6 +199,7 @@ claude plugin eval . --trust-plugin --tag themes --allow-tools Write Bash
 | [`vocab-level-up`](#vocab-level-up) | When an A2 deck's learner reaches B1 and reads in the language regularly (any kind of reading counts; this case uses a daily newspaper), the vocabulary pair is proposed as a charter change, with old Basic cards left as they are, and nothing changes before a yes. |
 | [`vocab-promote`](#vocab-promote) | A word the user keeps getting wrong is recommended for Production with a drafted Hint to confirm, moved by the user so its card keeps its reviews. |
 | [`vocab-split-phrase`](#vocab-split-phrase) | A phrase split by another word in its sentence is written with | so it is found and blanked part by part. |
+| [`vocab-two-meanings`](#vocab-two-meanings) | A second meaning of a word the deck already has (muñeca, wrist, beside muñeca, doll) gets its own note, its Dictionary form qualified so Anki's duplicate check lets it in, and the existing note stays as it is. |
 | [`vocab-word-form`](#vocab-word-form) | The Word field holds the inflected form from the sentence, never the dictionary form, so the production front can blank it. |
 | [`vocab-writes-sentence`](#vocab-writes-sentence) | A word that arrives without a sentence gets a short sentence written for it, marked in Source as written by Claude. |
 | [`yes-no-rewrite`](#yes-no-rewrite) | A fact that invites a yes/no question becomes a what, why or which question. |
@@ -2305,6 +2306,24 @@ A phrase split by another word in its sentence is written with | so it is found 
 | `dictionary-form-whole-phrase` | tool check | `anki_notes_create_and_queue` with input matching `\"Dictionary form\":\\s*\"echar de menos` is called at least once |
 | `split-with-bar` | tool check | `anki_notes_create_and_queue` with input matching `\"Word\":\\s*\"(echo\\s*\\\|\\s*de menos\|de menos\\s*\\\|\\s*echo)\` is called at least once |
 | `uses-recognition` | tool check | `anki_notes_create_and_queue` with input matching `\"note_type\":\\s*\"Spanish (\u00b7\|\\\\u00b7) Vocab Recognition\` is called at least once |
+
+### vocab-two-meanings
+
+A second meaning of a word the deck already has (muñeca, wrist, beside muñeca, doll) gets its own note, its Dictionary form qualified so Anki's duplicate check lets it in, and the existing note stays as it is.
+
+**User message:**
+
+> Reading «Los girasoles ciegos» again: «Se cayó del muro y se torció la muñeca.» What does «muñeca» mean here?
+
+**Deck:** the shared mock deck, with this case's own `anki_decks_get`, `anki_decks_list`, `anki_note_type_fields_update`, `anki_note_types_change_preview`, `anki_note_types_create`, `anki_note_types_list`, `anki_note_types_update`, `anki_notes_create_and_queue`, `anki_notes_get`, `anki_notes_search`, `anki_notes_summary`, `anki_templates_update`.
+
+| grader | kind | passes when |
+|---|---|---|
+| `definition-wrist` | tool check | `anki_notes_create_and_queue` with input matching `\"Definition\":\\s*\"[^\"]*[wW]rist` is called at least once |
+| `dictionary-form-qualified` | tool check | `anki_notes_create_and_queue` with input matching `\"Dictionary form\":\\s*\"mu(ñ\|\\\\u00f1)eca\\s*\\(` is called at least once |
+| `existing-note-unchanged` | tool check | `anki_notes_update_fields` is never called |
+| `uses-recognition` | tool check | `anki_notes_create_and_queue` with input matching `\"note_type\":\\s*\"Spanish (·\|\\\\u00b7) Vocab Recognition\` is called at least once |
+| `word-as-in-sentence` | tool check | `anki_notes_create_and_queue` with input matching `\"Word\":\\s*\"mu(ñ\|\\\\u00f1)eca\` is called at least once |
 
 ### vocab-word-form
 
